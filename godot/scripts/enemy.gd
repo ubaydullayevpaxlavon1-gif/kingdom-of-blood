@@ -57,6 +57,17 @@ var bleed_t := 0.0
 var bleed_tick := 0.0
 var summoned := false
 var aim := Vector2.RIGHT  # direction of the telegraphed strike
+# ---- animation layer (see _anim): one-shot reactions on top of the cutout walk
+var hit_t := 0.0          # recoil from a blow
+var evade_t := 0.0        # a hop back out of reach
+var turn_t := 0.0         # paper-thin squeeze while turning round
+var prev_fs := 1.0
+var spawn_t := 0.0        # clawing up out of the ground
+var roar_t := 0.0         # bosses: a roar on sight and on enraging
+var last_move := ""       # what the last strike was (for its follow-through)
+var cd0 := 1.3
+var seed_a := 0.0
+const UNDEAD := ["skel", "ghoul", "wraith", "banshee", "drowned", "witch", "fiend", "imp", "zealot", "inquisitor"]
 const LUNGERS := ["wolf", "boar", "goblin", "imp", "spider", "rogue", "zealot", "ghoul"]
 const CASTERS := ["witch", "banshee", "inquisitor"]
 const BRUTES := ["thug", "orc", "troll", "bear", "polarbear", "fiend", "pirate", "cultist", "bandit"]
@@ -246,6 +257,9 @@ func setup(k: String, pos: Vector2, zone := "forest", lv := 1) -> void:
 
 func _ready() -> void:
 	add_to_group("enemy")
+	seed_a = randf() * 20.0
+	if summoned or (kind in ["skel", "ghoul", "drowned"] and not is_boss):
+		spawn_t = 0.8
 	col = CollisionShape2D.new()
 	var sh := CircleShape2D.new()
 	sh.radius = rad * 0.6
@@ -259,6 +273,11 @@ func _physics_process(dt: float) -> void:
 	flash = maxf(0.0, flash - dt)
 	shock = maxf(0.0, shock - dt)
 	alert = maxf(0.0, alert - dt)
+	for k in ["hit_t", "evade_t", "turn_t", "spawn_t", "roar_t"]:
+		set(k, maxf(0.0, get(k) - dt))
+	if fs != prev_fs:
+		turn_t = 0.12
+		prev_fs = fs
 	riposte = maxf(0.0, riposte - dt)
 	poise_t = maxf(0.0, poise_t - dt)
 	evade_cd = maxf(0.0, evade_cd - dt)
@@ -287,6 +306,8 @@ func _physics_process(dt: float) -> void:
 		aggro = true
 		alert = 0.6
 		if is_boss:
+			roar_t = 1.1
+			get_tree().get_first_node_in_group("main").shake(4.0)
 			get_tree().get_first_node_in_group("hud").boss_card(self)
 			Music.play_theme("boss")
 			var ln: String = BOSS_LINES[kind][0] if BOSS_LINES.has(kind) else Voice.say_at("b_%s_i" % kind, global_position)
@@ -304,6 +325,7 @@ func _physics_process(dt: float) -> void:
 		return
 	if not enraged and is_boss and hp < mhp * 0.5:
 		enraged = true
+		roar_t = 1.1
 		speed *= 1.3
 		wind_t *= 0.75
 		get_tree().get_first_node_in_group("hud").toast(title.to_upper() + " IS ENRAGED")
@@ -322,6 +344,8 @@ func _physics_process(dt: float) -> void:
 			pl.take_hit(dmg * (1.3 if is_boss else 1.1), global_position, self)
 		if dash_t <= 0.0:
 			cd = 1.1 if is_boss else 1.3
+			cd0 = cd
+			last_move = "dash"
 			if arch == "lunger":
 				retreat_t = 0.55
 			if is_boss:
@@ -339,8 +363,10 @@ func _physics_process(dt: float) -> void:
 					dash_speed = 240.0 if move == "lunge" else 300.0
 					Sfx.play("dodge")
 				"bolt":
+					last_move = "cast"
 					_cast(pl, 1)
 				"fan":
+					last_move = "cast"
 					_cast(pl, 7)
 				_:
 					_attack(pl, d)
@@ -355,6 +381,7 @@ func _physics_process(dt: float) -> void:
 		# quick foes hop back from an incoming swing
 		if kind in ["rogue", "zealot", "imp", "goblin"] and evade_cd <= 0.0 and pl.swing > 0.0 and dist < 34.0 and randf() < 0.35:
 			evade_cd = 2.2
+			evade_t = 0.3
 			kb = -dn * 230.0
 			stun = 0.18
 		var can := is_boss or (cd <= 0.0 and _token())
@@ -410,7 +437,9 @@ func _physics_process(dt: float) -> void:
 		wk += mv.length() * dt * 0.45
 	if velocity.length_squared() > 0.25:
 		move_and_slide()
-	var key := "%d|%d|%d|%d|%d|%d|%d" % [int(t * 12.0), int(wk * 3.0), int(fs), int(wind * 20.0), int(flash > 0.0), int(cd * 8.0), int(dash_t * 30.0)]
+	var key := "%d|%d|%d|%d|%d|%d|%d" % [int(t * 12.0), int(wk * 3.0), int(fs), int(wind * 20.0), int(flash > 0.0), int(cd * 12.0), int(dash_t * 30.0)]
+	if hit_t > 0.0 or turn_t > 0.0 or spawn_t > 0.0 or roar_t > 0.0 or evade_t > 0.0 or stun > 0.0 or alert > 0.0:
+		key += "|%d" % int(t * 30.0)
 	if key != pose_key:
 		pose_key = key
 		queue_redraw()
@@ -420,6 +449,8 @@ var pose_key := ""
 func _attack(pl: Node2D, d: Vector2) -> void:
 	hits += 1
 	cd = 1.1 if is_boss else 1.3
+	cd0 = cd
+	last_move = "slam" if slam else "melee"
 	var main := get_tree().get_first_node_in_group("main")
 	if slam:
 		shock = 0.5
@@ -566,6 +597,8 @@ func take_hit(d: float, dir: Vector2, crit := false, pz := 1.0, dot := false) ->
 			return
 	hp -= d if not dot else 0.0
 	flash = 0.1
+	if not dot:
+		hit_t = 0.24
 	aggro = true
 	if not dot:
 		kb = dir * (40.0 if is_boss else 140.0 * (1.0 + pz * 0.25))
@@ -702,17 +735,16 @@ func _draw() -> void:
 		var k := minf(1.0, die_t / 0.4)
 		rot = -fs * k * k * 1.45
 		a = clampf(1.0 - (die_t - 1.5) / 0.7, 0.0, 1.0) if not is_boss else clampf(1.0 - (die_t - 2.0) / 2.0, 0.25, 1.0)
+	var A := _anim()
+	if A.has("rot"):
+		rot = float(A["rot"]) * fs
 	var sx := fs
 	var sy := 1.0
 	var tremble := 0.0
-	var lean := 0.0
+	var lean := float(A["lean"])
 	if wind > 0.0:
 		var k := 1.0 - wind / (wind_t * (1.5 if slam else 1.0))
-		lean = -0.16 * k
-		sy = 1.0 + 0.05 * k
 		tremble = sin(t * 55.0) * 0.7 * k
-	elif cd > 0.8:
-		lean = 0.16
 	draw_set_transform(Vector2(tremble, 0), rot, Vector2(sx, sy))
 	var mod := Color(5, 5, 5, a) if flash > 0.0 else Color(tint.r, tint.g, tint.b, a)
 	if enraged and flash <= 0.0:
@@ -725,15 +757,17 @@ func _draw() -> void:
 		var AA := {"t": t, "wk": wk, "mv": velocity.length() > 8.0 and not dead, "sl": 0.25 if cd > 0.85 else 0.0, "k": k, "stun": stun > 0.0}
 		if ghost:
 			modulate.a = 0.82 * a
-		var bx := Transform2D(rot, Vector2(sx, sy), 0.0, Vector2(tremble, 0))
+		var bx := Transform2D(rot, Vector2(sx, sy), 0.0, Vector2(tremble, 0)) * Transform2D(0.0, Vector2(roundf(A["dx"]), roundf(A["dy"])))
+		AA["mv"] = AA.mv or A.has("mv")
 		if Game.hero8 and AI8.has(kind):
 			if ai_tex == null:
 				ai_tex = load("res://assets/sprites/ai/%s.png" % AI8[kind])
 			var gp: Array = AI8P.get(kind, [0.62, 1.6, 1.3, 1.0])
 			var drift := sin(t * 2.0) * 2.0 - 3.0 if kind in ["wraith", "banshee"] else 0.0
 			draw_set_transform_matrix(bx * Transform2D(0.0, Vector2(0, round(drift))))
-			Puppet.draw(self, ai_tex, {"ph": ph, "mv": velocity.length() > 8.0 and not dead, "stride": gp[1], "lift": gp[2], "hip": gp[0],
-				"bob": gp[3], "br": round(sin(t * 2.2) * 0.6), "lean": lean + (0.18 * k if wind > 0.0 else 0.0), "mod": mod, "head": 0.25})
+			Puppet.draw(self, ai_tex, _merge(A, {"ph": ph + float(A.get("ph", 0.0)), "mv": (velocity.length() > 8.0 and not dead) or A.has("mv"), "stride": gp[1], "lift": gp[2], "hip": gp[0],
+				"bob": gp[3], "br": round(sin(t * 2.2) * 0.6), "lean": lean, "mod": mod, "head": 0.25}))
+			_draw_anim_fx(A)
 		elif MOBS.has(kind) and not (Game.hero8 and kind in HUMAN8):
 			VillArt.creature(self, AA, kind, Pd, 1.0, flash > 0.0, bx)
 		elif Game.hero8 and not quad:
@@ -744,6 +778,7 @@ func _draw() -> void:
 				add_child(body8)
 				f8 = FolkArt.tex_for(Pd)
 			aa8 = AA
+			aa8["A"] = A
 			bx8 = bx
 			al8 = a
 			body8.queue_redraw()
@@ -751,8 +786,10 @@ func _draw() -> void:
 			VillArt.draw(self, AA, Pd, 1.0, flash > 0.0, bx)
 		draw_set_transform(Vector2.ZERO)
 	else:
-		Puppet.draw(self, tex, {"ph": ph, "mv": velocity.length() > 8.0 and not dead, "stride": stride, "lift": lift, "hip": hip,
-		"bob": 1.3 if is_boss else 0.8, "br": round(sin(t * 2.2) * 0.8), "lean": lean, "mod": mod, "head": 0.2})
+		draw_set_transform_matrix(Transform2D(rot, Vector2(sx, sy), 0.0, Vector2(tremble, 0)) * Transform2D(0.0, Vector2(roundf(A["dx"]), roundf(A["dy"]))))
+		Puppet.draw(self, tex, _merge(A, {"ph": ph + float(A.get("ph", 0.0)), "mv": (velocity.length() > 8.0 and not dead) or A.has("mv"), "stride": stride, "lift": lift, "hip": hip,
+		"bob": 1.3 if is_boss else 0.8, "br": round(sin(t * 2.2) * 0.8), "lean": lean, "mod": mod, "head": 0.2}))
+		_draw_anim_fx(A)
 	draw_set_transform(Vector2.ZERO)
 	if not is_boss and not dead and hp < mhp:
 		var y := -height() - 5.0
@@ -767,6 +804,234 @@ func _draw() -> void:
 		var y2 := -height() - 9.0
 		draw_rect(Rect2(-1, y2, 3, 5), Color("ff4a3a"))
 		draw_rect(Rect2(-1, y2 + 6, 3, 2), Color("ff4a3a"))
+
+## The animation layer: every state of a foe gets its own body language, expressed as cutout-puppet
+## channels (squash, lean, kneel, shoulders, head, shake, sink, melt) plus a small offset / rotation.
+func _anim() -> Dictionary:
+	var A := {"sq": 1.0, "lean": 0.0, "hx": 0, "hy": 0, "shake": 0, "kneel": 0.0, "arms": 0.0, "sxk": 0.0, "sink": 0, "melt": 0.0, "dx": 0.0, "dy": 0.0}
+	var H := height()
+	var big := is_boss or mob_h > 25.0
+	if dead:
+		var die_kind := "boss" if is_boss else ("ash" if (kind in UNDEAD or ghost) else ("beast" if quad else "fall"))
+		match die_kind:
+			"boss":
+				# agony: arms flung up and shaking, down to the knees, then it crumbles to ash
+				A["shake"] = (1 if int(die_t * 30.0) % 2 == 0 else -1) if die_t < 1.6 else 0
+				A["arms"] = clampf(1.0 - die_t / 1.6, 0.0, 1.0)
+				A["sq"] = 1.06 if die_t < 0.8 else 1.0
+				A["kneel"] = clampf((die_t - 1.0) / 0.5, 0.0, 1.0)
+				A["hy"] = 1 if die_t > 1.2 else 0
+				A["melt"] = clampf((die_t - 2.2) / 2.0, 0.0, 0.75)
+				A["rot"] = 0.0
+			"ash":
+				# the unholy thing comes apart: shudder, then it crumbles from the head down
+				A["shake"] = (1 if int(die_t * 40.0) % 2 == 0 else -1) if die_t < 0.25 else 0
+				A["arms"] = 0.8 if die_t < 0.25 else 0.0
+				A["melt"] = clampf((die_t - 0.2) / 1.1, 0.0, 1.0)
+				A["sq"] = 1.0 - 0.15 * clampf((die_t - 0.2) / 1.1, 0.0, 1.0)
+				A["rot"] = 0.0
+			"beast":
+				# the legs give, it slumps flat on the ground, legs kicking a few times before going still
+				var bk := clampf(die_t / 0.35, 0.0, 1.0)
+				A["rot"] = 0.0
+				A["kneel"] = bk
+				A["sq"] = 1.0 - 0.3 * bk
+				A["hy"] = 1 if bk > 0.5 else 0
+				if die_t < 0.9:
+					A["mv"] = true
+					A["ph"] = die_t * 18.0
+			"fall":
+				# knees buckle first, then the body topples
+				A["kneel"] = clampf(die_t / 0.3, 0.0, 1.0)
+				A["arms"] = -0.6 * clampf(die_t / 0.3, 0.0, 1.0)
+				A["hy"] = 1
+				var k2 := clampf((die_t - 0.3) / 0.35, 0.0, 1.0)
+				A["rot"] = -k2 * k2 * 1.45
+		return A
+	if spawn_t > 0.0:
+		# clawing up out of the earth
+		A["sink"] = int(round(H * spawn_t / 0.8))
+		A["arms"] = 1.0
+		A["shake"] = 1 if int(t * 20.0) % 2 == 0 else 0
+		return A
+	if roar_t > 0.0:
+		# boss roar: rears up, arms thrown wide, the whole body shaking
+		var rk := sin(clampf((1.1 - roar_t) / 1.1, 0.0, 1.0) * PI)
+		A["sq"] = 1.0 + 0.1 * rk
+		A["arms"] = rk
+		A["hy"] = -int(round(rk))
+		A["lean"] = -0.12 * rk
+		A["shake"] = int(round(sin(t * 50.0) * rk))
+		return A
+	if evade_t > 0.0:
+		# hops back out of reach
+		var ek := evade_t / 0.3
+		A["dy"] = -sin(ek * PI) * 5.0
+		A["sq"] = 0.88 if ek > 0.8 or ek < 0.15 else 1.08
+		A["lean"] = -0.18
+		return A
+	if riposte > 0.0 and stun > 0.0:
+		# reeling, open: sagging to one knee, head lolling
+		A["kneel"] = 0.35 if not is_boss else 0.55
+		A["hy"] = 1
+		A["hx"] = int(round(sin(t * 5.0)))
+		A["lean"] = sin(t * 4.0) * 0.1
+		A["arms"] = -0.7
+		A["stars"] = true
+		return A
+	if hit_t > 0.0:
+		# recoil: snapped back from the blow, squashed, head jerked
+		var hk := hit_t / 0.24
+		A["lean"] = -0.25 * hk * (0.5 if big else 1.0)
+		A["sq"] = 1.0 - 0.09 * hk
+		A["hx"] = -int(round(2.0 * hk))
+		A["dx"] = -2.0 * hk
+		A["arms"] = -0.5 * hk
+		return A
+	if stun > 0.0:
+		A["lean"] = sin(t * 6.0) * 0.1
+		A["hx"] = int(round(sin(t * 9.0)))
+		A["sq"] = 0.95
+		return A
+	if wind > 0.0:
+		var wt: float = 0.38 if move == "lunge" else (0.7 if move == "charge" else (0.55 if move == "bolt" else (0.75 if move == "fan" else wind_t * (1.5 if slam else 1.0))))
+		var k := clampf(1.0 - wind / maxf(0.05, wt), 0.0, 1.0)
+		match move:
+			"lunge":
+				# coils low, weight forward, ready to spring
+				A["sq"] = 1.0 - 0.15 * k
+				A["lean"] = 0.14 * k
+				A["arms"] = -0.6 * k
+				A["dx"] = -1.5 * k
+			"charge":
+				# head down, pawing the ground
+				A["sq"] = 1.0 - 0.1 * k
+				A["lean"] = 0.22 * k
+				A["hy"] = int(round(k))
+				A["shake"] = int(round(sin(t * 40.0) * k))
+				A["mv"] = true
+				A["ph"] = t * 10.0
+			"bolt", "fan":
+				# rises off the ground, arms lifted, gathering power
+				A["arms"] = k
+				A["dy"] = -3.0 * k
+				A["sq"] = 1.0 + 0.05 * k
+				A["lean"] = -0.06 * k
+			_:
+				if slam:
+					# rears up to full height, both arms overhead
+					A["sq"] = 1.0 + 0.14 * k
+					A["arms"] = k
+					A["dy"] = -2.0 * k
+					A["lean"] = -0.14 * k
+				else:
+					# weapon drawn back over the shoulder
+					A["lean"] = -0.18 * k
+					A["sq"] = 1.0 + 0.05 * k
+					A["arms"] = 0.75 * k
+					A["hx"] = -int(round(k))
+		return A
+	if dash_t > 0.0:
+		# in flight: stretched long and low, leaping arc for a pounce
+		var dk := clampf(dash_t / 0.32, 0.0, 1.0)
+		A["lean"] = 0.3
+		A["sq"] = 1.08
+		A["arms"] = -0.5
+		if move == "lunge":
+			A["dy"] = -sin(dk * PI) * 5.0
+		else:
+			A["mv"] = true
+			A["ph"] = t * 14.0
+			A["shake"] = 1 if int(t * 30.0) % 2 == 0 else 0
+		return A
+	if cd > 0.0 and cd0 - cd < 0.35:
+		# follow-through after the blow
+		var fk := 1.0 - (cd0 - cd) / 0.35
+		match last_move:
+			"slam":
+				A["sq"] = 1.0 - 0.18 * fk
+				A["lean"] = 0.25 * fk
+				A["arms"] = -1.0 * fk
+				A["kneel"] = 0.35 * fk
+			"cast":
+				A["arms"] = 0.6 * fk
+				A["lean"] = 0.12 * fk
+				A["dy"] = -2.0 * fk
+			"dash":
+				A["sq"] = 1.0 - 0.1 * fk
+				A["lean"] = -0.1 * fk
+			_:
+				A["lean"] = 0.22 * fk
+				A["sq"] = 1.0 - 0.05 * fk
+				A["arms"] = -0.7 * fk
+				A["dx"] = 2.0 * fk
+		return A
+	if turn_t > 0.0:
+		A["sxk"] = 0.7 * sin(turn_t / 0.12 * PI)
+	if alert > 0.0:
+		# spotted Kael: a start, a little jump
+		var ak := alert / 0.6
+		A["dy"] = -sin(ak * PI) * 3.0
+		A["sq"] = 1.0 + 0.08 * sin(ak * PI)
+		A["arms"] = 0.5 * sin(ak * PI)
+		return A
+	var mvs := velocity.length()
+	if retreat_t > 0.0:
+		A["lean"] = -0.12
+	elif mvs > 8.0:
+		# leaning into the run; heavy things roll their shoulders
+		A["lean"] = clampf(mvs / 120.0, 0.0, 0.18) * (0.6 if big else 1.0)
+		if arch == "caster" or ghost:
+			A["dy"] = sin(t * 3.0) * 1.5 - 2.0
+		if big:
+			A["hx"] = int(round(sin(ph) * 1.0))
+	else:
+		# idle / combat stance: breathing, looking around, weight shifting, casters hover
+		var tt := t + seed_a
+		A["sq"] = 1.0 + (0.035 if aggro else 0.02) * sin(tt * (3.0 if aggro else 1.8))
+		if aggro:
+			A["lean"] = 0.06 + sin(tt * 1.3) * 0.03
+			A["arms"] = 0.2 + 0.1 * sin(tt * 3.0)
+		else:
+			var lk := fmod(tt, 7.0)
+			if lk < 1.2: A["hx"] = 1
+			elif lk > 3.5 and lk < 4.7: A["hx"] = -1
+			elif lk > 5.5 and lk < 6.2 and not quad: A["arms"] = 0.5      # a stretch / shrug
+			if quad and fmod(tt, 9.0) < 1.0:
+				A["hy"] = 1                                    # nose down, sniffing the ground
+		if arch == "caster" or ghost:
+			A["dy"] = sin(tt * 2.4) * 1.5 - 2.0
+		if enraged:
+			A["shake"] = 1 if int(t * 12.0) % 5 == 0 else 0
+	return A
+
+func _merge(A: Dictionary, o: Dictionary) -> Dictionary:
+	for k in ["sq", "hx", "hy", "shake", "kneel", "arms", "sxk", "sink", "melt"]:
+		o[k] = A.get(k, o.get(k))
+	return o
+
+## Little effects tied to the animation: ash rising off a crumbling body, stars over a stunned head.
+func _draw_anim_fx(A: Dictionary) -> void:
+	var H := height()
+	draw_set_transform(Vector2.ZERO)
+	var m := float(A.get("melt", 0.0))
+	if m > 0.0 and m < 1.0:
+		var y0 := -H * (1.0 - m)
+		for i in 10:
+			var ph2 := fmod(die_t * 0.9 + i * 0.137, 1.0)
+			var x := sin(i * 12.9 + die_t) * H * 0.3
+			var c := Color(0.18, 0.15, 0.15, (1.0 - ph2) * 0.8) if i % 3 else Color(0.8, 0.25, 0.1, (1.0 - ph2) * 0.9)
+			draw_rect(Rect2(Vector2(x + sin(ph2 * 6.0 + i) * 3.0, y0 - ph2 * 18.0).round(), Vector2.ONE), c)
+	if A.get("stars", false):
+		for i in 3:
+			var a := t * 5.0 + i * TAU / 3.0
+			var p := Vector2(cos(a) * 6.0, -H - 4.0 + sin(a) * 2.0).round()
+			draw_rect(Rect2(p, Vector2.ONE), Color(1.0, 0.85, 0.4, 0.9))
+	if A.get("sink", 0) > 0:
+		# earth breaking around the emerging body
+		for i in 6:
+			var ex := (i - 2.5) * 3.0 + sin(t * 20.0 + i) * 1.0
+			draw_rect(Rect2(Vector2(ex, -1 - absf(sin(t * 9.0 + i)) * 3.0).round(), Vector2(2, 1)), Color(0.25, 0.2, 0.15, 0.8))
 
 var body8: Node2D = null
 var f8: Texture2D = null
@@ -800,7 +1065,8 @@ func _draw8() -> void:
 	if flash > 0.0: mod = Color(5, 5, 5, al8)
 	if view8 == 2: FolkArt.tool(body8, wp, view8, work, xf)
 	body8.draw_set_transform_matrix(xf)
-	Puppet.draw(body8, pl8[view8] if pl8[view8] != null else pl8[0], {"ph": ph, "mv": mv, "stride": 1.6, "lift": 1.3, "hip": 0.64, "bob": 0.9,
-		"br": 0.0, "lean": (-0.12 if work == 1 else (0.14 if work == 2 else 0.0)), "mod": mod, "head": 0.25})
+	var A: Dictionary = aa8.get("A", {})
+	Puppet.draw(body8, pl8[view8] if pl8[view8] != null else pl8[0], _merge(A, {"ph": ph + float(A.get("ph", 0.0)), "mv": mv or A.has("mv"), "stride": 1.6, "lift": 1.3, "hip": 0.64, "bob": 0.9,
+		"br": 0.0, "lean": float(A.get("lean", 0.0)), "mod": mod, "head": 0.25}))
 	body8.draw_set_transform(Vector2.ZERO)
 	if view8 != 2: FolkArt.tool(body8, wp, view8, work, xf)

@@ -24,6 +24,10 @@ var lines: Array = []
 var bubble := ""
 var bubble_t := 0.0
 var speed := 16.0
+var greet_t := 0.0        # a wave and a little bob of the head
+var turn_t := 0.0
+var prev_fs := 1.0
+var startle_t := 0.0      # jumps when a threat appears
 
 const CHAT := ["The bells rang again last night...", "Lock your doors after dark.", "Have you seen the sky? Red as blood.", "My cousin went to the forest. He never came back.", "Bread costs twice what it did.", "They say the Butcher hunts in the east woods."]
 
@@ -107,10 +111,69 @@ func _draw_pl() -> void:
 	body8.draw_set_transform_matrix(xf)
 	var mod := pl_tint
 	if fear > 0.0 and not mv: mod = mod.lerp(Color(1.2, 1.2, 1.2), 0.3 * float(int(t * 8.0) % 2))
-	Puppet.draw(body8, tex, {"ph": wk * 2.0, "mv": mv, "stride": 1.4, "lift": 1.2, "hip": 0.64, "bob": 0.8,
-		"br": round(sin((t + seed_v) * 2.0) * 0.5) if not mv else 0.0, "lean": 0.08 if work == 2 else 0.0, "mod": mod, "head": 0.25})
+	var A := _anim(mv, work)
+	if A.has("dy"):
+		body8.draw_set_transform_matrix(Transform2D(0.0, Vector2(sc * sx, sc), 0.0, base + Vector2(0, roundf(A["dy"]))))
+	A.merge({"ph": wk * 2.0, "mv": mv, "stride": 1.4 if fear <= 0.0 else 2.2, "lift": 1.2 if fear <= 0.0 else 2.0, "hip": 0.64, "bob": 0.8,
+		"br": round(sin((t + seed_v) * 2.0) * 0.5) if not mv else 0.0, "mod": mod, "head": 0.25})
+	Puppet.draw(body8, tex, A)
 	body8.draw_set_transform(Vector2.ZERO)
 	FolkArt.tool(body8, String(Pd.get("wpn", "none")), view8, work, Transform2D(0.0, Vector2(sc * sx, sc), 0.0, base + Vector2(0, -2)))
+
+## Townsfolk body language: breathing, glancing about, stretching, talking with their hands, waving at
+## Kael, starting at danger, cowering, fleeing bent double, turning round.
+func _anim(mv: bool, work: int) -> Dictionary:
+	var A := {"lean": 0.08 if work == 2 else 0.0}
+	var tt := t + seed_v
+	if turn_t > 0.0:
+		A["sxk"] = 0.7 * sin(turn_t / 0.12 * PI)
+	if startle_t > 0.0:
+		var sk := sin(startle_t / 0.35 * PI)
+		A["dy"] = -3.0 * sk
+		A["arms"] = sk
+		A["sq"] = 1.0 + 0.08 * sk
+		return A
+	if fear > 0.0:
+		if mv:
+			A["lean"] = 0.2                        # running bent double, head down
+			A["arms"] = -0.6
+			A["hy"] = 1
+		else:
+			A["kneel"] = 0.35                      # cowering, arms over the head, shaking
+			A["arms"] = 0.9
+			A["hy"] = 1
+			A["shake"] = 1 if int(t * 24.0) % 2 == 0 else 0
+		return A
+	if mv:
+		A["lean"] = 0.05
+		if kid:
+			A["dy"] = -absf(sin(wk * 1.2)) * 1.5
+		return A
+	if greet_t > 0.0:
+		# a wave: arm up and down, a nod, a little bob
+		A["arms"] = 0.5 + 0.5 * sin(greet_t * 18.0)
+		A["hy"] = 1 if greet_t > 0.6 and greet_t < 0.8 else 0
+		A["sq"] = 1.0 + 0.03 * sin(greet_t * 9.0)
+		return A
+	if bubble_t > 0.0:
+		# talking: hands moving with the words, the head bobbing
+		A["arms"] = 0.35 * maxf(0.0, sin(tt * 7.0))
+		A["hy"] = int(round(maxf(0.0, sin(tt * 5.0))))
+		A["lean"] = 0.04 * sin(tt * 2.0)
+		return A
+	A["sq"] = 1.0 + 0.02 * sin(tt * 1.9)
+	var lk := fmod(tt, 9.0)
+	if lk < 1.3: A["hx"] = 1                          # glance one way...
+	elif lk > 3.0 and lk < 4.2: A["hx"] = -1          # ...and the other
+	elif lk > 6.0 and lk < 7.0:
+		A["arms"] = 0.7                               # a stretch, back arched
+		A["lean"] = -0.06
+		A["sq"] = 1.04
+	elif kid and lk > 7.5:
+		A["dy"] = -absf(sin(tt * 9.0)) * 2.0          # children hop on the spot
+	if Pd.get("old", false):
+		A["lean"] = A.get("lean", 0.0) + 0.08         # the old stoop
+	return A
 
 func _draw8() -> void:
 	var v := velocity
@@ -150,6 +213,12 @@ func _physics_process(dt: float) -> void:
 	if pl and pl.global_position.distance_squared_to(global_position) > 450.0 * 450.0:
 		return
 	bubble_t = maxf(0.0, bubble_t - dt)
+	greet_t = maxf(0.0, greet_t - dt)
+	turn_t = maxf(0.0, turn_t - dt)
+	startle_t = maxf(0.0, startle_t - dt)
+	if fs != prev_fs:
+		turn_t = 0.12
+		prev_fs = fs
 	if hidden_t > 0.0:
 		hidden_t -= dt
 		if hidden_t <= 0.0:
@@ -176,6 +245,8 @@ func _physics_process(dt: float) -> void:
 				say(["Stay back!", "Your eyes... they're red!", "Cursed one!", "Don't touch me!"][randi() % 4])
 			else:
 				say(["Help!", "Run!", "Monsters!", "Guards!"][randi() % 4])
+		if fear <= 0.0:
+			startle_t = 0.35
 		fear = 3.0
 	var mv := Vector2.ZERO
 	if fear > 0.0:
@@ -227,7 +298,8 @@ func _maybe_redraw() -> void:
 	var vr := get_viewport().get_canvas_transform().affine_inverse() * get_viewport_rect()
 	if not vr.grow(40).has_point(global_position):
 		return
-	var k := "%d|%d|%d|%d|%d|%d" % [int((t + seed_v) * 6.0), int(wk * 4.0), int(fs), int(sl * 10), int(bubble_t > 0.0), int(fear > 0.0)]
+	var fast := greet_t > 0.0 or turn_t > 0.0 or startle_t > 0.0 or (fear > 0.0 and velocity.length() < 2.0)
+	var k := "%d|%d|%d|%d|%d|%d" % [int((t + seed_v) * (24.0 if fast else 8.0)), int(wk * 4.0), int(fs), int(sl * 10), int(bubble_t > 0.0), int(fear > 0.0)]
 	if k != pose_key:
 		pose_key = k
 		queue_redraw()
@@ -253,6 +325,7 @@ var threat_c := false
 
 ## Speak a recorded greeting that fits who this person is.
 func _greet() -> void:
+	greet_t = 1.0
 	var role: String = Pd.get("role", "")
 	var g := "c" if kid else ("e" if Pd.get("old", false) else ("f" if Pd.get("fem", false) else "m"))
 	if Game.night() > 0.5 and not kid and randf() < 0.5:
