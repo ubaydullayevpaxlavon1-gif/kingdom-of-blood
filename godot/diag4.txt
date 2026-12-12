@@ -1,0 +1,31 @@
+adapter llvmpipe (LLVM 20.1.2, 256 bits) | cpu Intel(R) Xeon(R) Processor @ 2.10GHz | viewport (480.0, 270.0)
+over: baseline             fps   14.7 | script 61.95  physics 10.63  render-cpu 35.77  render-gpu 36.38 ms
+over: no post shader       fps   16.4 | script 59.37  physics 10.47  render-cpu 29.99  render-gpu 31.06 ms
+over: baseline             fps   12.9 | script 62.85  physics 10.68  render-cpu 37.79  render-gpu 38.78 ms
+over: no ground detail     fps   13.2 | script 64.52  physics 15.08  render-cpu 36.27  render-gpu 37.22 ms
+over: baseline             fps   13.0 | script 60.90  physics 12.50  render-cpu 38.41  render-gpu 39.32 ms
+over: no ground            fps   15.9 | script 59.11  physics 11.47  render-cpu 28.75  render-gpu 29.83 ms
+over: baseline             fps   12.9 | script 60.45  physics  9.97  render-cpu 36.93  render-gpu 37.85 ms
+over: no atmosphere        fps   14.1 | script 59.76  physics  9.36  render-cpu 34.03  render-gpu 35.03 ms
+over: baseline             fps   13.2 | script 58.59  physics 12.11  render-cpu 37.16  render-gpu 38.44 ms
+over: no cloud shadows     fps   13.6 | script 60.17  physics 11.05  render-cpu 37.89  render-gpu 38.50 ms
+over: baseline             fps   13.0 | script 56.52  physics  9.61  render-cpu 37.51  render-gpu 38.26 ms
+over: no lights            fps   14.0 | script 61.10  physics 11.60  render-cpu 38.73  render-gpu 39.55 ms
+over: baseline             fps   12.6 | script 85.67  physics  9.53  render-cpu 63.90  render-gpu 64.65 ms
+over: no props+people      fps   22.2 | script 53.23  physics  3.97  render-cpu 31.81  render-gpu 32.56 ms
+over: baseline             fps   11.8 | script 64.92  physics  8.99  render-cpu 40.74  render-gpu 41.57 ms
+over: no hud               fps   13.9 | script 58.86  physics 10.88  render-cpu 38.26  render-gpu 38.23 ms
+dung: baseline             fps   14.0 | script 76.58  physics  3.46  render-cpu 50.52  render-gpu 51.02 ms
+dung: no fog layer         fps   15.4 | script 77.02  physics  3.86  render-cpu 47.40  render-gpu 47.61 ms
+dung: baseline             fps   15.1 | script 71.06  physics  3.14  render-cpu 47.33  render-gpu 47.63 ms
+dung: no dust/fx           fps   14.9 | script 76.37  physics  3.53  render-cpu 48.00  render-gpu 48.98 ms
+dung: baseline             fps   14.3 | script 73.69  physics  3.97  render-cpu 48.46  render-gpu 48.87 ms
+dung: no glows             fps   14.4 | script 79.56  physics  3.51  render-cpu 49.55  render-gpu 50.46 ms
+dung: baseline             fps   14.9 | script 73.34  physics  3.32  render-cpu 48.65  render-gpu 49.28 ms
+dung: no lights            fps   16.9 | script 149.05  physics  3.29  render-cpu 61.62  render-gpu 61.64 ms
+dung: baseline             fps   15.6 | script 67.63  physics  4.17  render-cpu 45.38  render-gpu 45.76 ms
+dung: no floor shader      fps   21.2 | script 61.37  physics  3.72  render-cpu 31.92  render-gpu 32.37 ms
+dung: baseline             fps   15.6 | script 70.83  physics  3.28  render-cpu 44.53  render-gpu 45.08 ms
+dung: no objects           fps   22.1 | script 62.12  physics  2.51  render-cpu 33.86  render-gpu 34.37 ms
+dung: baseline             fps   15.0 | script 69.90  physics  3.12  render-cpu 47.09  render-gpu 47.75 ms
+dung: no enemies           fps   17.2 | script 68.61  physics  2.05  render-cpu 45.43  render-gpu 45.82 ms

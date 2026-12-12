@@ -1,0 +1,16 @@
+adapter: llvmpipe (LLVM 20.1.2, 256 bits)  |  4.5 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.5
+cpu: Intel(R) Xeon(R) Processor @ 2.10GHz x2   window (1440, 810)
+overworld idle               fps   13.9   cpu(process) 60.20 ms   worst frame 105.5 ms   draws 212
+overworld walking            fps   14.8   cpu(process) 63.11 ms   worst frame 103.5 ms   draws 201
+overworld: no sun shadows    fps   16.6   cpu(process) 54.08 ms   worst frame  88.9 ms   draws 201
+overworld: no bloom/post     fps   18.2   cpu(process) 55.06 ms   worst frame  70.2 ms   draws 200
+overworld: no lights         fps   17.2   cpu(process) 53.82 ms   worst frame  83.1 ms   draws 200
+dungeon                      fps   20.9   cpu(process) 190.54 ms   worst frame 146.2 ms   draws 270
+dungeon walking              fps   14.6   cpu(process) 74.69 ms   worst frame 109.8 ms   draws 214
+dungeon: no fog layer        fps   17.2   cpu(process) 71.96 ms   worst frame  85.3 ms   draws 212
+dungeon: no dust/shafts fx   fps   16.4   cpu(process) 66.30 ms   worst frame  79.6 ms   draws 203
+dungeon: no glows            fps   17.4   cpu(process) 60.63 ms   worst frame  75.0 ms   draws 183
+dungeon: no lights           fps   16.9   cpu(process) 254.11 ms   worst frame 121.2 ms   draws 184
+dungeon: no floor shader     fps   23.8   cpu(process) 56.25 ms   worst frame  59.8 ms   draws 182
+dungeon: no objects          fps   32.8   cpu(process) 41.94 ms   worst frame  42.3 ms   draws 77
+dungeon: no enemies          fps   31.7   cpu(process) 46.83 ms   worst frame  70.2 ms   draws 77

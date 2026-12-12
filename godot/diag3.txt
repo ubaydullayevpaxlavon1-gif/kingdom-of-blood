@@ -1,0 +1,12 @@
+viewport (480.0, 270.0)  window (1440, 810)  stretch 2
+baseline                 fps   11.4   frame  87.8 ms   worst 127.9 ms   draws 212
+bloom off                fps    9.6   frame 104.2 ms   worst 141.7 ms   draws 212
+post shader off          fps   11.1   frame  89.9 ms   worst 128.9 ms   draws 211
+ground detail off        fps   10.2   frame  97.9 ms   worst 145.4 ms   draws 212
+ground hidden            fps   14.2   frame  70.2 ms   worst  96.6 ms   draws 211
+atmosphere layer off     fps   11.2   frame  89.0 ms   worst 127.5 ms   draws 211
+cloud shadows off        fps   10.8   frame  92.3 ms   worst 123.5 ms   draws 212
+all lights off           fps   10.3   frame  97.1 ms   worst 123.2 ms   draws 212
+props/people hidden      fps   19.4   frame  51.4 ms   worst  89.0 ms   draws 61
+hud hidden               fps   12.0   frame  83.0 ms   worst 117.3 ms   draws 156
+everything off           fps  106.2   frame   9.4 ms   worst  31.7 ms   draws 2

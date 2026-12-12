@@ -1969,6 +1969,8 @@ func boss_engaged(_b: Node) -> void:
 	pass
 
 func boss_killed(kind: String) -> void:
+	if player and player.has_method("victory"):
+		player.victory()
 	if kind == "butcher" and story:
 		get_tree().create_timer(5.0).timeout.connect(func(): story.meet_crow())
 	if kind == "regent" and story:

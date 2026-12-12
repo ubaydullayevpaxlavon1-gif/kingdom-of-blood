@@ -54,6 +54,16 @@ static func _draw8(ci: CanvasItem, origin: Vector2, scale: float, view: int, sx:
 				pl_slash[1] = true
 				pl_roll = _cell_used(im, 4, 3)
 				pl_death = _cell_used(im, 12, 3)
+				pl_tumble = _cell_used(im, 2, 3)
+		if ResourceLoader.exists("res://assets/hero/kael_body.png"):
+			texbody = load("res://assets/hero/kael_body.png")
+			texbodyw = load("res://assets/hero/kael_body_white.png")
+			var fj := FileAccess.open("res://assets/hero/kael_rig.json", FileAccess.READ)
+			if fj:
+				var d = JSON.parse_string(fj.get_as_text())
+				if d is Dictionary:
+					rig = d.get("f", {})
+					rig_cols = int(d.get("cols", 20))
 	if texpl:
 		_draw_pl(ci, origin, scale, view, sx, fl, al, WK, PH, base, o)
 		return
@@ -84,6 +94,13 @@ static func _draw8(ci: CanvasItem, origin: Vector2, scale: float, view: int, sx:
 
 ## Kael from PixelLab: 8-frame walk in three views, an 8-frame sword slash to the side.
 static var pl_slash := [false, true, false]
+static var pl_tumble := false
+## the same sheet with the baked longsword cut out (tools/kael_rig.py) and, per frame, where the hand
+## holds it and at what angle - so the sword can be redrawn at any angle for poses the sheet never had
+static var texbody: Texture2D
+static var texbodyw: Texture2D
+static var rig := {}
+static var rig_cols := 20
 static var pl_roll := false
 static var pl_death := false
 
@@ -104,6 +121,8 @@ static func _draw_pl(ci: CanvasItem, origin: Vector2, scale: float, view: int, s
 		"wind", "strike":
 			if pl_slash[view]:
 				fi = 12 + clampi(int(float(o.get("pr", 0.5)) * 8.0), 0, 7)
+				if o.get("rev", false):
+					fi = 31 - fi       # backhand: the same cut played the other way
 			else:
 				fi = 8 if anim == "wind" else 9
 		"hurt":
@@ -124,6 +143,14 @@ static func _draw_pl(ci: CanvasItem, origin: Vector2, scale: float, view: int, s
 			# shadow-dash: a low stride pose with afterimages streaming behind (no smeared rotation)
 			var kk := float(o.get("k", 0.0))
 			fi = [2, 3, 6, 7][clampi(int(kk * 4.0), 0, 3)]
+			if pl_tumble:
+				# a real forward roll: tuck, over the shoulder, upside down, out of it, back on the feet
+				var ti := clampi(int(kk * 6.0), 0, 5)
+				if ti == 0 or ti == 5:
+					fi = 8 if ti == 0 else 9
+				else:
+					fi = [1, 2, 3, 1][ti - 1]
+					view = 3
 			var gv: Vector2 = o.get("gv", Vector2.ZERO)
 			var gorg := origin + Vector2(0, 1)
 			for g in range(4, 0, -1):
@@ -131,6 +158,14 @@ static func _draw_pl(ci: CanvasItem, origin: Vector2, scale: float, view: int, s
 				ci.draw_set_transform_matrix(base * Transform2D(0.0, Vector2(scale * sx, scale), 0.0, gorg + gv * g))
 				ci.draw_texture_rect_region(texplw, Rect2(-PL_CX, 10 - PL_FEET, PL_C, PL_C), Rect2(fi * PL_C, view * PL_C, PL_C, PL_C), Color(0.42, 0.08, 0.1, ga * 1.2))
 			dy = 1.0
+		"knock":
+			# thrown off his feet: buckle, hit the ground, a beat down there, then push back up
+			if pl_death:
+				var kn := float(o.get("dk", 0.0))
+				fi = [12, 13, 14, 15, 16, 17, 17, 17, 16, 15, 14, 13, 12][clampi(int(kn * 13.0), 0, 12)]
+				view = 3
+			else:
+				fi = 10
 		"dead":
 			if pl_death:
 				fi = 12 + clampi(int(float(o.get("dk", 9.0)) * 11.0), 0, 7)
@@ -139,6 +174,13 @@ static func _draw_pl(ci: CanvasItem, origin: Vector2, scale: float, view: int, s
 				fi = 10
 				view = 0
 				base = base * Transform2D(PI * 0.5 * sx, Vector2(0, 4))
+	# pose override from the hero's action layer: any body frame, any view, and the sword at any angle
+	var P: Dictionary = o.get("pose", {})
+	if P.has("fi"): fi = int(P.fi)
+	if P.has("view"): view = int(P.view)
+	if P.has("sx"): sx = float(P.sx)
+	dy += float(P.get("dy", 0.0))
+	var body: bool = texbody != null and (bool(o.get("body", false)) or P.has("swa") or P.has("spin") or P.has("hoff"))
 	var org := origin + Vector2(0, dy)
 	if is_equal_approx(scale, 1.0) and ci is Node2D and base == Transform2D.IDENTITY:
 		var gp: Vector2 = (ci as Node2D).global_position + org
@@ -146,11 +188,30 @@ static func _draw_pl(ci: CanvasItem, origin: Vector2, scale: float, view: int, s
 	ci.draw_set_transform_matrix(base * Transform2D(0.0, Vector2(scale * sx, scale), 0.0, org))
 	var tx: Texture2D = texplw if fl else texpl
 	var col := Color(1, 1, 1, al)
+	if body:
+		tx = texbodyw if fl else texbody
 	if o.has("tint"):
-		tx = texplw
+		tx = texbodyw if body else texplw
 		col = Color(o.tint.r, o.tint.g, o.tint.b, al)
 	var sq: float = o.get("sq", 1.0)
 	var ln: float = float(o.get("ln", 0.0)) * sx      # world-space lean -> sprite space (flipped sprites lean the other way)
+	var bl := {}
+	if body and bool(o.get("blade", true)):
+		var R: Dictionary = rig.get(str(view * rig_cols + fi), rig.get(str(mini(view, 2) * rig_cols + 11), {"h": [25, 30], "a": 30.0}))
+		var hc: Vector2 = P.get("hand", Vector2(float(R.h[0]), float(R.h[1]))) + P.get("hoff", Vector2.ZERO)
+		var ra := float(R.a)
+		var aa := float(P.get("swa", ra))
+		if P.has("w"):
+			aa = rad_to_deg(lerp_angle(deg_to_rad(ra), deg_to_rad(aa), float(P.w)))
+		aa += float(P.get("spin", 0.0))
+		var hs := Vector2(hc.x - PL_CX, hc.y + 10 - PL_FEET)
+		var hh := 10.0 - hs.y
+		hs.y = 10.0 - hh * sq
+		hs.x += roundf(maxf(0.0, hh) / 32.0 * ln)
+		bl = {"h": hs.round(), "a": deg_to_rad(aa), "L": int(P.get("L", 15))}
+		bl["behind"] = P.get("behind", sin(bl.a) < -0.35)
+		if bl.behind:
+			_blade(ci, bl.h, bl.a, bl.L, fl, al, o.get("tint", null), bool(P.get("glint", false)))
 	if absf(sq - 1.0) < 0.012 and absf(ln) < 0.35:
 		# origin is the body centre; the feet sit 10px below it
 		ci.draw_texture_rect_region(tx, Rect2(-PL_CX, 10 - PL_FEET, PL_C, PL_C), Rect2(fi * PL_C, view * PL_C, PL_C, PL_C), col)
@@ -174,7 +235,54 @@ static func _draw_pl(ci: CanvasItem, origin: Vector2, scale: float, view: int, s
 				n += 1
 			ci.draw_texture_rect_region(tx, Rect2(-PL_CX + dx, y, PL_C, n), Rect2(fi * PL_C, view * PL_C + r, PL_C, n), col)
 			y += n
+	if not bl.is_empty() and not bl.behind:
+		_blade(ci, bl.h, bl.a, bl.L, fl, al, o.get("tint", null), bool(P.get("glint", false)))
 	ci.draw_set_transform(Vector2.ZERO)
+
+## Kael's longsword, rasterised pixel by pixel (no rotated, smeared quads): grip, crossguard, a two-tone
+## blade with a dark rim, matching the steel PixelLab baked into the sheet.
+static func _blade(ci: CanvasItem, h: Vector2, a: float, L: int, fl: bool, al: float, tint, glint: bool) -> void:
+	var d := Vector2.from_angle(a)
+	var n := Vector2(-d.y, d.x)
+	if n.y > 0.0 or (absf(n.y) < 0.01 and n.x < 0.0):
+		n = -n                     # the bright edge always faces the moon (up)
+	var fill := {}
+	var put := func(p: Vector2, c: Color) -> void:
+		var k := Vector2i(roundi(p.x), roundi(p.y))
+		if not fill.has(k):
+			fill[k] = c
+	var steel := Color("9aa1a8")
+	var hi := Color("e2e6e8")
+	for i in range(L, 0, -1):
+		put.call(h + d * i, hi if i == L else steel)
+	for i in range(2, L - 1):
+		put.call(h + d * i + n, hi)
+	for j in [-2, -1, 1, 2]:
+		put.call(h + n * j, Color("8c7040"))
+	put.call(h, Color("c39a4c"))
+	for i in range(1, 4):
+		put.call(h - d * i, Color("3a2a1c") if i < 3 else Color("8c7040"))
+	var rim := {}
+	for k in fill:
+		for o4 in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var q: Vector2i = k + o4
+			if not fill.has(q):
+				rim[q] = true
+	var rc := Color(0.04, 0.04, 0.06, al)
+	if fl: rc = Color(1, 1, 1, al)
+	elif tint != null: rc = Color(tint.r * 0.5, tint.g * 0.5, tint.b * 0.5, al)
+	for q in rim:
+		ci.draw_rect(Rect2(Vector2(q), Vector2.ONE), rc)
+	for k in fill:
+		var c: Color = fill[k]
+		if fl: c = Color.WHITE
+		elif tint != null: c = Color(tint.r, tint.g, tint.b) * (0.6 + 0.4 * c.v)
+		c.a = al
+		ci.draw_rect(Rect2(Vector2(k), Vector2.ONE), c)
+	if glint and not fl:
+		var tp := (h + d * L).round()
+		ci.draw_rect(Rect2(tp + Vector2(-2, 0), Vector2(5, 1)), Color(1, 1, 0.95, al))
+		ci.draw_rect(Rect2(tp + Vector2(0, -2), Vector2(1, 5)), Color(1, 1, 0.95, al))
 
 static func _poly(ci: CanvasItem, c: Color, a: Array) -> void:
 	var pts := PackedVector2Array()
