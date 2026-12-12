@@ -1,2 +1,0 @@
-overworld walking      fps  20.0   frames over 17ms: 100.0%   worst  64.7 ms
-dungeon walking        fps  20.0   frames over 17ms: 100.0%   worst  66.3 ms

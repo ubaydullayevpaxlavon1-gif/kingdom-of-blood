@@ -1,2 +1,4 @@
 godot/.godot/
 *.tmp
+godot/diag*.txt
+__pycache__/
