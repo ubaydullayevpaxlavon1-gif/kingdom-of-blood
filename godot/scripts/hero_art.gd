@@ -143,20 +143,17 @@ static func _draw_pl(ci: CanvasItem, origin: Vector2, scale: float, view: int, s
 			# shadow-dash: a low stride pose with afterimages streaming behind (no smeared rotation)
 			var kk := float(o.get("k", 0.0))
 			fi = [2, 3, 6, 7][clampi(int(kk * 4.0), 0, 3)]
-			if pl_tumble:
-				# a real forward roll: tuck, over the shoulder, upside down, out of it, back on the feet
-				var ti := clampi(int(kk * 6.0), 0, 5)
-				if ti == 0 or ti == 5:
-					fi = 8 if ti == 0 else 9
-				else:
-					fi = [1, 2, 3, 1][ti - 1]
-					view = 3
+			var Pr: Dictionary = o.get("pose", {})
+			if Pr.has("fi"):
+				fi = int(Pr.fi)
+				view = int(Pr.get("view", view))
+				sx = float(Pr.get("sx", sx))
 			var gv: Vector2 = o.get("gv", Vector2.ZERO)
 			var gorg := origin + Vector2(0, 1)
 			for g in range(4, 0, -1):
 				var ga := (0.42 - g * 0.08) * (1.0 - kk * 0.5) * al
 				ci.draw_set_transform_matrix(base * Transform2D(0.0, Vector2(scale * sx, scale), 0.0, gorg + gv * g))
-				ci.draw_texture_rect_region(texplw, Rect2(-PL_CX, 10 - PL_FEET, PL_C, PL_C), Rect2(fi * PL_C, view * PL_C, PL_C, PL_C), Color(0.42, 0.08, 0.1, ga * 1.2))
+				ci.draw_texture_rect_region(texbodyw if (texbodyw and Pr.has("fi")) else texplw, Rect2(-PL_CX, 10 - PL_FEET, PL_C, PL_C), Rect2(fi * PL_C, view * PL_C, PL_C, PL_C), Color(0.42, 0.08, 0.1, ga * 1.2))
 			dy = 1.0
 		"knock":
 			# thrown off his feet: buckle, hit the ground, a beat down there, then push back up

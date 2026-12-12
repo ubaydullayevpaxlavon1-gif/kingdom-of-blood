@@ -402,8 +402,8 @@ func _pose(dt: float) -> void:
 			tsq = 0.92
 		"roll":
 			var k := 1.0 - dodge / 0.26
-			tsq = 0.88 if (k < 0.15 or k > 0.85) else 1.05
-			tln = signf(dodge_dir.x) * 2.5
+			tsq = 0.86 if k < 0.14 else (0.9 if k > 0.8 else 0.97)
+			tln = clampf(dodge_dir.x, -1.0, 1.0) * (4.5 if k < 0.8 else -1.5)   # driving forward, then braking back
 	if dead:
 		tsq = 1.0; tln = 0.0; toff = Vector2.ZERO
 	# ---- one-shot accents on state changes
@@ -490,7 +490,21 @@ func _act_pose(anim: String, pr: float) -> Dictionary:
 	var fwd: Vector2 = [Vector2(0, 2), Vector2(3, 0), Vector2(0, -2)][v]
 	var wind_at := 0.55 if heavy else 0.22
 	match anim:
-		"knock", "roll", "hurt":
+		"roll":
+			# DASH: no tumble - a low, committed lunge. Crouch-launch, a held forward-driving pose with the
+			# blade trailing behind, then a braking skid back into guard.
+			var kd := 1.0 - dodge / 0.26
+			var dv := dodge_dir if dodge_dir.length() > 0.1 else face
+			var vd := 0 if dv.y > 0.45 else (2 if dv.y < -0.45 else 1)
+			var sxd := -1.0 if (vd == 1 and dv.x < 0.0) else 1.0
+			var Fd: float = [90.0, 0.0, -90.0][vd]
+			var trail: float = Fd + (160.0 if vd == 1 else 170.0)
+			if kd < 0.14:
+				return {"fi": 8, "view": vd, "sx": sxd, "swa": trail - 30.0, "dy": 1.0}
+			if kd < 0.8:
+				return {"fi": 9, "view": vd, "sx": sxd, "swa": trail, "dy": 1.0, "hoff": Vector2(-1, 1) if vd == 1 else Vector2.ZERO}
+			return {"fi": 8, "view": vd, "sx": sxd, "swa": trail - 50.0 * (kd - 0.8) / 0.2, "dy": 1.0}
+		"knock", "hurt":
 			return {}
 		"wind", "strike":
 			if not isw:
@@ -1287,6 +1301,7 @@ func _draw() -> void:
 	var fs := 1.0 if face.x >= 0.0 else -1.0
 	# dodge afterimages
 	for g in ghosts:
+		if Game.hero8: break      # the dash draws its own trail of afterimages
 		HeroArt.draw(self, g.p - global_position + Vector2(0, -10), 1.0, {"face": face, "alpha": g.l * 1.6, "zone": _zone()})
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.35))
 	draw_circle(Vector2.ZERO, 7.0, Color(0, 0, 0, 0.35))
@@ -1301,7 +1316,7 @@ func _draw() -> void:
 	if dodge > 0.0:
 		var k2 := 1.0 - dodge / 0.26
 		rot = fs * k2 * TAU
-		lift = sin(k2 * PI) * 3.0
+		lift = 0.0 if Game.hero8 else sin(k2 * PI) * 3.0      # the dash stays low and grounded
 	if dead:
 		rot = fs * 1.45
 	var pr := 1.0 - swing / swing_len if swing > 0.0 else 0.0
@@ -1351,6 +1366,18 @@ func _draw() -> void:
 		HeroArt.draw(self, Vector2(0, -10 + br + (1.0 if hurt_t > 0.25 else 0.0)), 1.0, {"face": face, "flash": flash > 0.0, "zone": _zone(),
 			"walk": moving, "ph": ph, "speed": velocity.length(), "t": t, "x": global_position.x})
 	draw_set_transform(Vector2.ZERO)
+	if dodge > 0.0 and Game.hero8:
+		# speed streaks: thin hard lines torn off the body, opposite the dash
+		var kd := 1.0 - dodge / 0.26
+		if kd > 0.1 and kd < 0.85:
+			var back := -(dodge_dir if dodge_dir.length() > 0.1 else face)
+			var side := back.orthogonal()
+			for i in 5:
+				var off := side * float([-9, -4, 0, 4, 8][i]) + Vector2(0, -10)
+				var ln := 10.0 + float((i * 7 + int(t * 40.0)) % 9)
+				var st := off + back * (6.0 + float(i % 2) * 4.0)
+				var c := Color(0.85, 0.82, 0.78, 0.55) if i % 2 == 0 else Color(0.6, 0.1, 0.1, 0.5)
+				draw_line(st.round(), (st + back * ln).round(), c, 1.0)
 	if dead or dodge > 0.0 or knock_t > 0.0:
 		return
 	# aim chevron: shows where the weapon will strike
