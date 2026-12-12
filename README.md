@@ -20,6 +20,5 @@ Dark-fantasy top-down pixel-art RPG made with **Godot 4.7** (GL Compatibility).
 | E | Interact |
 | I | Inventory |
 | Esc | Pause |
-
 | V / X | Blood Rite: spend 12% HP for a crimson burst (raises the curse) |
 | O | Kael's journal (lore pages) |
