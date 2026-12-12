@@ -1,0 +1,17 @@
+[remap]
+
+importer="font_data_bmfont"
+type="FontFile"
+uid="uid://ewvio0lcre3r"
+path="res://.godot/imported/px_h9b.fnt-ff6297f23525927fca179de460245789.fontdata"
+
+[deps]
+
+source_file="res://assets/fonts/px_h9b.fnt"
+dest_files=["res://.godot/imported/px_h9b.fnt-ff6297f23525927fca179de460245789.fontdata"]
+
+[params]
+
+fallbacks=[]
+compress=true
+scaling_mode=2

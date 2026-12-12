@@ -1,0 +1,304 @@
+extends CharacterBody2D
+## Townsfolk: wander near home, chat, look around; when a fight starts nearby they run
+## to their own door and hide inside until it is over. Never pile up on each other.
+
+const FolkArt = preload("res://scripts/folk_art.gd")
+var Pd: Dictionary = {}
+var kid := false
+var wk := 0.0
+var sl := 0.0
+var pose_key := ""
+var group: Array = []
+var home := Vector2.ZERO
+var door := Vector2.ZERO
+var target := Vector2.ZERO
+var wait := 0.0
+var ph := 0.0
+var t := 0.0
+var seed_v := 0.0
+var fs := 1.0
+var fear := 0.0
+var hidden_t := 0.0
+var npc_name := ""
+var lines: Array = []
+var bubble := ""
+var bubble_t := 0.0
+var speed := 16.0
+
+const CHAT := ["The bells rang again last night...", "Lock your doors after dark.", "Have you seen the sky? Red as blood.", "My cousin went to the forest. He never came back.", "Bread costs twice what it did.", "They say the Butcher hunts in the east woods."]
+
+func setup(look: Dictionary, pos: Vector2, door_pos: Vector2) -> void:
+	Pd = look
+	kid = bool(Pd.get("kid", false))
+	position = pos
+	home = pos
+	target = pos
+	door = door_pos
+	seed_v = randf() * 100.0
+	speed = 30.0 if kid else (10.0 if Pd.get("old", false) else 16.0)
+	wait = randf() * 3.0
+
+func _ready() -> void:
+	add_to_group("villager")
+	var cs := CollisionShape2D.new()
+	var sh := CircleShape2D.new()
+	sh.radius = 3.0
+	cs.shape = sh
+	cs.position = Vector2(0, -1)
+	add_child(cs)
+	collision_layer = 4
+	collision_mask = 1
+
+static var PLT: Dictionary = {}
+var pl_tex: Array = []      # PixelLab villager: [south, east, north]
+var pl_tint := Color.WHITE
+
+static func _pl(n: String) -> Array:
+	if not PLT.has(n):
+		var a: Array = []
+		for v in ["s", "e", "n"]:
+			var path := "res://assets/folk/pl_%s_%s.png" % [n, v]
+			a.append(load(path) if ResourceLoader.exists(path) else null)
+		PLT[n] = a if a[0] != null else []
+	return PLT[n]
+
+func _mk8() -> void:
+	# PixelLab townsfolk (slim, properly proportioned) when their art is present; the indexed 8-bit sheets otherwise
+	var model := "woman" if Pd.get("fem", false) else "man"
+	pl_tex = _pl(model)
+	if pl_tex.is_empty():
+		pl_tex = _pl("man")
+	if not pl_tex.is_empty():
+		var top := FolkArt._c(Pd.get("robe", Pd.get("top", "8a7a6a")))
+		pl_tint = Color.WHITE.lerp(Color(top.r * 1.6, top.g * 1.6, top.b * 1.6), 0.22)
+		if Pd.get("old", false): pl_tint = pl_tint.lerp(Color(0.9, 0.9, 0.92), 0.4)
+		body8 = Node2D.new()
+		body8.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		body8.draw.connect(_draw_pl)
+		add_child(body8)
+		return
+	f8 = FolkArt.tex_for(Pd)
+	body8 = Node2D.new()
+	body8.material = FolkArt.material_for(Pd)
+	body8.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	body8.draw.connect(_draw8)
+	add_child(body8)
+
+var f8: Texture2D = null
+var body8: Node2D = null
+var view8 := 0
+var vel8 := Vector2.ZERO
+
+func _draw_pl() -> void:
+	var v := velocity
+	var mv := v.length() > 2.0
+	if mv:
+		view8 = 1 if absf(v.x) > absf(v.y) * 0.8 else (0 if v.y > 0.0 else 2)
+	elif sl > 0.0:
+		view8 = 1
+	var tex: Texture2D = pl_tex[view8] if pl_tex[view8] != null else pl_tex[0]
+	var sc := 0.72 if kid else 1.0
+	var gp := global_position
+	var base := Vector2(0, 2).round() + (gp.round() - gp)
+	var sx := fs if view8 == 1 else 1.0
+	var work := 0
+	if sl > 0.0: work = 1 if int((t + seed_v) * 3.0) % 2 == 0 else 2
+	var xf := Transform2D(0.0, Vector2(sc * sx, sc), 0.0, base)
+	body8.draw_set_transform_matrix(xf)
+	var mod := pl_tint
+	if fear > 0.0 and not mv: mod = mod.lerp(Color(1.2, 1.2, 1.2), 0.3 * float(int(t * 8.0) % 2))
+	Puppet.draw(body8, tex, {"ph": wk * 2.0, "mv": mv, "stride": 1.4, "lift": 1.2, "hip": 0.64, "bob": 0.8,
+		"br": round(sin((t + seed_v) * 2.0) * 0.5) if not mv else 0.0, "lean": 0.08 if work == 2 else 0.0, "mod": mod, "head": 0.25})
+	body8.draw_set_transform(Vector2.ZERO)
+	FolkArt.tool(body8, String(Pd.get("wpn", "none")), view8, work, Transform2D(0.0, Vector2(sc * sx, sc), 0.0, base + Vector2(0, -2)))
+
+func _draw8() -> void:
+	var v := velocity
+	var mv := v.length() > 2.0
+	if mv:
+		vel8 = v
+		view8 = 1 if absf(v.x) > absf(v.y) * 0.8 else (0 if v.y > 0.0 else 2)
+	elif sl > 0.0:
+		view8 = 1
+	var fi := 0
+	var work := 0
+	if fear > 0.0 and not mv:
+		fi = 6
+	elif mv:
+		fi = int(floor(wk / (PI * 0.5))) % 4
+	elif sl > 0.0:
+		work = 1 if int((t + seed_v) * 3.0) % 2 == 0 else 2
+		fi = 3 + work
+	else:
+		fi = 7 if fmod(t + seed_v, 1.6) > 0.8 else 0
+	var sc := 0.75 if kid else 1.0
+	var hop := 0.0
+	if kid and mv:
+		hop = absf(sin(wk * 1.2)) * 1.5
+	var gp := global_position
+	var base := Vector2(0, 2 - hop).round() + (gp.round() - gp)
+	var xf := Transform2D(0.0, Vector2(sc * (fs if view8 == 1 else 1.0), sc), 0.0, base)
+	if view8 == 2:
+		FolkArt.tool(body8, String(Pd.get("wpn", "none")), view8, work, xf)
+	FolkArt.draw(body8, f8, view8, fi, xf)
+	if view8 != 2:
+		FolkArt.tool(body8, String(Pd.get("wpn", "none")), view8, work, xf)
+
+func _physics_process(dt: float) -> void:
+	t += dt
+	var pl = get_tree().get_first_node_in_group("player")
+	if pl and pl.global_position.distance_squared_to(global_position) > 450.0 * 450.0:
+		return
+	bubble_t = maxf(0.0, bubble_t - dt)
+	if hidden_t > 0.0:
+		hidden_t -= dt
+		if hidden_t <= 0.0:
+			if _threat():
+				hidden_t = 4.0
+			else:
+				visible = true
+				fear = 0.0
+				position = door
+				target = home
+				say("Is it over?")
+				greeted = false
+		return
+	threat_t -= dt
+	if threat_t <= 0.0:
+		threat_t = 0.3
+		threat_c = _threat()
+	if threat_c and npc_name == "":
+		if fear <= 0.0:
+			var mb = get_tree().get_first_node_in_group("main")
+			if mb and mb.blood_moon:
+				say(["Bar the doors!", "The moon is red...", "Inside, now!", "Seal the door!"][randi() % 4])
+			else:
+				say(["Help!", "Run!", "Monsters!", "Guards!"][randi() % 4])
+		fear = 3.0
+	var mv := Vector2.ZERO
+	if fear > 0.0:
+		fear -= dt
+		var d := door - global_position
+		if d.length() < 6.0:
+			visible = false
+			hidden_t = 6.0 + randf() * 4.0
+			return
+		mv = d.normalized() * 44.0
+	else:
+		var d := target - global_position
+		if d.length() > 3.0 and wait <= 0.0:
+			mv = d.normalized() * speed
+		else:
+			wait -= dt
+			if wait <= 0.0 and d.length() <= 3.0:
+				wait = 2.0 + randf() * 4.0
+				target = home + Vector2(randf_range(-40, 40), randf_range(-14, 20))
+			if pl and not greeted and npc_name == "" and pl.global_position.distance_squared_to(global_position) < 34.0 * 34.0:
+				greeted = true
+				_greet()
+			elif randf() < dt * 0.04 and bubble_t <= 0.0 and npc_name == "":
+				say(CHAT[randi() % CHAT.size()])
+	# separation from other people
+	for o in group:
+		if o == self or not o.visible:
+			continue
+		var dd: Vector2 = global_position - o.global_position
+		var m := 6.0 if (kid or o.kid) else 9.0
+		if dd.length() < m:
+			mv += (dd.normalized() if dd.length() > 0.01 else Vector2.RIGHT.rotated(randf() * TAU)) * (m - dd.length()) * 12.0
+	velocity = mv
+	var mn := get_tree().get_first_node_in_group("main")
+	if mn and mv.length() > 0.5 and mn.water_at(global_position + mv.normalized() * 8.0) > 0:
+		velocity = Vector2.ZERO
+		target = home
+	if mv.length() > 2.0:
+		fs = 1.0 if mv.x >= 0.0 else -1.0
+		wk += mv.length() * dt * 0.45
+	sl = 0.2 if Pd.get("work", false) and mv.length() < 2.0 and sin(t * 3.4 + seed_v) > 0.6 else 0.0
+	# standing still needs no collision solve
+	if velocity.length_squared() > 0.25:
+		move_and_slide()
+	_maybe_redraw()
+
+func _maybe_redraw() -> void:
+	# redraw only on screen and only when the pose actually changes (~12 fps animation)
+	var vr := get_viewport().get_canvas_transform().affine_inverse() * get_viewport_rect()
+	if not vr.grow(40).has_point(global_position):
+		return
+	var k := "%d|%d|%d|%d|%d|%d" % [int((t + seed_v) * 6.0), int(wk * 4.0), int(fs), int(sl * 10), int(bubble_t > 0.0), int(fear > 0.0)]
+	if k != pose_key:
+		pose_key = k
+		queue_redraw()
+
+func _threat() -> bool:
+	# Blood Moon nights: every door in the village is barred and sealed, the streets stand empty
+	var mn = get_tree().get_first_node_in_group("main")
+	if mn and mn.blood_moon and npc_name == "" and mn.inside == null:
+		return true
+	for e in get_tree().get_nodes_in_group("enemy"):
+		if e.aggro and e.global_position.distance_squared_to(global_position) < 14400.0:
+			return true
+	return false
+
+const VXV := {"m": ["m1", "m2", "m3", "m4", "m5", "m6"], "f": ["f1", "f2", "f3", "f4"], "e": ["e1", "e2", "e3", "e4"], "c": ["c1", "c2", "c3", "c4"], "g": ["g1", "g2", "g3", "g4"]}
+const VXRL := {"farmer": ["m7"], "woodcut": ["m8"], "hunter": ["m9"], "fisher": ["m10"], "miner": ["m11"], "merchant": ["m12"], "sweeper": ["f5"], "mourner": ["f6", "f7"], "monk": ["f14"]}
+var greeted := false
+var threat_t := randf() * 0.3
+var threat_c := false
+
+## Speak a recorded greeting that fits who this person is.
+func _greet() -> void:
+	var role: String = Pd.get("role", "")
+	var g := "c" if kid else ("e" if Pd.get("old", false) else ("f" if Pd.get("fem", false) else "m"))
+	if Game.night() > 0.5 and not kid and randf() < 0.5:
+		g = "g" if not Pd.get("fem", false) else g
+	var pool: Array = VXRL[role] if VXRL.has(role) and randf() < 0.6 else VXV[g]
+	var id: String = pool[randi() % pool.size()]
+	var txt := Voice.say_at(id, global_position, "vill", 2.5)
+	if txt != "":
+		say(txt)
+		bubble_t = 4.0
+
+func say(s: String) -> void:
+	bubble = s
+	bubble_t = 2.8
+
+func _draw() -> void:
+	var sc: float = Pd.get("s", 1.0)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.33))
+	draw_circle(Vector2(0, 2), 6.0 * sc, Color(0, 0, 0, 0.32))
+	draw_set_transform(Vector2.ZERO)
+	var hop := 0.0
+	if kid and velocity.length() > 2.0:
+		hop = absf(sin(wk * 1.2)) * 1.5
+	if body8 == null and Game.hero8 and not Pd.is_empty():
+		_mk8()
+	if body8:
+		body8.queue_redraw()
+	else:
+		VillArt.draw(self, {"t": t + seed_v, "wk": wk, "mv": velocity.length() > 2.0, "sl": sl, "stun": fear > 0.0 and velocity.length() < 2.0}, Pd, fs, false, Transform2D(0.0, Vector2(0, 3 - hop)))
+	draw_set_transform(Vector2.ZERO)
+	if bubble_t > 0.0 and bubble != "":
+		var f: Font = Game.font_s
+		var sz := 8
+		var lines: Array = []
+		var line := ""
+		for word in bubble.split(" "):
+			var tst := word if line == "" else line + " " + word
+			if f.get_string_size(tst, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > 110.0 and line != "":
+				lines.append(line)
+				line = word
+			else:
+				line = tst
+		if line != "":
+			lines.append(line)
+		var w := 0.0
+		for l in lines:
+			w = maxf(w, f.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x)
+		var y := -26.0 * float(Pd.get("s", 1.0)) - 4.0 - (lines.size() - 1) * 9.0
+		var a := minf(1.0, bubble_t * 2.0)
+		draw_rect(Rect2(-w / 2.0 - 3.0, y - 9.0, w + 6.0, 9.0 * lines.size() + 3.0), Color(0.06, 0.04, 0.05, 0.85 * a))
+		draw_colored_polygon(PackedVector2Array([Vector2(-2, y - 6 + 9.0 * lines.size()), Vector2(3, y - 6 + 9.0 * lines.size()), Vector2(0, y - 2 + 9.0 * lines.size())]), Color(0.06, 0.04, 0.05, 0.85 * a))
+		for i in lines.size():
+			var lw := f.get_string_size(lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
+			draw_string(f, Vector2(-lw / 2.0, y + i * 9.0), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(0.94, 0.89, 0.75, a))

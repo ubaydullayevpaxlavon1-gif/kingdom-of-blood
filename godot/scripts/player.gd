@@ -1,0 +1,1203 @@
+extends CharacterBody2D
+## Kael. WASD move · LMB/J attack (3-hit combo, finisher) · Shift+LMB/L heavy attack · RMB/K block (tap = parry)
+## Space dodge-roll (i-frames) · F/MMB lock-on · Q estus flask · E interact.
+
+signal died
+
+const SPEED := 80.0
+var face := Vector2.RIGHT
+var ph := 0.0
+var moving := false
+var swing := 0.0
+var swing_len := 0.22
+var combo := 0
+var combo_t := 0.0
+var hit_done := false
+var dodge := 0.0
+var dodge_cd := 0.0
+var dodge_dir := Vector2.ZERO
+var flash := 0.0
+var hurt_t := 0.0
+var drink := 0.0
+var lvl_fx := 0.0
+var t := 0.0
+var ghosts: Array = []
+var dead := false
+# weapon arts (C / U): each weapon has a signature technique paid for with Fury
+var art_t := 0.0
+var art_len := 0.5
+var art_kind := ""
+var art_step := 0
+var art_hits := {}
+var art_target: Node = null
+var dodge_atk_t := 0.0     # a window right after a roll for a lunging counter-stab
+var lunge_t := 0.0
+var dash_atk := false
+var perfect_cd := 0.0
+const ART_NAME := {"sword": "MOONLIT FLASH CUT", "greatsword": "EARTHSPLITTER", "axe": "RENDING FURY", "spear": "PIERCING LUNGE", "dagger": "SHADOWSTEP", "bow": "ARROW STORM"}
+const ART_LEN := {"sword": 0.72, "greatsword": 0.62, "axe": 0.6, "spear": 0.3, "dagger": 0.36, "bow": 0.42}
+var heavy := false       # current swing is a charged heavy attack
+var parry_t := 0.0       # active parry window
+var parry_anim := 0.0
+var riposte_fx := 0.0
+var shot_done := false
+# ---- swimming
+var swimming := false
+var swim_fi := -1
+var water := 0            # 0 land, 1 shallow, 2 deep
+var swim_t := 0.0
+var dead_t := 0.0
+var cut: Node = null
+var wake_t := 0.0
+var drown_t := 0.0
+var splash_t := 0.0
+var mouse_aim := false       # the weapon follows the mouse cursor once the mouse is used
+var swim_vp: SubViewport      # the hero is rendered here, then only the part above the waterline is shown
+var swim_body: Node2D
+# ---- procedural body pose (AAA-style secondary animation layered over the sprite frames)
+# sq: height scale with the feet pinned; ln: lean in world px at head height; off: whole-body nudge
+var pz_sq := 1.0
+var pz_sqv := 0.0
+var pz_ln := 0.0
+var pz_lnv := 0.0
+var pz_off := Vector2.ZERO
+var pz_offv := Vector2.ZERO
+var idle_t := 0.0
+var run_t := 0.0
+var last_inp := Vector2.ZERO
+var prev_vx := 0.0
+var prev_phase := ""
+var prev_dodge := 0.0
+var prev_hurt := 0.0
+var smear_t := 0.0
+
+class Arrow extends Node2D:
+	var dir := Vector2.RIGHT
+	var life := 0.9
+	var dmg := 10.0
+	var pierce := false
+	var hit_set := {}
+	func _process(dt: float) -> void:
+		life -= dt
+		position += dir * 330.0 * dt
+		var mn := get_tree().get_first_node_in_group("main")
+		for e in get_tree().get_nodes_in_group("enemy") + get_tree().get_nodes_in_group("breakable"):
+			if e.dead or hit_set.has(e):
+				continue
+			if (e.global_position + Vector2(0, -8)).distance_to(global_position) < e.rad + 6.0:
+				hit_set[e] = true
+				var crit: bool = randf() < float(Game.W().crit) + Game.crit_bonus()
+				e.take_hit(dmg * (1.8 if crit else 1.0), dir, crit, 0.4 if not pierce else 1.2)
+				if mn: mn.sparks(global_position, 4)
+				Sfx.play("arrow_hit")
+				if not pierce:
+					queue_free()
+					return
+		if life <= 0.0:
+			queue_free()
+		queue_redraw()
+	func _draw() -> void:
+		var a := dir.angle()
+		draw_set_transform(Vector2.ZERO, a, Vector2.ONE)
+		draw_rect(Rect2(-9, -0.5, 12, 1), Color("8a6a3a"))
+		draw_colored_polygon(PackedVector2Array([Vector2(3, -2), Vector2(7, 0), Vector2(3, 2)]), Color("d8dcd4"))
+		draw_rect(Rect2(-10, -2, 3, 1), Color("c84a3a"))
+		draw_rect(Rect2(-10, 1, 3, 1), Color("c84a3a"))
+		if pierce:
+			draw_rect(Rect2(-14, -1, 6, 2), Color(1, 0.8, 0.4, 0.6))
+var step_i := 0
+var st_regen_wait := 0.0
+var lantern: PointLight2D
+var main: Node
+
+var hp: float:
+	get: return Game.hp
+	set(v): Game.hp = v
+var mhp: float:
+	get: return Game.mhp
+
+func _ready() -> void:
+	add_to_group("player")
+	var cs := CollisionShape2D.new()
+	var sh := RectangleShape2D.new()
+	sh.size = Vector2(8, 5)
+	cs.shape = sh
+	cs.position = Vector2(0, -2)
+	add_child(cs)
+	var cam := Camera2D.new()
+	cam.position_smoothing_enabled = true
+	cam.position_smoothing_speed = 6.0
+	cam.name = "Cam"
+	add_child(cam)
+	lantern = Game.light(Color(1.0, 0.82, 0.6), 0.0, 1.5)
+	lantern.position = Vector2(0, -12)
+	lantern.shadow_enabled = true
+	lantern.shadow_color = Color(0, 0, 0, 0.5)
+	add_child(lantern)
+	Game.leveled.connect(func(_l):
+		lvl_fx = 1.6
+		Sfx.play("level"))
+
+func _physics_process(dt: float) -> void:
+	t += dt
+	dead_t = dead_t + dt if dead else 0.0
+	if dead: queue_redraw()
+	main = get_tree().get_first_node_in_group("main")
+	lantern.energy = Game.night() * (0.5 if main and main.zone in ["snow", "high"] else 0.9) + (0.25 if main and main.zone == "forest" else 0.0)
+	lantern.visible = lantern.energy > 0.03 or (main != null and (main.mine != null or main.inside != null))
+	if main and main.mine:
+		lantern.energy = 1.05
+		lantern.texture_scale = 2.2
+		lantern.shadow_enabled = false
+	else:
+		lantern.shadow_enabled = true
+		lantern.texture_scale = 1.5
+	for k in ["flash", "hurt_t", "dodge_cd", "combo_t", "drink", "lvl_fx", "st_regen_wait", "parry_t", "parry_anim", "riposte_fx", "dodge_atk_t", "lunge_t", "perfect_cd"]:
+		set(k, maxf(0.0, get(k) - dt))
+	for g in ghosts:
+		g.l -= dt
+	ghosts = ghosts.filter(func(g): return g.l > 0.0)
+	if dead:
+		queue_redraw()
+		return
+	_swim_update(dt)
+	if st_regen_wait <= 0.0 and not swimming:
+		Game.st = minf(Game.mst, Game.st + dt * 32.0 * Game.st_regen_mult())
+	var hud = get_tree().get_first_node_in_group("hud")
+	var inp := Input.get_vector("left", "right", "up", "down")
+	if hud and hud.blocking():
+		inp = Vector2.ZERO
+	last_inp = inp
+	if art_t > 0.0:
+		_art_update(dt)
+	elif dodge > 0.0:
+		dodge -= dt
+		if dodge <= 0.0:
+			dodge_atk_t = 0.3
+		velocity = dodge_dir * 215.0 * (0.35 + dodge / 0.26)
+		if int(dodge * 60.0) % 3 == 0:
+			ghosts.append({"p": global_position, "l": 0.22, "fs": 1.0 if face.x >= 0.0 else -1.0})
+	else:
+		var locked: Node = main.lock if main else null
+		if locked and is_instance_valid(locked) and swing <= 0.0:
+			face = (locked.global_position - global_position).normalized()
+		elif mouse_aim and swing <= 0.0 and not (hud and hud.blocking()):
+			var to_m := Game.mouse_world(self) - (global_position + Vector2(0, -10))
+			if to_m.length() > 3.0:
+				face = to_m.normalized()
+		elif inp.length() > 0.1 and swing <= 0.0:
+			face = inp.normalized()
+		var sp := SPEED * (0.3 if swing > 0.0 else (0.5 if drink > 0.0 or Input.is_action_pressed("block") else (0.78 if locked else 1.0)))
+		if swimming:
+			sp = SPEED * (0.5 if water == 1 else 0.42)
+		# eased starts and stops: a short build-up and a short slide instead of instant velocity
+		var want := inp * sp
+		var acc := (520.0 if swimming else 1500.0) if want.length() >= velocity.length() else (380.0 if swimming else 1250.0)
+		velocity = velocity.move_toward(want, acc * dt)
+		if lunge_t > 0.0:
+			velocity = face * 175.0
+		if not (hud and hud.blocking()) and not swimming:
+			for wi in 6:
+				if Input.is_key_pressed(KEY_1 + wi) and swing <= 0.0:
+					var wk: String = Game.WORDER[wi]
+					if wk in Game.weapons and Game.weapon != wk:
+						Game.weapon = wk
+						Sfx.play("lock")
+						if hud: hud.toast(Game.W().name.to_upper())
+			if Input.is_action_just_pressed("restart") and swing <= 0.0:
+				var q: String = Game.quick
+				if Game.count(q) <= 0:
+					if hud: hud.toast("NO %s LEFT" % Game.ITEMS.get(q, {"name": "ITEM"}).name.to_upper())
+				else:
+					var r := Game.use_item(q)
+					if r == "ok":
+						Sfx.play("potion" if Game.ITEMS[q].use == "heal" else "kindle")
+						if main:
+							main.heal_fx(global_position) if Game.ITEMS[q].use == "heal" else main.sparks(global_position + Vector2(0, -12), 10)
+							main.popup(global_position + Vector2(0, -30), Game.ITEMS[q].name.to_upper(), false, Game.RAR_COL[Game.ITEMS[q].rar])
+					elif hud and r != "":
+						hud.toast(r.to_upper())
+			if Input.is_action_just_pressed("art") and swing <= 0.0:
+				_try_art(hud)
+			elif Input.is_action_just_pressed("dodge") and dodge_cd <= 0.0 and Game.st >= 22.0:
+				Game.st -= 22.0
+				st_regen_wait = 0.5
+				dodge = 0.26
+				dodge_cd = 0.5
+				dodge_dir = inp.normalized() if inp.length() > 0.1 else face
+				swing = 0.0
+				Sfx.play("dodge")
+				if main: main.dust(global_position, 6)
+			elif (Input.is_action_just_pressed("heavy") or (Input.is_action_just_pressed("attack") and Input.is_key_pressed(KEY_SHIFT))) and swing <= 0.0 and Game.st >= 20.0:
+				heavy = true
+				shot_done = false
+				combo = 2
+				swing_len = 0.52 * Game.W().spd
+				swing = swing_len
+				Game.st -= 28.0 * Game.W().st
+				st_regen_wait = 0.7
+				hit_done = false
+				combo_t = 0.0
+				Sfx.play("heavy_wind")
+			elif Input.is_action_just_pressed("block") and swing <= 0.0 and Game.st >= 8.0:
+				parry_t = 0.2
+				parry_anim = 0.3
+				Game.st -= 8.0
+				st_regen_wait = 0.4
+				Sfx.play("parry_try")
+			elif Input.is_action_just_pressed("attack") and swing <= 0.0 and Game.st >= 10.0:
+				heavy = false
+				shot_done = false
+				combo = (combo + 1) % 3 if combo_t > 0.0 else 0
+				dash_atk = false
+				if dodge_atk_t > 0.0 and Game.weapon != "bow":
+					# out of a roll straight into a lunging stab
+					dash_atk = true
+					combo = 1
+					lunge_t = 0.12
+					dodge_atk_t = 0.0
+				if Game.weapon == "bow":
+					combo = 0
+				swing_len = (0.3 if combo == 2 else 0.2) * Game.W().spd * (1.6 if Game.weapon == "bow" else 1.0)
+				swing = swing_len
+				Game.st -= (10.0 if combo < 2 else 18.0) * Game.W().st
+				st_regen_wait = 0.45
+				hit_done = false
+				combo_t = 0.65
+				if combo == 2:
+					_bark(["h_die", "h_come", "h_father", "h_nottoday", "h_isthat"][randi() % 5], 0.18)
+				velocity += face * 60.0
+			elif Input.is_action_just_pressed("potion") and drink <= 0.0:
+				if Game.potions > 0 and Game.hp < Game.mhp:
+					Game.potions -= 1
+					drink = 0.9
+					Game.hp = minf(Game.mhp, Game.hp + Game.estus_heal())
+					Sfx.play("estus")
+					if main:
+						main.heal_fx(global_position)
+				elif Game.potions <= 0 and hud:
+					hud.toast("ESTUS FLASK IS EMPTY")
+	moving = velocity.length() > 5.0 and dodge <= 0.0
+	if moving:
+		var p0 := ph
+		ph += dt * (8.0 + velocity.length() * 0.07)
+		if floor(p0 / PI) != floor(ph / PI):
+			step_i += 1
+			Sfx.play(_step_kind())
+			if main and step_i % 2 == 0 and not swimming: main.dust(global_position + Vector2(0, 1), 2)
+	move_and_slide()
+	if swing > 0.0:
+		swing -= dt
+		var pr := 1.0 - swing / swing_len
+		if pr > (0.62 if heavy else 0.35) and not hit_done:
+			hit_done = true
+			_strike()
+			_slash_fx()
+	_pose(dt)
+	queue_redraw()
+
+## Springs that drive squash/stretch, lean and nudges: anticipation before a swing, follow-through after it,
+## run lean, skids, turn-arounds, recoil, roll take-off and landing, breathing and idle weight shifts.
+func _pose(dt: float) -> void:
+	smear_t = maxf(0.0, smear_t - dt)
+	var fs := 1.0 if face.x >= 0.0 else -1.0
+	var speed := velocity.length()
+	var low := Game.hp < Game.mhp * 0.3
+	var tsq := 1.0
+	var tln := 0.0
+	var toff := Vector2.ZERO
+	var pr := 1.0 - swing / swing_len if swing > 0.0 else 0.0
+	var wind_at := 0.55 if heavy else 0.22
+	var phase := ""
+	if dodge > 0.0: phase = "roll"
+	elif hurt_t > 0.2: phase = "hurt"
+	elif swing > 0.0: phase = "wind" if pr < wind_at else "strike"
+	elif art_t > 0.0 or lunge_t > 0.0: phase = "art"
+	elif drink > 0.0: phase = "drink"
+	elif parry_anim > 0.12: phase = "parry"
+	elif moving: phase = "run"
+	if swimming: phase = "swim"
+	idle_t = idle_t + dt if phase == "" else 0.0
+	run_t = run_t + dt if (phase == "run" and speed > 60.0) else (run_t if phase == "run" else 0.0)
+	match phase:
+		"run":
+			tln = clampf(velocity.x / SPEED, -1.2, 1.2) * 1.8
+			tsq = 1.0 - 0.025 * absf(sin(ph))          # contact squash on every footfall
+			if low:
+				tln += sin(ph) * 0.9                    # a wounded hitch in the stride
+				tsq -= 0.03 * maxf(0.0, sin(ph))
+		"":
+			tsq = 1.0 + (0.045 if low else 0.032) * (0.5 + 0.5 * sin(t * (3.6 if low else 2.3)))   # chest rising
+			if low:
+				tln = fs * 0.9                         # hunched over the wound
+			if idle_t > 4.0:
+				tln += sin((idle_t - 4.0) * 1.3) * 0.9  # shifting weight from foot to foot
+		"wind":
+			tsq = 0.87 if heavy else 0.93
+			tln = -fs * (2.6 if heavy else 1.5)
+			toff = -face * (1.5 if heavy else 1.0)
+		"strike":
+			var big := heavy or combo == 2
+			tsq = 1.06 if big else 1.03
+			tln = fs * (3.0 if big else 2.2)
+			toff = face * (4.0 if heavy else (3.0 if combo == 2 else 2.0))
+		"art":
+			tln = fs * 2.4
+			tsq = 1.04
+		"drink":
+			tln = -fs * 1.1                            # head tipped back with the flask
+			tsq = 1.02
+		"parry":
+			tln = -fs * 1.4
+			tsq = 0.95
+		"hurt":
+			tln = signf(velocity.x if absf(velocity.x) > 5.0 else -fs) * 2.6      # head snapped away from the blow
+			tsq = 0.92
+		"roll":
+			var k := 1.0 - dodge / 0.26
+			tsq = 0.88 if (k < 0.15 or k > 0.85) else 1.05
+			tln = signf(dodge_dir.x) * 2.5
+	if dead:
+		tsq = 1.0; tln = 0.0; toff = Vector2.ZERO
+	# ---- one-shot accents on state changes
+	if phase != prev_phase:
+		if phase == "wind":
+			pz_sqv -= 2.2 if heavy else 1.2
+		elif phase == "strike":
+			pz_sqv += 3.0 if (heavy or combo == 2) else 2.0
+			pz_offv += face * (60.0 if heavy else 35.0)
+			smear_t = 0.08
+		elif phase == "hurt":
+			pz_lnv += signf(velocity.x if absf(velocity.x) > 5.0 else -fs) * 45.0
+			pz_sqv -= 2.0
+		elif phase == "parry":
+			pz_sqv -= 1.5
+		elif prev_phase == "run" and phase == "" and run_t > 0.35 and last_inp.length() < 0.1:
+			# skid to a stop: the body pitches forward over planted feet, a scuff of dust
+			pz_lnv += signf(prev_vx) * 60.0
+			pz_sqv -= 1.2
+			if main: main.dust(global_position + Vector2(signf(prev_vx) * 4.0, 1), 4)
+			run_t = 0.0
+	if prev_dodge <= 0.0 and dodge > 0.0:
+		pz_sq = 0.84                                 # crouch to spring into the roll
+	elif prev_dodge > 0.0 and dodge <= 0.0 and not dead:
+		pz_sq = 0.86                                 # land heavy out of it
+		pz_sqv = 0.0
+		if main: main.dust(global_position + Vector2(0, 1), 7)
+	if phase == "run" and absf(velocity.x) > 35.0 and absf(prev_vx) > 35.0 and signf(velocity.x) != signf(prev_vx):
+		pz_sq = 0.9                                  # plant and turn
+		pz_lnv += signf(velocity.x) * 25.0
+		if main: main.dust(global_position + Vector2(0, 1), 3)
+	prev_phase = phase
+	prev_dodge = dodge
+	prev_vx = velocity.x
+	# ---- springs (underdamped: a little overshoot reads as weight)
+	pz_sqv += ((tsq - pz_sq) * 340.0 - pz_sqv * 20.0) * dt
+	pz_sq = clampf(pz_sq + pz_sqv * dt, 0.8, 1.18)
+	pz_lnv += ((tln - pz_ln) * 260.0 - pz_lnv * 18.0) * dt
+	pz_ln = clampf(pz_ln + pz_lnv * dt, -5.0, 5.0)
+	pz_offv += ((toff - pz_off) * 420.0 - pz_offv * 30.0) * dt
+	pz_off = (pz_off + pz_offv * dt).limit_length(6.0)
+
+const SLASH_FX := {"sword": ["melee/sword-slash", "melee/double-slash", "melee/sword-slash"], "greatsword": ["melee/heavy-cleave"],
+	"axe": ["melee/hammer-smash"], "spear": ["melee/thrust"], "dagger": ["melee/dagger-flurry"]}
+
+## Small hand-made animation layers on top of the sprite sheet.
+func _draw_extra(anim: String, pr: float) -> void:
+	var fs := -1.0 if face.x < 0.0 else 1.0
+	if anim == "drink":
+		# Estus: the flask is raised to the lips, tipped, lowered; its ember light flickers on the hood
+		var k := 1.0 - drink / 0.9
+		var up := sin(clampf(k * 1.4, 0.0, 1.0) * PI * 0.5) * (1.0 - smoothstep(0.75, 1.0, k))
+		var hp := Vector2(fs * (7.0 - 3.0 * up), -12.0 - 9.0 * up)
+		var tilt := up * 0.9 * fs
+		draw_set_transform(hp, tilt, Vector2.ONE)
+		draw_rect(Rect2(-2, -4, 4, 6), Color(0.08, 0.06, 0.05))
+		draw_rect(Rect2(-1, -3, 2, 4), Color(0.95, 0.42, 0.12))
+		draw_rect(Rect2(-1, -6, 2, 2), Color(0.25, 0.2, 0.16))
+		draw_set_transform(Vector2.ZERO)
+		draw_circle(hp, 5.0, Color(1.0, 0.45, 0.15, 0.12 + 0.05 * sin(t * 18.0)))
+	elif anim == "wind" and heavy:
+		# charging a heavy blow: crimson embers drawn up along the blade
+		var k2 := clampf(pr / 0.55, 0.0, 1.0)
+		for i in 6:
+			var ph2 := fmod(t * 2.5 + i / 6.0, 1.0)
+			var p2 := Vector2(fs * (6.0 + sin(i * 2.1 + t * 3.0) * 5.0), -6.0 - ph2 * 22.0)
+			draw_rect(Rect2(p2.round(), Vector2(1, 1 + int(k2 * 2.0))), Color(0.9, 0.18, 0.12, (1.0 - ph2) * k2))
+		draw_circle(Vector2(fs * 8.0, -12.0), 3.0 + 3.0 * k2, Color(0.8, 0.1, 0.08, 0.15 * k2))
+	elif anim == "" and Game.hp < Game.mhp * 0.3 and fmod(t, 2.4) < 0.5:
+		# hurt badly: a cold breath at the mouth and a drop of blood falling now and then
+		var bk := fmod(t, 2.4) / 0.5
+		draw_circle(Vector2(fs * (4.0 + bk * 4.0), -22.0 - bk * 2.0), 1.0 + bk * 2.0, Color(0.8, 0.82, 0.86, 0.25 * (1.0 - bk)))
+		draw_rect(Rect2(Vector2(fs * -2.0, -10.0 + bk * 10.0).round(), Vector2(1, 1)), Color(0.55, 0.05, 0.05, 1.0 - bk))
+
+func _slash_fx() -> void:
+	## pixelfx swing over the code-drawn trail: side swings only (the sheets are drawn facing sideways)
+	if main == null or absf(face.x) < 0.45 or swimming:
+		return
+	var list: Array = SLASH_FX.get(Game.weapon, [])
+	if list.is_empty():
+		return
+	var id: String = list[combo % list.size()]
+	if heavy and Game.weapon == "sword":
+		id = "melee/heavy-cleave"
+	# cold steel for the combo, a crimson edge on the finisher and heavy blows - no rainbow colours
+	var tint := Color(0.86, 0.84, 0.82) if combo < 2 and not heavy else Color(0.95, 0.22, 0.18)
+	main.pfx(id, global_position, {"flip": face.x < 0.0, "speed": 1.25, "tint": tint})
+
+func _step_kind() -> String:
+	if main == null:
+		return "step"
+	if swimming:
+		return "step_water"
+	if main.inside:
+		return "step_wood"
+	if main.mine:
+		return "step_stone"
+	var tp := Vector2i(global_position / 16.0)
+	if tp.x < 0 or tp.y < 0 or tp.x >= main.MW or tp.y >= main.MH:
+		return "step_grass"
+	var k: int = tp.y * main.MW + tp.x
+	var m: int = main.mat[k]
+	if main.face[k] != 0:
+		return "step_stone"
+	match m:
+		2, 14: return "step_snow"
+		6, 15: return "step_sand"
+		12: return "step_dirt"
+		9, 13, 16: return "step_stone"
+		17, 18, 19: return "step_water"
+	if main.zone_at(global_position) == "lava":
+		return "step_dirt"
+	return "step_grass"
+
+func _input(e: InputEvent) -> void:
+	if e is InputEventMouseMotion and e.relative.length() > 0.5:
+		mouse_aim = true
+	elif e is InputEventMouseButton and e.pressed:
+		mouse_aim = true
+	elif e is InputEventJoypadMotion:
+		mouse_aim = false
+
+func _swim_update(dt: float) -> void:
+	var w: int = main.water_at(global_position) if main else 0
+	var was := swimming
+	water = w
+	swimming = w > 0 and dodge <= 0.0
+	if swimming and dodge > 0.0:
+		dodge = 0.0
+	if swimming != was:
+		# splash in or out
+		Sfx.play("step_water")
+		Sfx.play("dodge")
+		splash_t = 0.5
+		if main:
+			for i in 14:
+				main._part(global_position + Vector2(randf_range(-6, 6), -2), Vector2(randf_range(-40, 40), randf_range(-90, -30)), randf_range(0.3, 0.6), Color(0.75, 0.88, 1.0, 0.9), 1, 260.0)
+		if swimming:
+			swing = 0.0
+			_hud_toast("SWIMMING · stamina drains in water")
+	if not swimming:
+		drown_t = 0.0
+		return
+	swim_t += dt * (1.0 + velocity.length() * 0.02)
+	# a stroke sound each time the arms sweep through the water
+	var sfi := int(swim_t * (5.0 if velocity.length() > 10.0 else 3.0)) % 8
+	if sfi != swim_fi and (sfi == 2 or (sfi == 6 and velocity.length() <= 10.0)):
+		Sfx.play("swim")
+	swim_fi = sfi
+	splash_t = maxf(0.0, splash_t - dt)
+	# stamina drains while afloat, faster in deep sea; when it runs out you start to drown
+	var drain := (3.0 if water == 1 else 8.0) * (1.6 if velocity.length() > 10.0 else 1.0)
+	Game.st = maxf(0.0, Game.st - drain * dt)
+	st_regen_wait = 0.2
+	if Game.st <= 0.0:
+		drown_t += dt
+		if drown_t > 0.6:
+			drown_t = 0.0
+			Game.hp -= Game.mhp * 0.06
+			flash = 0.1
+			Sfx.play("hurt")
+			if main:
+				main.popup(global_position + Vector2(0, -26), "DROWNING", true, Color(0.5, 0.75, 1.0))
+				main.hurt_flash()
+			if Game.hp <= 0.0:
+				Game.hp = 0.0
+				dead = true
+				died.emit()
+	# wake ripples behind a moving swimmer
+	wake_t -= dt
+	if wake_t <= 0.0 and main:
+		wake_t = 0.12 if velocity.length() > 10.0 else 0.4
+		main._part(global_position + Vector2(randf_range(-4, 4), 1), -velocity * 0.15 + Vector2(randf_range(-6, 6), 0), 0.7, Color(0.85, 0.95, 1.0, 0.55), 1, 0.0, 2.0)
+
+func _ensure_swim_vp() -> void:
+	if swim_vp:
+		return
+	swim_vp = SubViewport.new()
+	swim_vp.size = Vector2i(40, 44)
+	swim_vp.transparent_bg = true
+	swim_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	swim_vp.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
+	add_child(swim_vp)
+	swim_body = Node2D.new()
+	swim_vp.add_child(swim_body)
+	swim_body.draw.connect(func():
+		HeroArt.draw(swim_body, Vector2(20, 26), 1.0, {"face": face, "flash": flash > 0.0, "zone": _zone(), "walk": true, "ph": swim_t * 4.0, "speed": 20.0, "t": t, "x": global_position.x}))
+
+func _hud_toast(s: String) -> void:
+	var hud = get_tree().get_first_node_in_group("hud")
+	if hud and not Game.hints.has("swim"):
+		Game.hints["swim"] = true
+		hud.hint("swim", "SWIMMING", "You can swim in rivers, lakes and the sea. Water drains stamina - deep sea drains it fast. With no stamina left you drown.")
+
+func _draw_swim() -> void:
+	var tex := HeroArt.swim_tex(flash > 0.0) if Game.hero8 else null
+	if tex == null:
+		_draw_swim_old()
+		return
+	var moving := velocity.length() > 10.0
+	var view := 0 if face.y > 0.45 else (2 if face.y < -0.45 else 1)
+	var sx := -1.0 if (view == 1 and face.x < 0.0) else 1.0
+	var fi := int(swim_t * (5.0 if moving else 3.0)) % 8
+	var bob := roundf(sin(swim_t * 2.6) * 0.8)
+	var wl := -6.0 + bob
+	var C := HeroArt.PL_C
+	var W := HeroArt.SWIM_WL
+	var rx := 9.0 if view == 1 else 11.0
+	# disturbed water: ripple rings drifting out (calm when treading, trailing when moving)
+	for i in 3:
+		var k := fmod(swim_t * (0.35 if moving else 0.5) + i / 3.0, 1.0)
+		draw_set_transform(-velocity.normalized() * k * 10.0 if moving else Vector2.ZERO, 0.0, Vector2(1, 0.36))
+		draw_arc(Vector2(0, wl / 0.36), rx * 0.7 + k * 16.0, 0, TAU, 24, Color(0.86, 0.96, 1.0, 0.38 * (1.0 - k)), 1.0)
+	draw_set_transform(Vector2.ZERO)
+	# V-shaped wake behind a moving swimmer
+	if moving:
+		var back := -velocity.normalized()
+		var side := Vector2(-back.y, back.x)
+		for s2: float in [-1.0, 1.0]:
+			for j in 6:
+				var d := 4.0 + j * 4.0 + fmod(swim_t * 9.0, 4.0)
+				var p: Vector2 = Vector2(0, wl) + back * d + side * s2 * (rx * 0.55 + d * 0.45)
+				var a := 0.55 * (1.0 - j / 6.0)
+				draw_rect(Rect2(p.round(), Vector2(2, 1)), Color(0.9, 0.97, 1.0, a))
+	# darker water where the body sits, and the far half of the foam collar
+	draw_set_transform(Vector2(0, wl), 0.0, Vector2(1, 0.32))
+	draw_circle(Vector2.ZERO, rx + 1.0, Color(0.04, 0.14, 0.22, 0.42))
+	draw_set_transform(Vector2.ZERO)
+	_foam_arc(wl, rx, PI, TAU)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(sx, 1.0))
+	# below the waterline: tinted, wobbling, squashed (refraction), fading with depth
+	for r in range(W, W + 22):
+		var depth := float(r - W) / 22.0
+		var off := roundf(sin(t * 4.0 + r * 0.8) * (0.4 + depth))
+		var y := wl + (r - W) * 0.78
+		draw_texture_rect_region(tex, Rect2(-HeroArt.PL_CX + off, y, C, 1.0), Rect2(fi * C, view * C + r, C, 1),
+			Color(0.36, 0.58, 0.7, 0.62 * (1.0 - depth)))
+	# above the waterline: head, hood, shoulders and the stroking arms
+	draw_texture_rect_region(tex, Rect2(-HeroArt.PL_CX, wl - W, C, W), Rect2(fi * C, view * C, C, W))
+	draw_set_transform(Vector2.ZERO)
+	# near half of the foam collar, lapping against the chest
+	_foam_arc(wl, rx, 0.0, PI)
+	# splashes where the hands break the surface
+	var splash_f := [2, 3] if view == 1 else [3, 4]
+	if moving and fi in splash_f:
+		var hs: Array = [Vector2(sx * 13.0, wl)] if view == 1 else [Vector2(-14, wl), Vector2(14, wl)]
+		for h in hs:
+			for k2 in 4:
+				var ph := fmod(swim_t * 5.0, 1.0)
+				var q: Vector2 = h + Vector2((k2 - 1.5) * 2.0, -1.0 - absf(sin(k2 * 1.7 + ph * 3.0)) * 3.0 * (1.0 - ph))
+				draw_rect(Rect2(q.round(), Vector2(1, 1)), Color(1, 1, 1, 0.85))
+	if Game.st <= 0.0 and fmod(t, 0.4) < 0.2:
+		draw_circle(Vector2(sx * 3.0, wl - 16), 1.5, Color(0.8, 0.9, 1.0, 0.8))
+		draw_circle(Vector2(-sx * 2.0, wl - 2), 1.0, Color(0.8, 0.9, 1.0, 0.7))
+
+func _foam_arc(wl: float, rx: float, a0: float, a1: float) -> void:
+	var n := 14
+	for i in n + 1:
+		var a := lerpf(a0, a1, float(i) / n)
+		var wob := sin(swim_t * 6.0 + a * 3.0) * 0.5
+		var p := Vector2(cos(a) * (rx + wob), wl + sin(a) * 2.6)
+		var c := Color(0.9, 0.97, 1.0, 0.85 if a1 <= PI + 0.01 else 0.5)
+		draw_rect(Rect2(p.round(), Vector2(2 if absf(cos(a)) > 0.5 else 1, 1)), c)
+
+func _draw_swim_old() -> void:
+	# body sunk to the chest, bobbing on the swell
+	var bob := sin(swim_t * 3.0) * 1.0
+	var stroke := sin(swim_t * 5.0)
+	var fs := 1.0 if face.x >= 0.0 else -1.0
+	# soft ring of disturbed water
+	for i in 3:
+		var k := fmod(swim_t * 0.6 + i / 3.0, 1.0)
+		draw_set_transform(Vector2(0, 0), 0.0, Vector2(1, 0.38))
+		draw_arc(Vector2.ZERO, 6.0 + k * 12.0, 0, TAU, 20, Color(0.85, 0.95, 1.0, 0.45 * (1.0 - k)), 1.0)
+	draw_set_transform(Vector2.ZERO)
+	# the hero, sunk to the chest: only the part above the waterline is drawn
+	_ensure_swim_vp()
+	swim_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	swim_body.queue_redraw()
+	var cut := 27.0          # rows of the 44 px render kept above water (head, hood, shoulders)
+	draw_texture_rect_region(swim_vp.get_texture(), Rect2(-20, -6 + bob - cut, 40, cut), Rect2(0, 0, 40, cut))
+	# darker water just around the body, where it sits in the swell
+	draw_set_transform(Vector2(0, -6 + bob), 0.0, Vector2(1, 0.4))
+	draw_circle(Vector2.ZERO, 8.0, Color(0.08, 0.2, 0.3, 0.35))
+	draw_set_transform(Vector2.ZERO)
+	# foam line at the waterline
+	for x in range(-8, 9, 2):
+		var y := -6.5 + bob + sin(swim_t * 6.0 + x * 0.7) * 0.6
+		draw_rect(Rect2(x, y, 2, 1), Color(0.88, 0.96, 1.0, 0.85))
+	# arms pulling through the water: front stroke on one side, recovery on the other
+	var arm_c := Color("2a2a32")
+	var hand_c := Color("d8a880")
+	var a1 := Vector2(fs * (5.0 + stroke * 3.0), -9.0 + bob - absf(stroke) * 3.0)
+	var a2 := Vector2(-fs * (5.0 - stroke * 3.0), -8.0 + bob - absf(cos(swim_t * 5.0)) * 2.0)
+	draw_line(Vector2(fs * 2.0, -10.0 + bob), a1, arm_c, 2.0)
+	draw_rect(Rect2(a1 - Vector2(1, 1), Vector2(2, 2)), hand_c)
+	draw_line(Vector2(-fs * 2.0, -10.0 + bob), a2, arm_c, 2.0)
+	draw_rect(Rect2(a2 - Vector2(1, 1), Vector2(2, 2)), hand_c)
+	# little splashes from the strokes
+	if absf(stroke) > 0.92 and velocity.length() > 10.0:
+		draw_rect(Rect2(a1 + Vector2(0, -2), Vector2(1, 1)), Color(1, 1, 1, 0.8))
+		draw_rect(Rect2(a1 + Vector2(fs * 2.0, -3), Vector2(1, 1)), Color(1, 1, 1, 0.6))
+	if Game.st <= 0.0 and fmod(t, 0.4) < 0.2:
+		draw_circle(Vector2(fs * 3.0, -16 + bob), 1.5, Color(0.8, 0.9, 1.0, 0.8))
+
+func _shoot() -> void:
+	var ar := Arrow.new()
+	ar.dir = face
+	ar.global_position = global_position + Vector2(0, -10) + face * 8.0
+	ar.dmg = randf_range(11, 15) * Game.dmg_mult() * (2.2 if heavy else 1.0)
+	ar.pierce = heavy
+	ar.life = 1.2 if heavy else 0.85
+	if main:
+		main.fx.add_child(ar)
+	Sfx.play("bow")
+
+func _strike() -> void:
+	if Game.weapon == "bow":
+		_shoot()
+		return
+	var Wp: Dictionary = Game.W()
+	var reach: float = (34.0 if heavy else (32.0 if combo == 2 else 26.0)) * float(Wp.reach)
+	var any := false
+	var rip := false
+	if heavy:
+		Sfx.play("heavy")
+		if main: main.dust(global_position + face * 18.0, 8)
+	for e in get_tree().get_nodes_in_group("enemy") + get_tree().get_nodes_in_group("breakable"):
+		if e.dead:
+			continue
+		var d: Vector2 = e.global_position - global_position
+		if d.length() < reach + e.rad + (8.0 if e.riposte > 0.0 else 0.0) and absf(face.angle_to(d)) < (1.6 if heavy else 1.35) * float(Wp.arc) + (0.15 if Game.weapon == "spear" else 0.0):
+			var crit: bool = randf() < float(Wp.crit) + Game.crit_bonus()
+			var dmg := randf_range(12, 17) * (2.4 if heavy else (1.7 if combo == 2 else 1.0)) * (1.8 if crit else 1.0) * Game.dmg_mult() * float(Wp.dmg) * Game.chain_mult()
+			var poise: float = (3.0 if heavy else (1.6 if combo == 2 else 1.0)) * float(Wp.poise)
+			if dash_atk:
+				dmg *= 1.5
+				poise += 1.0
+			# from behind: an unaware foe takes a sneak attack, an engaged one a backstab
+			var efs = e.get("fs")
+			if efs != null and e.is_in_group("enemy") and not e.is_boss and e.riposte <= 0.0 and signf(efs) == signf(d.x) and absf(d.x) > 3.0:
+				if not e.aggro:
+					dmg *= 3.0
+					crit = true
+					if main: main.popup(e.global_position + Vector2(0, -e.height() - 14), "SNEAK ATTACK", true, Color(0.75, 0.6, 1.0))
+				elif e.wind > 0.0 or e.cd > 0.0:
+					dmg *= 1.5
+					if main: main.popup(e.global_position + Vector2(0, -e.height() - 14), "BACKSTAB", true, Color(0.9, 0.7, 1.0))
+			if e.riposte > 0.0:
+				# critical strike on a parried / staggered foe
+				dmg = randf_range(14, 18) * Game.dmg_mult() * (5.0 if not e.is_boss else 3.4) * (1.5 if Game.weapon == "dagger" else float(Wp.dmg))
+				e.riposte = 0.0
+				rip = true
+				crit = true
+				poise = 0.0
+				if main:
+					main.popup(e.global_position + Vector2(0, -e.height() - 14), "RIPOSTE", true, Color(1.0, 0.85, 0.4))
+					main.blood(e.global_position + Vector2(0, -12), 22)
+			e.take_hit(dmg, d.normalized(), crit, poise)
+			any = true
+			if e.is_in_group("enemy") or e.get("dead") == true:
+				Game.add_chain(1)
+				Game.add_fury(15.0 if rip else (8.0 if heavy else 5.0))
+			if Game.weapon in ["axe", "dagger"] and crit and e.has_method("bleed"):
+				e.bleed(2.5)
+			if main:
+				main.sparks(e.global_position + Vector2(0, -10) - d.normalized() * 4.0, 8 if crit else 5)
+	if rip:
+		riposte_fx = 0.5
+		Sfx.play("riposte")
+		if main:
+			main.shake(7.0)
+			main.hitstop(0.22)
+	elif any and main:
+		main.shake(5.0 if heavy else (3.5 if combo == 2 else 1.6))
+		main.hitstop(0.12 if heavy else (0.09 if combo == 2 else 0.045))
+
+# ---------------------------------------------------------------- weapon arts
+func _try_art(hud: Node) -> void:
+	if Game.fury < 50.0:
+		if hud: hud.toast("NOT ENOUGH FURY")
+		Sfx.play("ui")
+		return
+	var w: String = Game.weapon
+	art_target = null
+	if w == "dagger":
+		var best := 150.0
+		for e in get_tree().get_nodes_in_group("enemy"):
+			var dd: float = e.global_position.distance_to(global_position)
+			if not e.dead and dd < best:
+				best = dd
+				art_target = e
+		if art_target == null:
+			if hud: hud.toast("NO TARGET IN REACH")
+			return
+	Game.fury -= 50.0
+	art_kind = w
+	art_len = ART_LEN[w]
+	art_t = art_len
+	art_step = 0
+	art_hits = {}
+	swing = 0.0
+	Game.st = maxf(0.0, Game.st - 10.0)
+	st_regen_wait = 0.6
+	Sfx.play("heavy_wind")
+	if main:
+		main.popup(global_position + Vector2(0, -50), ART_NAME[w], true, Color(1.0, 0.75, 0.3))
+		main.sparks(global_position + Vector2(0, -12), 10)
+	if w == "sword" and main:
+		cut = preload("res://scripts/flash_cut.gd").new()
+		cut.main = main
+		cut.a = global_position + Vector2(0, -10)
+		main.add_child(cut)
+	if w == "dagger":
+		# vanish, and step out of the shadow behind the foe
+		for i in 4:
+			ghosts.append({"p": global_position.lerp(art_target.global_position, i / 4.0), "l": 0.3, "fs": 1.0 if face.x >= 0.0 else -1.0})
+		var away: Vector2 = (art_target.global_position - global_position).normalized()
+		global_position = art_target.global_position + away * 14.0
+		face = -away
+		Sfx.play("dodge")
+
+func _art_inv() -> bool:
+	if art_t <= 0.0:
+		return false
+	var k := 1.0 - art_t / art_len
+	return art_kind in ["spear", "dagger"] or (art_kind == "greatsword" and k < 0.6) or (art_kind == "sword" and k < 0.7)
+
+func _art_update(dt: float) -> void:
+	art_t -= dt
+	var k := 1.0 - art_t / art_len
+	var Wp: Dictionary = Game.W()
+	var r: float = 30.0 * float(Wp.reach)
+	velocity = Vector2.ZERO
+	match art_kind:
+		"sword":
+			# iaido draw: hold still while the world darkens, then cross the gap in one cut
+			if art_step == 0 and k > 0.36:
+				art_step = 1
+				var from := global_position
+				var mv := face.normalized() * 112.0
+				var foes_now := get_tree().get_nodes_in_group("enemy")
+				for e in foes_now:
+					if e is PhysicsBody2D: add_collision_exception_with(e)
+				var hitc := move_and_collide(mv, true)
+				for e in foes_now:
+					if e is PhysicsBody2D: remove_collision_exception_with(e)
+				if hitc:
+					mv = hitc.get_travel()
+				for i in 5:
+					ghosts.append({"p": from.lerp(from + mv, i / 5.0), "l": 0.35, "fs": 1.0 if face.x >= 0.0 else -1.0})
+				global_position = from + mv
+				var n := 0
+				for e in get_tree().get_nodes_in_group("enemy"):
+					if e.dead:
+						continue
+					var q: Vector2 = Geometry2D.get_closest_point_to_segment(e.global_position, from, from + mv)
+					if q.distance_to(e.global_position) < 22.0:
+						var dmg: float = randf_range(14, 18) * Game.dmg_mult() * 3.0 * Game.chain_mult()
+						e.take_hit(dmg, face, true, 2.0)
+						if e.has_method("bleed"):
+							e.bleed(3.0)
+						n += 1
+						if main:
+							main.blood(e.global_position + Vector2(0, -12), 12)
+				if n > 0:
+					Game.add_chain(n)
+				if is_instance_valid(cut):
+					cut.fire(global_position + Vector2(0, -10))
+				Sfx.play("riposte")
+				Sfx.play("swing")
+				if main:
+					main.hitstop(0.13 if n > 0 else 0.05)
+					main.shake(7.0)
+		"greatsword":
+			if k < 0.55:
+				velocity = face * 140.0
+				if int(k * 40.0) % 3 == 0:
+					ghosts.append({"p": global_position, "l": 0.18, "fs": 1.0 if face.x >= 0.0 else -1.0})
+			elif art_step == 0:
+				art_step = 1
+				Sfx.play("slam")
+				if main: main.pfx("impacts/ground-slam", global_position + face * 10.0, {"z": 3})
+				var n := _area(global_position + face * 10.0, 60.0, Vector2.ZERO, 0.0, 2.8, 5.0, 0.0, {})
+				if main:
+					main.shake(9.0)
+					main.dust(global_position + face * 10.0, 22)
+					main.hitstop(0.1 if n > 0 else 0.04)
+		"axe":
+			if art_step < 3 and k > 0.15 + art_step * 0.28:
+				art_step += 1
+				Sfx.play("swing")
+				if main: main.pfx("melee/spin-slash", global_position, {"flip": face.x < 0.0, "tint": Color(0.95, 0.25, 0.2)})
+				_area(global_position, r + 6.0, face, 1.4, 1.25, 1.4, 3.5, {})
+				velocity = face * 60.0
+		"spear":
+			velocity = face * 320.0
+			if int(k * 60.0) % 2 == 0:
+				ghosts.append({"p": global_position, "l": 0.15, "fs": 1.0 if face.x >= 0.0 else -1.0})
+			_area(global_position + face * 8.0, 20.0, Vector2.ZERO, 0.0, 2.3, 2.0, 0.0, art_hits)
+		"dagger":
+			if art_step == 0 and k > 0.35:
+				art_step = 1
+				if is_instance_valid(art_target) and not art_target.dead:
+					var dmg: float = randf_range(14, 18) * Game.dmg_mult() * 4.2 * Game.chain_mult()
+					art_target.take_hit(dmg, face, true, 2.0)
+					if main: main.pfx("melee/dagger-flurry", global_position, {"flip": face.x < 0.0, "tint": Color(0.6, 0.15, 0.2)})
+					if art_target.has_method("bleed"):
+						art_target.bleed(4.0)
+					Game.add_chain(1)
+					if main:
+						main.blood(art_target.global_position + Vector2(0, -12), 18)
+						main.hitstop(0.14)
+						main.shake(5.0)
+					Sfx.play("riposte")
+		"bow":
+			if art_step == 0 and k > 0.3:
+				art_step = 1
+				for i in 7:
+					var ar := Arrow.new()
+					ar.dir = face.rotated((i - 3) * 0.13)
+					ar.global_position = global_position + Vector2(0, -10) + ar.dir * 8.0
+					ar.dmg = randf_range(11, 15) * Game.dmg_mult() * 1.7
+					ar.pierce = true
+					ar.life = 1.0
+					if main: main.fx.add_child(ar)
+				Sfx.play("bow")
+	if art_t <= 0.0:
+		art_t = 0.0
+		art_target = null
+
+## Strike every foe in a circle (or a cone when dir is given). Returns how many were hit.
+func _area(c: Vector2, r: float, dir: Vector2, cone: float, mult: float, pz: float, bleed_s: float, seen: Dictionary) -> int:
+	var Wp: Dictionary = Game.W()
+	var n := 0
+	for e in get_tree().get_nodes_in_group("enemy") + get_tree().get_nodes_in_group("breakable"):
+		if e.dead or seen.has(e):
+			continue
+		var d: Vector2 = e.global_position - c
+		if d.length() > r + e.rad:
+			continue
+		if dir != Vector2.ZERO and absf(dir.angle_to(d)) > cone:
+			continue
+		seen[e] = true
+		var crit: bool = randf() < float(Wp.crit) + Game.crit_bonus() + 0.1
+		var dmg := randf_range(12, 17) * Game.dmg_mult() * float(Wp.dmg) * mult * (1.6 if crit else 1.0) * Game.chain_mult()
+		if e.riposte > 0.0:
+			dmg *= 2.0
+		e.take_hit(dmg, d.normalized() if d.length() > 0.1 else face, crit, pz)
+		if bleed_s > 0.0 and e.has_method("bleed"):
+			e.bleed(bleed_s)
+		if main: main.sparks(e.global_position + Vector2(0, -10), 5)
+		n += 1
+	if n > 0:
+		Game.add_chain(n)
+		if main and art_kind != "greatsword":
+			main.hitstop(0.05)
+			main.shake(3.0)
+	return n
+
+func _draw_art(hand: Vector2, a: float) -> void:
+	var k := 1.0 - art_t / art_len
+	match art_kind:
+		"sword":
+			var s := k * TAU * 2.0 + a
+			draw_arc(hand, 24.0, s - 2.5, s, 18, Color(1.0, 0.95, 0.8, 0.6), 3.0)
+			draw_arc(hand, 30.0, s - 2.0, s, 18, Color(1.0, 0.6, 0.3, 0.4), 2.0)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.35))
+			draw_arc(Vector2.ZERO, 34.0, 0, TAU, 32, Color(1.0, 0.7, 0.3, 0.25 * (1.0 - k)), 2.0)
+			draw_set_transform(Vector2.ZERO)
+		"greatsword":
+			if k > 0.55:
+				var q := (k - 0.55) / 0.45
+				draw_set_transform(face * 10.0, 0.0, Vector2(1, 0.4))
+				draw_arc(Vector2.ZERO, 10.0 + q * 55.0, 0, TAU, 36, Color(1.0, 0.55, 0.2, 0.8 * (1.0 - q)), 4.0)
+				draw_arc(Vector2.ZERO, 6.0 + q * 40.0, 0, TAU, 36, Color(1.0, 0.9, 0.6, 0.6 * (1.0 - q)), 2.0)
+				draw_set_transform(Vector2.ZERO)
+		"axe":
+			draw_arc(hand, 22.0, a - 1.3, a + 1.3, 16, Color(0.9, 0.15, 0.1, 0.5 * (1.0 - fmod(k * 3.0, 1.0))), 3.0)
+		"spear":
+			draw_line(hand - face * 30.0, hand + face * 18.0, Color(0.8, 0.9, 1.0, 0.5), 3.0)
+			draw_line(hand - face * 40.0, hand + face * 22.0, Color(1, 1, 1, 0.3), 1.0)
+		"dagger":
+			for i in 6:
+				var p := Vector2(sin(i * 2.1 + k * 9.0), cos(i * 1.7 + k * 7.0)) * 10.0 + Vector2(0, -10)
+				draw_circle(p, 3.0 * (1.0 - k), Color(0.45, 0.25, 0.7, 0.5))
+		"bow":
+			draw_arc(hand, 14.0, a - 0.5, a + 0.5, 10, Color(1.0, 0.85, 0.4, 0.7 * (1.0 - k)), 2.0)
+
+func _bark(id: String, chance: float) -> void:
+	var txt := Voice.say_hero(id, chance, 7.0)
+	var hd = get_tree().get_first_node_in_group("hud")
+	if txt != "" and hd:
+		hd.subtitle("Kael", txt, 2.6)
+
+func take_hit(d: float, from: Vector2, attacker: Node = null, unblockable := false) -> void:
+	if dead:
+		return
+	if dodge > 0.0 and (0.26 - dodge) < 0.17 and perfect_cd <= 0.0 and attacker != null:
+		# rolled through the blow at the last instant: time slows, the attacker is left open
+		perfect_cd = 1.2
+		Game.st = minf(Game.mst, Game.st + 30.0)
+		Game.add_fury(15.0)
+		if attacker.has_method("expose"):
+			attacker.expose()
+		Sfx.play("parry_try")
+		if main:
+			main.slowmo(0.5, 0.3)
+			main.popup(global_position + Vector2(0, -32), "PERFECT DODGE", true, Color(0.6, 0.9, 1.0))
+		return
+	if dodge > 0.0 or hurt_t > 0.0 or _art_inv():
+		return
+	# perfect parry: the attacker reels, open for a riposte
+	if parry_t > 0.0 and not unblockable and attacker and absf(face.angle_to(from - global_position)) < 1.5:
+		parry_t = 0.0
+		attacker.parried()
+		Sfx.play("parry")
+		Game.st = minf(Game.mst, Game.st + 15.0)
+		Game.add_fury(20.0)
+		if main:
+			main.sparks(global_position + Vector2(0, -12) + face * 10.0, 16)
+			main.pfx("impacts/parry", global_position + Vector2(0, -10) + face * 8.0, {"flip": face.x < 0.0, "tint": Color(0.9, 0.88, 0.85)})
+			main.shake(3.0)
+			main.hitstop(0.16)
+			main.popup(global_position + Vector2(0, -30), "PARRY", true, Color(0.95, 0.95, 1.0))
+		return
+	if Input.is_action_pressed("block") and not unblockable and swing <= 0.0 and Game.st > 5.0 and absf(face.angle_to(from - global_position)) < 1.3:
+		Game.st = maxf(0.0, Game.st - d * 1.6)
+		st_regen_wait = 0.6
+		d *= 0.2
+		Sfx.play("block")
+		if main:
+			main.sparks(global_position + Vector2(0, -10) + face * 8.0, 6)
+			main.pfx("impacts/shield-block", global_position, {"flip": face.x < 0.0, "tint": Color(0.7, 0.68, 0.66)})
+			main.shake(1.5)
+	d *= Game.def_mult()
+	Game.hp -= d
+	Game.add_fury(4.0)
+	Game.chain = 0
+	Game.chain_t = 0.0
+	flash = 0.12
+	hurt_t = 0.4
+	velocity = (global_position - from).normalized() * 130.0
+	if main:
+		main.shake(4.0)
+		main.hitstop(0.06)
+		main.blood(global_position + Vector2(0, -12), 8)
+		main.hurt_flash()
+	Sfx.play("hurt")
+	if Game.hp > 0.0 and Game.hp < Game.mhp * 0.25 and Game.potions <= 0:
+		_bark("h_potion", 0.7)
+	elif Game.hp > 0.0 and Game.hp < Game.mhp * 0.4:
+		_bark("h_bleed", 0.5)
+	elif randf() < 0.1:
+		_bark(["h_back", "h_slow"][randi() % 2], 1.0)
+	if Game.hp <= 0.0:
+		Game.hp = 0.0
+		dead = true
+		died.emit()
+
+func revive(pos: Vector2) -> void:
+	dead = false
+	global_position = pos
+	velocity = Vector2.ZERO
+	swing = 0.0
+	dodge = 0.0
+	drink = 0.0
+	flash = 0.0
+	hurt_t = 1.0
+	parry_t = 0.0
+	art_t = 0.0
+	lunge_t = 0.0
+	ghosts.clear()
+	lvl_fx = 1.2
+	queue_redraw()
+
+func _draw() -> void:
+	if swimming and not dead:
+		_draw_swim()
+		return
+	var fs := 1.0 if face.x >= 0.0 else -1.0
+	# dodge afterimages
+	for g in ghosts:
+		HeroArt.draw(self, g.p - global_position + Vector2(0, -10), 1.0, {"face": face, "alpha": g.l * 1.6, "zone": _zone()})
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.35))
+	draw_circle(Vector2.ZERO, 7.0, Color(0, 0, 0, 0.35))
+	# level-up pillar
+	if lvl_fx > 0.0:
+		var k := minf(1.0, lvl_fx / 0.4) * minf(1.0, (1.6 - lvl_fx) * 5.0)
+		draw_set_transform(Vector2.ZERO)
+		draw_rect(Rect2(-8, -70, 16, 70), Color(0.6, 0.08, 0.1, 0.22 * k))
+		draw_rect(Rect2(-3, -70, 6, 70), Color(0.9, 0.86, 0.8, 0.28 * k))
+	var rot := 0.0
+	var lift := 0.0
+	if dodge > 0.0:
+		var k2 := 1.0 - dodge / 0.26
+		rot = fs * k2 * TAU
+		lift = sin(k2 * PI) * 3.0
+	if dead:
+		rot = fs * 1.45
+	var pr := 1.0 - swing / swing_len if swing > 0.0 else 0.0
+	var low := Game.hp < Game.mhp * 0.3
+	var br := 0.0 if moving else roundf(sin(t * (3.6 if low else 2.3)) * 0.5)
+	var anim := ""
+	if dodge > 0.0:
+		anim = "roll"
+	elif dead:
+		anim = "dead"
+	elif hurt_t > 0.2:
+		anim = "hurt"
+	elif swing > 0.0:
+		anim = "wind" if pr < (0.55 if heavy else 0.22) else "strike"
+	elif art_t > 0.0 or lunge_t > 0.0:
+		anim = "strike"
+	elif drink > 0.0:
+		anim = "drink"
+	elif main and main.hud and main.hud.fire != null:
+		anim = "kneel"       # resting at a bonfire: down on one knee, sword planted
+	if Game.hero8:
+		# 8-bit Kael: frame-based roll / strike / hurt (no free rotation - it would smear the pixels)
+		var po := pz_off.round()
+		if anim == "wind" and heavy and fmod(t, 0.08) < 0.04:
+			po.x += 1.0                                # straining: a 1-px tremble while the heavy charges
+		if smear_t > 0.0 and anim == "strike":
+			# smear frame: a dark afterimage dragged behind the strike for a couple of frames
+			HeroArt.draw(self, Vector2(0, -10) + po - face * (3.0 + smear_t * 40.0), 1.0, {"face": face, "zone": _zone(), "t": t,
+				"anim": anim, "pr": pr, "alpha": smear_t * 6.0, "tint": Color(0.35, 0.06, 0.08), "sq": pz_sq, "ln": pz_ln})
+		HeroArt.draw(self, Vector2(0, -10 - roundf(lift)) + po, 1.0, {"face": face, "flash": flash > 0.0, "zone": _zone(),
+			"walk": moving and anim == "", "ph": ph, "speed": velocity.length(), "t": t, "x": global_position.x,
+			"anim": anim, "k": 1.0 - dodge / 0.26, "pr": pr, "dk": dead_t, "dr": drink, "gv": -velocity.normalized() * 5.0 if dodge > 0.0 else Vector2.ZERO,
+			"sq": 1.0 if dead else pz_sq, "ln": 0.0 if dead else pz_ln})
+		_draw_extra(anim, pr)
+	elif dodge > 0.0 or dead:
+		# rolling / fallen: draw through a rotated transform around the body centre
+		var xf := Transform2D(rot, Vector2(0, -6 - lift))
+		HeroArt.draw(self, Vector2.ZERO, 1.0, {"face": face, "flash": flash > 0.0, "zone": _zone(), "t": t, "xf": xf})
+	else:
+		HeroArt.draw(self, Vector2(0, -10 + br + (1.0 if hurt_t > 0.25 else 0.0)), 1.0, {"face": face, "flash": flash > 0.0, "zone": _zone(),
+			"walk": moving, "ph": ph, "speed": velocity.length(), "t": t, "x": global_position.x})
+	draw_set_transform(Vector2.ZERO)
+	if dead or dodge > 0.0:
+		return
+	# aim chevron: shows where the weapon will strike
+	if mouse_aim and not swimming:
+		var cp := Vector2(0, -10) + face * 19.0
+		var ca := 0.35 + 0.15 * sin(t * 6.0)
+		draw_colored_polygon(PackedVector2Array([cp + face * 3.0, cp + face.rotated(2.2) * 2.5, cp + face.rotated(-2.2) * 2.5]), Color(1.0, 0.9, 0.7, ca))
+	# potion in hand while drinking
+	if drink > 0.0:
+		draw_rect(Rect2(5 * fs - 1, -15, 3, 4), Color("c0202a"))
+		draw_rect(Rect2(5 * fs, -16, 1, 1), Color("d8d0c0"))
+	# the sword in Kael's hand
+	var hand := Vector2(0, -10) + (pz_off.round() + Vector2(roundf(pz_ln * 0.4), 0.0) if Game.hero8 else Vector2.ZERO)
+	var a := face.angle()
+	var arc := 2.4 if combo == 2 else 1.8
+	var a0 := a - arc / 2.0 if combo != 1 else a + arc / 2.0
+	var a1 := a + arc / 2.0 if combo != 1 else a - arc / 2.0
+	var wa: float
+	var wind_at := 0.55 if heavy else 0.22
+	if heavy:
+		arc = 3.0
+		a0 = a - 1.9
+		a1 = a + 1.1
+	if swing > 0.0 and heavy and pr < wind_at:
+		# raised overhead, gathering strength
+		wa = a0 - 0.5 - pr * 0.6
+		if fmod(t, 0.12) < 0.06:
+			draw_rect(Rect2(hand + Vector2.from_angle(wa) * 20.0 - Vector2(1, 1), Vector2(2, 2)), Color(1, 1, 0.9, 0.9))
+	elif swing > 0.0:
+		var e := 0.0 if pr < wind_at else ease((pr - wind_at) / (1.0 - wind_at), 0.35)
+		wa = lerpf(a0 - 0.25 * sign(a1 - a0), a1, e)
+		if pr > wind_at:
+			var from := minf(a0, wa)
+			var to := maxf(a0, wa)
+			if Game.hero8:
+				# 8-bit slash: a solid, chunky crescent (no soft alpha) - bright core, coloured rim, gone in a blink
+				var life := 1.0 - (pr - wind_at) / (1.0 - wind_at)
+				if life > 0.12:
+					var rim := Color("5d626b")
+					if combo == 2: rim = Color("8a1c1c")
+					if heavy: rim = Color("a3221e")
+					var R := 26.0 if heavy else 22.0
+					_crescent(hand, from, to, R + 2.0, 9.0 if heavy else 7.0, rim)
+					_crescent(hand, from, to, R, 5.0 if heavy else 4.0, Color("d9d4cb"))
+			else:
+				var c := Color(1, 0.96, 0.86, 0.7 * (1.0 - pr))
+				draw_arc(hand, 20.0, from, to, 14, c, 3.0)
+				draw_arc(hand, 16.0, from, to, 14, Color(1, 1, 1, 0.35 * (1.0 - pr)), 1.0)
+				if combo == 2:
+					draw_arc(hand, 24.0, from, to, 14, Color(0.9, 0.25, 0.2, 0.5 * (1.0 - pr)), 2.0)
+				if heavy:
+					draw_arc(hand, 28.0, from, to, 18, Color(1.0, 0.6, 0.3, 0.6 * (1.0 - pr)), 3.0)
+	else:
+		wa = a + (sin(ph) * 0.08 if moving else sin(t * 2.2) * 0.03)
+	if art_t > 0.0:
+		var ak := 1.0 - art_t / art_len
+		match art_kind:
+			"sword": wa = a + ak * TAU * 2.0
+			"greatsword": wa = a - 1.9 + clampf((ak - 0.35) / 0.25, 0.0, 1.0) * 3.0
+			"axe": wa = a - 1.2 + fmod(ak * 3.0, 1.0) * 2.4 * (1.0 if int(ak * 3.0) % 2 == 0 else -1.0)
+			_: wa = a
+	if Game.weapon == "bow":
+		wa = a
+	elif Game.weapon == "spear" and swing > 0.0:
+		wa = a  # thrust straight ahead
+	var thrust := 0.0
+	if Game.weapon == "spear" and swing > 0.0:
+		thrust = sin(clampf((pr - wind_at) / (1.0 - wind_at), 0.0, 1.0) * PI) * 10.0
+	if art_t > 0.0:
+		_draw_art(hand, a)
+	draw_set_transform(hand + Vector2.from_angle(wa) * thrust, wa, Vector2.ONE)
+	# the PixelLab Kael carries his longsword in the sprite itself: only other weapons are drawn on top
+	if not (Game.hero8 and HeroArt.texpl != null and Game.weapon == "sword"):
+		WeaponArt.draw(self, Game.weapon, pr if swing > 0.0 else (0.7 if art_t > 0.0 else 0.0))
+	draw_set_transform(Vector2.ZERO)
+	if dodge_atk_t > 0.0 and Game.weapon != "bow":
+		draw_arc(Vector2(0, -10), 12.0, 0, TAU, 16, Color(0.75, 0.2, 0.2, dodge_atk_t * 1.5), 1.0)
+	if (Input.is_action_pressed("block") or parry_anim > 0.0) and swing <= 0.0:
+		var push := 3.0 * (parry_anim / 0.3) if parry_anim > 0.0 else 0.0
+		draw_set_transform(Vector2(0, -10) + face * (8.0 + push), a + PI / 2.0, Vector2.ONE)
+		draw_colored_polygon(PackedVector2Array([Vector2(-5, -6), Vector2(5, -6), Vector2(6, 2), Vector2(0, 8), Vector2(-6, 2)]), Color("1b2025"))
+		draw_colored_polygon(PackedVector2Array([Vector2(-3, -4), Vector2(3, -4), Vector2(4, 1), Vector2(0, 5), Vector2(-4, 1)]), Color("667581"))
+		draw_rect(Rect2(-1, -4, 2, 9), Color("c6a452"))
+		draw_rect(Rect2(-4, -1, 8, 2), Color("c6a452"))
+		draw_set_transform(Vector2.ZERO)
+
+## A filled crescent from angle a0 to a1: outer radius R, thickest (w) in the middle, pointed at both ends.
+func _crescent(c: Vector2, a0: float, a1: float, R: float, w: float, col: Color) -> void:
+	if absf(a1 - a0) < 0.05:
+		return
+	var n := 14
+	var pts := PackedVector2Array()
+	for i in n + 1:
+		var k := float(i) / n
+		pts.append(c + Vector2.from_angle(lerpf(a0, a1, k)) * R)
+	for i in range(n, -1, -1):
+		var k := float(i) / n
+		var th := w * sin(k * PI) * (0.4 + 0.6 * k)   # the leading edge is the heaviest
+		pts.append(c + Vector2.from_angle(lerpf(a0, a1, k)) * (R - th))
+	draw_colored_polygon(pts, col)
+
+func _zone() -> String:
+	return "forest" if main and (main.zone == "forest" or main.zone == "clearing") else "town"
+

@@ -1,0 +1,389 @@
+extends Node
+## Global state: progression, quests, time of day, save / load, shared pixel fonts and helpers.
+
+signal leveled(lv: int)
+signal quest_changed
+
+const SAVE := "user://kob_save.json"
+
+const DAY_LEN := 360.0 # seconds per full day
+
+## Camera tilt done as a final screen warp (post.gdshader): the near ground (bottom of the screen) is
+## magnified, as through a camera looking down at an angle. 1.0 = flat top-down.
+var persp := 1.0
+## World pixel size: 2 = chunky 8-bit blocks (240x135), 1 = fine pixels.
+var pix := 1.0
+## Pixel-art Kael sprite (24x32 frames) instead of the old vector drawing.
+var hero8 := true
+func persp_src(uv: Vector2) -> Vector2:
+	var k := persp
+	return Vector2(0.5 + (uv.x - 0.5) * lerpf(1.0, k, uv.y), uv.y - (1.0 - k) * 0.5 * uv.y * uv.y)
+## Where the mouse really points in the world, through the camera tilt.
+func mouse_world(n: CanvasItem) -> Vector2:
+	var vp := n.get_viewport()
+	var sz := Vector2(480.0, 270.0)
+	var m := vp.get_mouse_position()
+	var src := persp_src(m / sz) * sz
+	return vp.get_canvas_transform().affine_inverse() * src
+
+var font_s: FontFile
+var font_m: FontFile
+var font_h: FontFile
+var font_big: FontFile
+var font_serif: FontFile
+var font_serif_b: FontFile
+var theme: Theme
+var light_tex: Texture2D
+
+var lv := 1
+var xp := 0
+var gold := 20
+var potions := 2
+var hp := 100.0
+var mhp := 100.0
+var st := 100.0
+var mst := 100.0
+var tod := 0.70 # 0 midnight .25 dawn .5 noon .75 dusk
+# ---- souls-like progression: gold doubles as souls, levels are bought at bonfires
+var vig := 1   # vigor -> max hp
+var endu := 1  # endurance -> max stamina
+var strn := 1  # strength -> damage
+var estus_max := 3
+var bonfire := ""          # id of the bonfire Kael last rested at
+var lit := {}              # bonfire id -> true
+var stain := {}            # {"x","y","n"} souls left where Kael fell
+var deaths := 0
+var hints := {}
+var mine_best := 0
+# ---- arms: every weapon handles differently
+const WEAPONS := {
+	"sword": {"name": "Longsword", "spd": 1.0, "dmg": 1.0, "reach": 1.0, "st": 1.0, "poise": 1.0, "arc": 1.0, "crit": 0.12, "desc": "Balanced. Three-strike combo."},
+	"greatsword": {"name": "Greatsword", "spd": 1.55, "dmg": 1.8, "reach": 1.28, "st": 1.6, "poise": 2.2, "arc": 1.25, "crit": 0.1, "desc": "Slow, wide, breaks stances."},
+	"axe": {"name": "Bearded Axe", "spd": 1.25, "dmg": 1.42, "reach": 0.95, "st": 1.3, "poise": 1.7, "arc": 1.05, "crit": 0.16, "desc": "Heavy chops, bites deep."},
+	"spear": {"name": "Pike", "spd": 1.08, "dmg": 1.05, "reach": 1.5, "st": 1.05, "poise": 0.8, "arc": 0.45, "crit": 0.14, "desc": "Long thrusts, keeps foes away."},
+	"dagger": {"name": "Rondel Dagger", "spd": 0.58, "dmg": 0.6, "reach": 0.72, "st": 0.55, "poise": 0.5, "arc": 0.8, "crit": 0.32, "desc": "Lightning fast, deadly ripostes."},
+	"bow": {"name": "Hunting Bow", "spd": 1.0, "dmg": 0.95, "reach": 1.0, "st": 1.1, "poise": 0.4, "arc": 1.0, "crit": 0.15, "desc": "Arrows. Heavy shot pierces."}}
+const WORDER := ["sword", "greatsword", "axe", "spear", "dagger", "bow"]
+var weapons: Array = ["sword"]
+var weapon := "sword"
+var shards_bought := 0
+
+func W() -> Dictionary:
+	return WEAPONS[weapon]
+
+# ---- items, rings, upgrades: the inventory
+## rar: 0 common, 1 uncommon, 2 rare, 3 legendary
+const ITEMS := {
+	"herb": {"name": "Mossy Herb", "cat": "item", "rar": 0, "use": "heal", "v": 35, "price": 60, "desc": "Bitter grey leaves that close small wounds. Restores 35 HP."},
+	"bread": {"name": "Black Bread", "cat": "item", "rar": 0, "use": "heal", "v": 20, "price": 30, "desc": "Hard as a whetstone, but it is food. Restores 20 HP."},
+	"ember": {"name": "Ember of Wrath", "cat": "item", "rar": 1, "use": "buff_dmg", "v": 60, "price": 260, "desc": "A coal that never cools. Clench it: +25% damage for 60 seconds."},
+	"stoneskin": {"name": "Stoneskin Draught", "cat": "item", "rar": 1, "use": "buff_def", "v": 60, "price": 260, "desc": "Grey and gritty. You take 30% less damage for 60 seconds."},
+	"soul_s": {"name": "Soul of a Lost Soldier", "cat": "item", "rar": 1, "use": "souls", "v": 300, "price": 0, "desc": "Still warm. Crush it to absorb 300 souls."},
+	"soul_l": {"name": "Soul of a Fallen Knight", "cat": "item", "rar": 2, "use": "souls", "v": 1500, "price": 0, "desc": "It hums with an oath long broken. Crush it to absorb 1500 souls."},
+	"bone": {"name": "Old Bone", "cat": "mat", "rar": 0, "price": 0, "desc": "Taken from the restless dead. Smiths grind it into flux."},
+	"cloth": {"name": "Cultist Cloth", "cat": "mat", "rar": 0, "price": 0, "desc": "Blood-stiff robe scraps. Good for grips and bindings."},
+	"iron": {"name": "Iron Ore", "cat": "mat", "rar": 0, "price": 0, "desc": "Reinforces weapons to +1, +2 and +3 at any bonfire."},
+	"silver": {"name": "Silver Ore", "cat": "mat", "rar": 1, "price": 0, "desc": "Reinforces weapons to +4 and +5. Found deep in the mines."},
+	"crystal": {"name": "Twinkling Crystal", "cat": "mat", "rar": 2, "price": 0, "desc": "Reinforces weapons to +6. Grows only on the lowest mine floors."},
+	"ashen": {"name": "Ashen Heart", "cat": "mat", "rar": 3, "price": 0, "desc": "The burnt-out heart of a lord. Its warmth fills a flask: +1 Estus when used at rest."},
+	"ring_life": {"name": "Ring of Life", "cat": "ring", "rar": 2, "price": 0, "desc": "A band of living oak. Maximum HP +15%."},
+	"ring_wind": {"name": "Windspirit Band", "cat": "ring", "rar": 1, "price": 1500, "desc": "Breath comes easier. Stamina recovers 30% faster."},
+	"ring_fury": {"name": "Bloodfury Ring", "cat": "ring", "rar": 2, "price": 0, "desc": "Wet with somebody's blood. Damage +12%."},
+	"ring_greed": {"name": "Covetous Signet", "cat": "ring", "rar": 1, "price": 2000, "desc": "Souls cling to it. +25% souls from every kill."},
+	"ring_guard": {"name": "Ironguard Ring", "cat": "ring", "rar": 2, "price": 0, "desc": "Cold, heavy, comforting. Damage taken -15%."},
+	"ring_viper": {"name": "Ring of the Viper", "cat": "ring", "rar": 3, "price": 0, "desc": "Coiled silver serpent. Critical hit chance +8%."},
+	"lantern": {"name": "Kael's Lantern", "cat": "key", "rar": 1, "price": 0, "desc": "Your father's lantern. It lights itself at dusk and in the deep places."},
+	"bell": {"name": "Bell Rope Fibre", "cat": "key", "rar": 2, "price": 0, "desc": "Torn from the twelfth bell. It thrums when evil is near."}}
+const RAR_COL := [Color("b8b0a0"), Color("7ad06a"), Color("6aa8f0"), Color("f0a040")]
+const RAR_NAME := ["Common", "Uncommon", "Rare", "Legendary"]
+var inv := {"herb": 3, "bread": 2, "lantern": 1}   # id -> count
+var rings: Array = ["", ""]
+var quick := "herb"
+var wlv := {}                  # weapon -> reinforcement level
+var buff_dmg := 0.0
+var buff_def := 0.0
+var discovered := {}           # place name -> true
+var blessings := {"hp": 0, "st": 0, "dmg": 0}
+var shrines_used := {}
+var markers: Array = []        # [x, y, kind] placed on the map
+var waypoint := -1             # tracked marker
+var dungeons_cleared := {}
+# combat flow: Fury fills as you fight and powers weapon arts; the hit chain rewards keeping up the pressure
+var fury := 0.0
+var chain := 0
+var chain_t := 0.0
+func add_fury(v: float) -> void:
+	fury = clampf(fury + v, 0.0, 100.0)
+func add_chain(n: int) -> void:
+	chain += n
+	chain_t = 2.6
+func chain_mult() -> float:
+	return 1.0 + minf(0.3, chain * 0.02)
+
+func add_item(id: String, n := 1) -> void:
+	inv[id] = int(inv.get(id, 0)) + n
+
+func count(id: String) -> int:
+	return int(inv.get(id, 0))
+
+func take_item(id: String, n := 1) -> bool:
+	if count(id) < n:
+		return false
+	inv[id] = count(id) - n
+	if inv[id] <= 0:
+		inv.erase(id)
+	return true
+
+func ring_on(id: String) -> bool:
+	return id in rings
+
+func use_item(id: String) -> String:
+	if not ITEMS.has(id) or count(id) <= 0:
+		return ""
+	var it: Dictionary = ITEMS[id]
+	match it.get("use", ""):
+		"heal":
+			if hp >= mhp:
+				return "HP is already full"
+			hp = minf(mhp, hp + float(it.v))
+		"buff_dmg":
+			buff_dmg = float(it.v)
+		"buff_def":
+			buff_def = float(it.v)
+		"souls":
+			gold += int(it.v)
+		_:
+			return ""
+	take_item(id)
+	return "ok"
+
+func wl() -> int:
+	return int(wlv.get(weapon, 0))
+
+## reinforcing the equipped weapon: material and souls needed for the next level
+func reinforce_cost() -> Array:
+	var l := wl()
+	if l >= 6:
+		return []
+	var m := "iron" if l < 3 else ("silver" if l < 5 else "crystal")
+	return [m, 1 + l % 3, 250 + l * 300]
+
+func reinforce() -> bool:
+	var c := reinforce_cost()
+	if c.is_empty() or count(c[0]) < c[1] or gold < c[2]:
+		return false
+	take_item(c[0], c[1])
+	gold -= c[2]
+	wlv[weapon] = wl() + 1
+	return true
+
+func def_mult() -> float:
+	return (0.85 if ring_on("ring_guard") else 1.0) * (0.7 if buff_def > 0.0 else 1.0)
+
+func st_regen_mult() -> float:
+	return 1.3 if ring_on("ring_wind") else 1.0
+
+func crit_bonus() -> float:
+	return 0.08 if ring_on("ring_viper") else 0.0
+
+func _process(dt: float) -> void:
+	buff_dmg = maxf(0.0, buff_dmg - dt)
+	buff_def = maxf(0.0, buff_def - dt)
+var day := 1
+var quest := 0 # 0 talk to elder, 1 slay the butcher, 2 return to the elder, 3 done
+var bosses := {}
+var kills := 0
+var pending_load := false
+var intro_pending := false
+var lore_seen := {}
+var chests := {}
+var cfg := {"full": false, "music": 0.8, "voice": 1.0, "sfx": 0.8}
+const CFG := "user://settings.json"
+
+func load_cfg() -> void:
+	if FileAccess.file_exists(CFG):
+		var d = JSON.parse_string(FileAccess.get_file_as_string(CFG))
+		if d is Dictionary:
+			for k in d:
+				cfg[k] = d[k]
+	apply_cfg(false)
+
+func apply_cfg(save := true) -> void:
+	for pair in [["Music", cfg.music], ["Voice", cfg.voice], ["Sfx", cfg.sfx]]:
+		var bi := AudioServer.get_bus_index(pair[0])
+		if bi < 0:
+			AudioServer.add_bus()
+			bi = AudioServer.bus_count - 1
+			AudioServer.set_bus_name(bi, pair[0])
+			AudioServer.set_bus_send(bi, "Master")
+		AudioServer.set_bus_volume_db(bi, linear_to_db(maxf(0.0001, float(pair[1]))))
+	var want := DisplayServer.WINDOW_MODE_FULLSCREEN if cfg.full else DisplayServer.WINDOW_MODE_WINDOWED
+	if DisplayServer.window_get_mode() != want and DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_mode(want)
+	if save:
+		var f := FileAccess.open(CFG, FileAccess.WRITE)
+		f.store_string(JSON.stringify(cfg))
+var save_pos := Vector2.ZERO
+
+func _ready() -> void:
+	# never let a slow frame snowball: at most 3 physics steps catch up per frame
+	Engine.max_physics_steps_per_frame = 3
+	load_cfg.call_deferred()
+	apply_cfg(false)
+	font_s = load("res://assets/fonts/px_s.fnt")
+	font_m = load("res://assets/fonts/px_m.fnt")
+	font_h = load("res://assets/fonts/px_h7b.fnt")
+	font_big = load("res://assets/fonts/px_h9b.fnt")
+	font_serif = load("res://assets/fonts/libre-baskerville-latin-400-normal.woff")
+	font_serif_b = load("res://assets/fonts/libre-baskerville-latin-700-normal.woff")
+	theme = Theme.new()
+	theme.default_font = font_s
+	theme.default_font_size = 8
+	get_tree().root.theme = theme
+	ThemeDB.fallback_font = font_s
+	ThemeDB.fallback_font_size = 8
+	# soft radial light texture used by every PointLight2D
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 1))
+	g.set_color(1, Color(1, 1, 1, 0))
+	g.add_point(0.45, Color(1, 1, 1, 0.45))
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5)
+	gt.fill_to = Vector2(0.5, 0.0)
+	gt.width = 128
+	gt.height = 128
+	light_tex = gt
+
+func reset() -> void:
+	lv = 1; xp = 0; gold = 20; potions = 3; mhp = 100.0; hp = 100.0; mst = 100.0; st = 100.0
+	tod = 0.70; day = 1; quest = 0; bosses = {}; kills = 0; pending_load = false
+	vig = 1; endu = 1; strn = 1; estus_max = 3; bonfire = ""; lit = {}; stain = {}; deaths = 0; chests = {}; lore_seen = {}; hints = {}; weapons = ["sword"]; weapon = "sword"; shards_bought = 0; mine_best = 0
+	inv = {"herb": 3, "bread": 2, "lantern": 1}; rings = ["", ""]; quick = "herb"; wlv = {}; buff_dmg = 0.0; buff_def = 0.0
+	discovered = {}; blessings = {"hp": 0, "st": 0, "dmg": 0}; shrines_used = {}; markers = []; waypoint = -1; dungeons_cleared = {}
+
+func xp_next() -> int:
+	# souls needed for the next level (bought at a bonfire)
+	return int(70 + lv * 45 + lv * lv * 6)
+
+func add_xp(n: int) -> void:
+	# souls: absorbed straight into the purse
+	gold += int(n * (1.25 if ring_on("ring_greed") else 1.0))
+
+func recalc() -> void:
+	mhp = (80.0 + vig * 20.0 + blessings.hp * 12.0) * (1.15 if ring_on("ring_life") else 1.0)
+	mst = 92.0 + endu * 8.0 + blessings.st * 10.0
+	hp = minf(hp, mhp)
+	st = minf(st, mst)
+
+func dmg_mult() -> float:
+	return (1.0 + (strn - 1) * 0.11 + blessings.dmg * 0.05) * (1.0 + 0.1 * wl()) * (1.12 if ring_on("ring_fury") else 1.0) * (1.25 if buff_dmg > 0.0 else 1.0)
+
+func estus_heal() -> float:
+	return 40.0 + mhp * 0.25
+
+func buy_level(stat: String) -> bool:
+	if gold < xp_next():
+		return false
+	gold -= xp_next()
+	lv += 1
+	match stat:
+		"vig": vig += 1
+		"endu": endu += 1
+		"strn": strn += 1
+	recalc()
+	hp = mhp
+	st = mst
+	leveled.emit(lv)
+	return true
+
+func set_quest(q: int) -> void:
+	quest = q
+	quest_changed.emit()
+
+const CHAIN := ["", "butcher", "", "mirewitch", "hollowking", "demon", "regent"]
+
+func quest_text() -> Array:
+	match quest:
+		0: return ["THE TWELFTH BELL", "Speak to Elder Maren in Greenvale"]
+		1: return ["THE BUTCHER", "Hunt the Butcher in the Blackwood"]
+		2: return ["THE BUTCHER", "Return to Elder Maren"]
+		3: return ["THE MIRE OF WHISPERS", "Slay the Mire Witch in the swamp"]
+		4: return ["HOLLOWVEIL", "End the Hollow King"]
+		5: return ["THE ASHEN REACH", "Face the Ashen King"]
+		6: return ["THE BLOOD THRONE", "Confront Regent Aldric in the Capital"]
+		_: return ["KINGDOM OF BLOOD", "The curse is broken. Valdoria is free."]
+
+func night() -> float:
+	# 0 at day, 1 at deep night
+	var d := absf(tod - 0.5) * 2.0
+	return clampf((d - 0.45) / 0.35, 0.0, 1.0)
+
+func ambient() -> Color:
+	# grey, cold daylight under heavy skies; a short bruised dusk; moonlit blue nights that stay readable
+	var keys := [[0.0, Color(0.28, 0.36, 0.44)], [0.22, Color(0.30, 0.37, 0.45)], [0.28, Color(0.70, 0.58, 0.60)], [0.35, Color(0.95, 0.96, 1.0)],
+		[0.62, Color(0.96, 0.95, 0.96)], [0.72, Color(0.86, 0.6, 0.5)], [0.79, Color(0.5, 0.38, 0.52)], [0.86, Color(0.30, 0.37, 0.45)], [1.0, Color(0.28, 0.36, 0.44)]]
+	for i in keys.size() - 1:
+		var a: Array = keys[i]
+		var b: Array = keys[i + 1]
+		if tod >= a[0] and tod <= b[0]:
+			return (a[1] as Color).lerp(b[1], (tod - a[0]) / (b[0] - a[0]))
+	return Color.WHITE
+
+func clock() -> String:
+	var m := int(tod * 24.0 * 60.0)
+	return "%02d:%02d" % [m / 60, m % 60]
+
+func save_game(pos: Vector2) -> void:
+	var d := {"lv": lv, "xp": xp, "gold": gold, "potions": potions, "hp": hp, "mhp": mhp, "mst": mst, "tod": tod, "day": day,
+		"quest": quest, "bosses": bosses, "kills": kills, "x": pos.x, "y": pos.y, "v": 2,
+		"vig": vig, "endu": endu, "strn": strn, "estus_max": estus_max, "bonfire": bonfire, "lit": lit, "stain": stain,
+		"deaths": deaths, "chests": chests, "lore": lore_seen, "hints": hints, "weapons": weapons, "weapon": weapon, "shards": shards_bought, "mine": mine_best,
+		"inv": inv, "rings": rings, "quick": quick, "wlv": wlv, "disc": discovered, "bless": blessings, "shr": shrines_used, "marks": markers, "wp": waypoint, "dung": dungeons_cleared}
+	var f := FileAccess.open(SAVE, FileAccess.WRITE)
+	f.store_string(JSON.stringify(d))
+
+func has_save() -> bool:
+	return FileAccess.file_exists(SAVE)
+
+func load_game() -> bool:
+	if not has_save():
+		return false
+	var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+	if typeof(d) != TYPE_DICTIONARY:
+		return false
+	lv = int(d.lv); xp = int(d.xp); gold = int(d.gold); potions = int(d.potions); hp = float(d.hp); mhp = float(d.mhp); mst = float(d.mst); st = mst
+	tod = float(d.tod); day = int(d.day); quest = int(d.quest); bosses = d.get("bosses", {}); kills = int(d.kills)
+	save_pos = Vector2(float(d.x), float(d.y))
+	vig = int(d.get("vig", 1 + (lv - 1) / 2)); endu = int(d.get("endu", 1 + (lv - 1) / 4)); strn = int(d.get("strn", 1 + (lv - 1) / 4))
+	if not d.has("vig"):
+		lv = vig + endu + strn - 2
+	estus_max = int(d.get("estus_max", 3)); bonfire = str(d.get("bonfire", "")); lit = d.get("lit", {}); stain = d.get("stain", {})
+	deaths = int(d.get("deaths", 0)); chests = d.get("chests", {}); lore_seen = d.get("lore", {}); hints = d.get("hints", {})
+	weapons = d.get("weapons", ["sword"]); weapon = str(d.get("weapon", "sword")); shards_bought = int(d.get("shards", 0)); mine_best = int(d.get("mine", 0))
+	if not weapon in WEAPONS: weapon = "sword"
+	inv = {}
+	for k in d.get("inv", {"herb": 3, "bread": 2, "lantern": 1}):
+		inv[k] = int(d.inv[k]) if d.has("inv") else {"herb": 3, "bread": 2, "lantern": 1}[k]
+	rings = d.get("rings", ["", ""]); quick = str(d.get("quick", "herb"))
+	wlv = {}
+	for k in d.get("wlv", {}):
+		wlv[k] = int(d.wlv[k])
+	discovered = d.get("disc", {}); shrines_used = d.get("shr", {})
+	markers = d.get("marks", []); waypoint = int(d.get("wp", -1)); dungeons_cleared = d.get("dung", {})
+	var bl: Dictionary = d.get("bless", {})
+	blessings = {"hp": int(bl.get("hp", 0)), "st": int(bl.get("st", 0)), "dmg": int(bl.get("dmg", 0))}
+	recalc()
+	potions = mini(potions, estus_max)
+	pending_load = true
+	return true
+
+func light(color: Color, energy: float, scale: float) -> PointLight2D:
+	var l := PointLight2D.new()
+	l.texture = light_tex
+	l.color = color
+	l.energy = energy
+	l.texture_scale = scale
+	l.blend_mode = Light2D.BLEND_MODE_ADD
+	return l

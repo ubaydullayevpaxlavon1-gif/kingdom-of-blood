@@ -1,0 +1,1151 @@
+extends CanvasLayer
+## AAA-style pixel HUD: level badge, segmented health/stamina/xp, gold, quest tracker, minimap,
+## clock, hotbar, boss bar, zone banners, interaction prompts, dialogue with portraits,
+## cinematic boss card, pause menu, death and victory screens. Everything in crisp pixel fonts.
+
+var talking := false
+var paused := false
+var boss: Node = null
+var toast_txt := ""
+var toast_t := 0.0
+var banner := ["", ""]
+var banner_t := 0.0
+var dlg_lines: Array = []
+var dlg_i := 0
+var dlg_chars := 0.0
+var dlg_cb: Callable
+var prompt_txt := ""
+var prompt_pos := Vector2.ZERO
+var big := ""
+var big_sub := ""
+var big_t := 0.0
+var big_col := Color("e9dcbd")
+var died := false
+var card: Control
+var card_t := -1.0
+var card_boss: Node
+var pause_sel := 0
+var shown_hp := 100.0
+var map_open := false
+var t := 0.0
+var bars: Control
+var pclip: Control
+var pdraw: Control
+var mini: Control
+var portraits := {}
+var art_butcher: Texture2D = preload("res://assets/art/boss_butcher.png")
+var crest: Texture2D = preload("res://assets/art/crest.png")
+var main: Node
+# bonfire menu
+var fire: Node = null
+var fire_mode := "main"
+var fire_sel := 0
+var fire_t := 0.0
+var fire_ids: Array = []
+var big_dur := 6.0
+var hint_title := ""
+var hint_txt := ""
+var hint_t := 0.0
+var big_style := ""   # "died" | "felled" | "lit"
+# equipment / merchant menus
+var menu := ""        # "" | "inv" | "shop"
+var menu_sel := 0
+var menu_t := 0.0
+var shop_items: Array = []
+var i_hit := false
+var inv_ui: Control
+var wmap: Control
+var show_fps := true
+
+func _input(e: InputEvent) -> void:
+	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_I:
+		i_hit = true
+	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_N and main:
+		mini_zoom = (mini_zoom + 1) % 3
+		mini_target = [main.WORLD.x * 1.04, main.WORLD.x / 6.0, 1800.0][mini_zoom]
+		Sfx.play("ui")
+	if e is InputEventKey and e.pressed and main and not blocking():
+		if e.physical_keycode in [KEY_EQUAL, KEY_KP_ADD]:
+			mini_zoom_by(0.7)
+		elif e.physical_keycode in [KEY_MINUS, KEY_KP_SUBTRACT]:
+			mini_zoom_by(1.4)
+	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_F3:
+		show_fps = not show_fps
+const SHOP := {"dagger": 400, "spear": 550, "axe": 700, "bow": 800, "greatsword": 1300}
+
+func _ready() -> void:
+	add_to_group("hud")
+	layer = 10
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	for k in ["hero", "npc_man", "npc_woman", "npc_elder", "boss_butcher"]:
+		portraits[k] = load("res://assets/portraits/%s.png" % k)
+	mini = Control.new()
+	mini.position = Vector2(MM.position)
+	mini.size = MM.size
+	var cm := ShaderMaterial.new()
+	cm.shader = preload("res://shaders/circle.gdshader")
+	cm.set_shader_parameter("center", MM.size / 2.0)
+	cm.set_shader_parameter("radius", MM.size.x / 2.0)
+	mini.material = cm
+	mini.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mini.draw.connect(_draw_mini)
+	add_child(mini)
+	bars = Control.new()
+	bars.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bars.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bars.draw.connect(_draw_hud)
+	add_child(bars)
+	pclip = Control.new()
+	pclip.position = Vector2(63, 195)
+	pclip.size = Vector2(62, 62)
+	pclip.clip_contents = true
+	pclip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(pclip)
+	pdraw = Control.new()
+	pdraw.size = Vector2(62, 62)
+	pdraw.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pdraw.draw.connect(_draw_portrait)
+	pclip.add_child(pdraw)
+	shown_hp = Game.hp
+	inv_ui = preload("res://scripts/inventory.gd").new()
+	add_child(inv_ui)
+	wmap = preload("res://scripts/world_map.gd").new()
+	add_child(wmap)
+
+func blocking() -> bool:
+	return talking or paused or fire != null or died or menu != "" or (inv_ui != null and inv_ui.visible) or (wmap != null and wmap.visible) or card_t >= 0.0 and card_t < 0.6
+
+var mini_rt := 0.0
+func _process(dt: float) -> void:
+	t += dt
+	main = get_tree().get_first_node_in_group("main")
+	toast_t = maxf(0.0, toast_t - dt)
+	banner_t = maxf(0.0, banner_t - dt)
+	sub_t = maxf(0.0, sub_t - dt)
+	lore_t = maxf(0.0, lore_t - dt)
+	hint_t = maxf(0.0, hint_t - dt)
+	big_t += dt
+	shown_hp = lerpf(shown_hp, Game.hp, minf(1.0, dt * 3.0)) if shown_hp > Game.hp else Game.hp
+	if talking and dlg_i < dlg_lines.size():
+		dlg_chars += dt * 60.0
+	if card_t >= 0.0:
+		card_t += dt / maxf(0.05, Engine.time_scale)
+		if card_t > 3.2:
+			card_t = -1.0
+	if fire:
+		fire_t += dt
+		_fire_input()
+	if menu != "":
+		menu_t += dt
+		_menu_input()
+	if i_hit:
+		i_hit = false
+		if menu == "" and not inv_ui.visible and not paused and not talking and fire == null and not died:
+			open_inv()
+	if Input.is_action_just_pressed("map") and not paused and not talking and fire == null and not wmap.visible and Engine.get_process_frames() - wmap.closed_f > 2 and not inv_ui.visible:
+		map_open = true
+	if map_open and not wmap.visible:
+		wmap.open()
+	elif not map_open and wmap.visible:
+		wmap.close()
+	if not wmap.visible:
+		map_open = false
+	if Input.is_action_just_pressed("pause") and not died and fire == null and menu == "" and menu_t >= 0.0 and not inv_ui.visible and Engine.get_process_frames() - inv_ui.closed_f > 2 and not wmap.visible and Engine.get_process_frames() - wmap.closed_f > 2:
+		set_paused(not paused)
+	if paused:
+		if Input.is_action_just_pressed("up"):
+			pause_sel = (pause_sel + 2) % 3
+			Sfx.play("ui")
+		if Input.is_action_just_pressed("down"):
+			pause_sel = (pause_sel + 1) % 3
+			Sfx.play("ui")
+		if Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("confirm"):
+			_pause_fire()
+	if menu == "" and not Input.is_action_pressed("pause"):
+		menu_t = 0.0
+	# the system cursor hides during play; a pixel crosshair takes its place
+	var menu_up := blocking() or died
+	var want := Input.MOUSE_MODE_VISIBLE if menu_up else Input.MOUSE_MODE_HIDDEN
+	if Input.mouse_mode != want:
+		Input.mouse_mode = want
+	bars.queue_redraw()
+	# the minimap is costly to build: 30 updates a second are plenty
+	mini_rt -= dt
+	if mini_rt <= 0.0:
+		mini_rt = 1.0 / 30.0
+		mini.queue_redraw()
+	pclip.visible = talking and dlg_i < dlg_lines.size() and not paused
+	if pclip.visible:
+		pdraw.queue_redraw()
+
+func set_paused(v: bool) -> void:
+	paused = v
+	pause_sel = 0
+	get_tree().paused = v
+	Sfx.play("ui")
+
+func _pause_fire() -> void:
+	match pause_sel:
+		0: set_paused(false)
+		1:
+			Game.save_game(main.world_pos())
+			toast("GAME SAVED")
+			set_paused(false)
+		2:
+			get_tree().paused = false
+			get_tree().change_scene_to_file("res://title.tscn")
+
+# ---------------------------------------------------------------- drawing helpers
+func _txt(s: String, p: Vector2, c: Color, f: Font = null, sz := 8, sh := true) -> void:
+	if f == null:
+		f = Game.font_s
+	if sh:
+		bars.draw_string(f, p + Vector2(1, 1), s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(0, 0, 0, c.a * 0.85))
+	bars.draw_string(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, c)
+
+func _w(s: String, f: Font = null, sz := 8) -> float:
+	if f == null:
+		f = Game.font_s
+	return f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
+
+func _panel(r: Rect2, a := 0.82) -> void:
+	bars.draw_rect(r, Color(0.04, 0.03, 0.05, a))
+	bars.draw_rect(r, Color(0.42, 0.33, 0.2, a), false, 1.0)
+	bars.draw_rect(r.grow(-2), Color(0.2, 0.14, 0.1, a * 0.6), false, 1.0)
+
+func _bar(x: float, y: float, w: float, h: float, k: float, c: Color, ghost := -1.0, segs := 0) -> void:
+	bars.draw_rect(Rect2(x - 1, y - 1, w + 2, h + 2), Color(0, 0, 0, 0.85))
+	bars.draw_rect(Rect2(x, y, w, h), c.darkened(0.75))
+	if ghost > k:
+		bars.draw_rect(Rect2(x, y, w * ghost, h), Color(0.95, 0.85, 0.7))
+	bars.draw_rect(Rect2(x, y, w * k, h), c)
+	bars.draw_rect(Rect2(x, y, w * k, 1), c.lightened(0.35))
+	bars.draw_rect(Rect2(x, y + h - 1, w * k, 1), c.darkened(0.3))
+	if segs > 0:
+		for i in range(1, segs):
+			bars.draw_rect(Rect2(x + w * i / segs, y, 1, h), Color(0, 0, 0, 0.45))
+
+func _draw_hud() -> void:
+	var pl = get_tree().get_first_node_in_group("player")
+	if pl == null:
+		return
+	# ---- level badge + bars
+	var c0 := Vector2(22, 22)
+	bars.draw_circle(c0, 15, Color(0.03, 0.02, 0.04, 0.9))
+	bars.draw_arc(c0, 15, 0, TAU, 32, Color("8a6a3a"), 1.0)
+	var lvk := clampf(float(Game.gold) / Game.xp_next(), 0.0, 1.0)
+	bars.draw_arc(c0, 13, -PI / 2, -PI / 2 + TAU * lvk, 32, Color("e6c14a") if lvk < 1.0 else Color(0.6 + 0.4 * sin(t * 5.0), 0.9, 1.0), 2.0)
+	var lvs := str(Game.lv)
+	_txt("LV", Vector2(c0.x - 4, c0.y - 3), Color("a89a80"))
+	_txt(lvs, Vector2(c0.x - _w(lvs, Game.font_h, 14) / 2.0, c0.y + 10), Color("f3e6c0"), Game.font_h, 14)
+	var hk := Game.hp / Game.mhp
+	var hc := Color("c0202a") if hk > 0.3 else Color(0.85 + 0.15 * sin(t * 10.0), 0.1, 0.12)
+	_bar(42, 11, 120, 6, hk, hc, shown_hp / Game.mhp, 10)
+	_txt("%d/%d" % [int(Game.hp), int(Game.mhp)], Vector2(166, 17), Color("e9dcbd"))
+	_bar(42, 21, 92, 3, Game.st / Game.mst, Color("3a7ac8"))
+	# Fury: fills in battle, half a bar buys a weapon art (C)
+	var fready := Game.fury >= 50.0
+	var fcol := Color(1.0, 0.55 + 0.25 * sin(t * 7.0), 0.15) if fready else Color("b85a18")
+	_bar(42, 26, 70, 2, Game.fury / 100.0, fcol)
+	bars.draw_rect(Rect2(77, 25, 1, 4), Color(0.95, 0.9, 0.75, 0.8))
+	if fready:
+		_txt("C", Vector2(116, 30), fcol)
+	# the hit chain
+	if Game.chain >= 3:
+		var ca := clampf(Game.chain_t / 0.6, 0.0, 1.0)
+		var cs := "x%d" % Game.chain
+		var cc := Color(1.0, 0.85, 0.4, ca) if Game.chain < 15 else Color(1.0, 0.45 + 0.2 * sin(t * 9.0), 0.25, ca)
+		_txt(cs, Vector2(392 - _w(cs, Game.font_h, 16), 112), cc, Game.font_h, 16)
+		_txt("HITS  +%d%%" % int((Game.chain_mult() - 1.0) * 100.0), Vector2(346, 121), Color(0.9, 0.85, 0.7, ca))
+	# souls
+	bars.draw_circle(Vector2(46, 32), 3, Color(0.35, 0.75, 1.0, 0.5))
+	bars.draw_circle(Vector2(46, 32), 2, Color(0.85, 0.97, 1.0))
+	_txt(str(Game.gold), Vector2(52, 35), Color("d8eef8"))
+	# ---- vault keys: counter and a compass toward the nearest one
+	if main and main.mine and main.mine.has_method("next_key"):
+		var dg = main.mine
+		var nk: int = dg.switches_on()
+		var tot: int = dg.switches.size()
+		_panel(Rect2(188, 24, 104, 15), 0.75)
+		_txt("VAULT KEYS", Vector2(194, 34), Color("e6c14a"))
+		for i in tot:
+			var kx := 262.0 + i * 9.0
+			var got := i < nk
+			var kc2 := Color("f2cc62") if got else Color(0.35, 0.3, 0.22)
+			bars.draw_arc(Vector2(kx, 31), 2.2, 0, TAU, 8, kc2, 1.2)
+			bars.draw_rect(Rect2(kx + 1.5, 30.5, 4, 1), kc2)
+			bars.draw_rect(Rect2(kx + 4.5, 31, 1, 2), kc2)
+		if nk >= tot:
+			_txt("VAULT OPEN", Vector2(206, 48), Color(1.0, 0.85, 0.4, 0.6 + 0.4 * sin(t * 3.0)))
+		else:
+			var key = dg.next_key(pl.global_position)
+			if key:
+				var d: Vector2 = key.global_position - pl.global_position
+				if d.length() > 90.0:
+					var sp: Vector2 = pl.get_global_transform_with_canvas().origin + Vector2(0, -14)
+					var dn := d.normalized()
+					var ap := sp + dn * 34.0
+					var pul := 0.6 + 0.4 * sin(t * 5.0)
+					bars.draw_colored_polygon(PackedVector2Array([ap + dn * 6.0, ap + dn.orthogonal() * 4.0, ap - dn.orthogonal() * 4.0]), Color(1.0, 0.82, 0.35, pul))
+					bars.draw_colored_polygon(PackedVector2Array([ap + dn * 4.0, ap + dn.orthogonal() * 2.0, ap - dn.orthogonal() * 2.0]), Color(1.0, 0.95, 0.7, pul))
+					_txt("%dm" % int(d.length() / 8.0), ap + dn * 10.0 + Vector2(-6, 3), Color(1.0, 0.9, 0.6, pul))
+	# ---- quest tracker
+	var q := Game.quest_text()
+	_panel(Rect2(6, 44, 150, 30), 0.6)
+	bars.draw_rect(Rect2(11, 49, 4, 4), Color("e6c14a"))
+	_txt("MAIN QUEST", Vector2(19, 54), Color("e6c14a"))
+	_txt(q[0], Vector2(11, 63), Color("f3e6c0"))
+	var obj: String = q[1]
+	if main and Game.quest < 3:
+		var tgt: Vector2 = main.quest_target()
+		obj += "  %dm" % int(main.world_pos().distance_to(tgt) / 8.0)
+	_txt(obj, Vector2(11, 71), Color("a89a80"))
+	# ---- minimap frame, zone, clock
+	var mc := MM.get_center()
+	var mr := MM.size.x / 2.0
+	bars.draw_arc(mc, mr + 1.5, 0, TAU, 56, Color("0a080a"), 3.0)
+	bars.draw_arc(mc, mr + 0.5, 0, TAU, 56, Color("8a6a3a"), 1.0)
+	bars.draw_arc(mc, mr + 3.0, 0, TAU, 56, Color(0.55, 0.4, 0.2, 0.6), 1.0)
+	for i in 4:
+		var ang := i * PI / 2.0
+		var tp := mc + Vector2.from_angle(ang) * (mr + 2.0)
+		bars.draw_rect(Rect2(tp - Vector2(1.5, 1.5), Vector2(3, 3)), Color("e6c14a"))
+	_txt("N", Vector2(mc.x - 2, MM.position.y - 1), Color("e6c14a"))
+	var zl := "%dm" % int(mini_span / 8.0) if main else ""
+	_txt(zl, Vector2(mc.x - _w(zl) / 2.0, MM.end.y - 3), Color(0.9, 0.82, 0.62, 0.9))
+	_txt("+", Vector2(MM.end.x - 1, MM.position.y + 16), Color(0.85, 0.75, 0.55, 0.8))
+	_txt("-", Vector2(MM.end.x - 1, MM.end.y - 12), Color(0.85, 0.75, 0.55, 0.8))
+	var cx := MM.get_center().x
+	if main:
+		var zn: String = main.zone_title()
+		_txt(zn, Vector2(cx - _w(zn) / 2.0, MM.end.y + 12), Color("e9dcbd"))
+	var ck := Game.clock() + "  DAY %d" % Game.day
+	_txt(ck, Vector2(cx - _w(ck) / 2.0, MM.end.y + 22), Color("a89a80"))
+	# ---- hotbar
+	var hx := 240.0 - 47.0
+	for i in 3:
+		var r := Rect2(hx + i * 24, 240, 20, 20)
+		bars.draw_rect(r, Color(0.04, 0.03, 0.05, 0.85))
+		bars.draw_rect(r, Color("6a5a3a"), false, 1.0)
+	WeaponArt.icon(bars, Game.weapon, Vector2(hx, 240))
+	_txt("LMB", Vector2(hx + 3, 268), Color("8a7a6a"))
+	if Game.weapons.size() > 1:
+		_txt("I", Vector2(hx - 8, 254), Color("8a7a6a"))
+	# potion icon
+	var px := hx + 24
+	bars.draw_rect(Rect2(px + 8, 243, 4, 3), Color("8a6a3a"))
+	bars.draw_rect(Rect2(px + 7, 246, 6, 2), Color("c8b48a"))
+	bars.draw_circle(Vector2(px + 10, 252), 5, Color("e8a030") if Game.potions > 0 else Color("3a3028"))
+	if Game.potions > 0:
+		bars.draw_circle(Vector2(px + 10, 253), 3, Color(1.0, 0.82, 0.4, 0.6 + 0.2 * sin(t * 4.0)))
+	bars.draw_rect(Rect2(px + 7, 249, 2, 2), Color(1, 1, 1, 0.5))
+	_txt(str(Game.potions), Vector2(px + 14, 259), Color("f3e6c0") if Game.potions > 0 else Color("8a6a5a"))
+	_txt("Q", Vector2(px + 8, 268), Color("8a7a6a"))
+	var dk := 1.0 - clampf(get_tree().get_first_node_in_group("player").dodge_cd / 0.5, 0.0, 1.0)
+	bars.draw_rect(Rect2(hx + 49, 259 - 18 * dk, 18, 18 * dk), Color(0.3, 0.45, 0.7, 0.35))
+	_txt("»", Vector2(hx + 55, 254), Color("a8c0e0"))
+	_txt("SPC", Vector2(hx + 51, 268), Color("8a7a6a"))
+	var qx := hx + 72
+	bars.draw_rect(Rect2(qx, 240, 20, 20), Color(0.04, 0.03, 0.05, 0.85))
+	bars.draw_rect(Rect2(qx, 240, 20, 20), Color("6a5a3a"), false, 1.0)
+	if Game.count(Game.quick) > 0:
+		ItemArt.draw(bars, Game.quick, Vector2(qx + 2, 241), 16.0)
+		_txt(str(Game.count(Game.quick)), Vector2(qx + 14, 259), Color("f3e6c0"))
+	_txt("R", Vector2(qx + 8, 268), Color("8a7a6a"))
+
+	# ---- boss bar
+	if boss != null and is_instance_valid(boss) and boss.aggro and not boss.dead:
+		var bw := 240.0
+		var bx := 240.0 - bw / 2.0
+		_txt(boss.title.to_upper(), Vector2(240 - _w(boss.title.to_upper(), Game.font_h, 14) / 2.0, 226), Color("f0e2c0"), Game.font_h, 14)
+		_bar(bx, 230, bw, 5, boss.hp / boss.mhp, Color("a01818") if not boss.enraged else Color(0.8 + 0.2 * sin(t * 9.0), 0.1, 0.1), -1.0, 0)
+		bars.draw_rect(Rect2(bx - 3, 229, 2, 7), Color("8a6a3a"))
+		bars.draw_rect(Rect2(bx + bw + 1, 229, 2, 7), Color("8a6a3a"))
+	# ---- prompt
+	if prompt_txt != "" and not talking:
+		var sp := get_viewport().get_canvas_transform() * prompt_pos
+		var pw := _w(prompt_txt) + 18
+		_panel(Rect2(sp.x - pw / 2.0, sp.y - 12, pw, 13), 0.85)
+		bars.draw_rect(Rect2(sp.x - pw / 2.0 + 3, sp.y - 10, 9, 9), Color("e6c14a"))
+		_txt("E", Vector2(sp.x - pw / 2.0 + 5, sp.y - 3), Color("1a1008"), null, 8, false)
+		_txt(prompt_txt, Vector2(sp.x - pw / 2.0 + 15, sp.y - 3), Color("f3e6c0"))
+	# ---- zone banner
+	if banner_t > 0.0 and big == "" and fire == null:
+		var a := minf(1.0, banner_t) * minf(1.0, (4.0 - banner_t) * 2.0)
+		# zone name: a slim band low on the screen, clear of Kael, the quest panel and the minimap
+		var zs := 14
+		var bw2 := _w(banner[0], Game.font_big, zs)
+		if bw2 > 320.0:
+			zs = maxi(8, int(zs * 320.0 / bw2))
+			bw2 = _w(banner[0], Game.font_big, zs)
+		for i in 12:
+			var k := 1.0 - absf(i - 6.0) / 6.0
+			bars.draw_rect(Rect2(0, 178 + i * 3, 480, 3), Color(0, 0, 0, 0.5 * k * a))
+		bars.draw_line(Vector2(240 - bw2 / 2 - 24, 183), Vector2(240 + bw2 / 2 + 24, 183), Color(0.8, 0.65, 0.3, 0.8 * a), 1.0)
+		bars.draw_line(Vector2(240 - bw2 / 2 - 24, 209), Vector2(240 + bw2 / 2 + 24, 209), Color(0.8, 0.65, 0.3, 0.8 * a), 1.0)
+		_txt(banner[0], Vector2(240 - bw2 / 2.0, 198), Color(0.95, 0.9, 0.78, a), Game.font_big, zs)
+		_txt(banner[1], Vector2(240 - _w(banner[1]) / 2.0, 207), Color(0.75, 0.65, 0.5, a))
+	# ---- toast
+	if toast_t > 0.0 and not paused:
+		var ta := minf(1.0, toast_t * 2.0)
+		var tw := _w(toast_txt, Game.font_m, 9)
+		_panel(Rect2(240 - tw / 2 - 10, 34, tw + 20, 16), 0.8 * ta)
+		_txt(toast_txt, Vector2(240 - tw / 2, 46), Color(0.95, 0.78, 0.42, ta), Game.font_m, 9)
+	# ---- dialogue
+	if talking and dlg_i < dlg_lines.size():
+		var L: Array = dlg_lines[dlg_i]
+		var r2 := Rect2(56, 188, 368, 76)
+		_panel(r2, 0.94)
+		var pr := Rect2(62, 194, 64, 64)
+		bars.draw_rect(pr, Color("1a0c0e"))
+		bars.draw_rect(pr, Color("6a4a2a"), false, 1.0)
+		_txt(L[0], Vector2(134, 204), Color("e6c14a"), Game.font_h, 14)
+		var full: String = L[1]
+		var shown := full.substr(0, int(dlg_chars))
+		var lines := _wrap(shown, 280)
+		for i in lines.size():
+			_txt(lines[i], Vector2(134, 218 + i * 10), Color("e9dcbd"))
+		if int(dlg_chars) >= full.length() and fmod(t, 1.0) < 0.6:
+			_txt("E ▸", Vector2(404, 259), Color("e6c14a"))
+	# ---- boss card
+	if card_t >= 0.0 and card_boss:
+		_draw_card()
+	# ---- big centre text (death / victory)
+	if big != "" and not paused:
+		_draw_big()
+	# ---- spoken subtitle
+	if sub_t > 0.0 and not talking and not paused:
+		var sa := minf(1.0, sub_t * 2.0)
+		var line := (sub_who + ": " if sub_who != "" else "") + sub_txt
+		var ls := _wrap(line, 300)
+		for i in ls.size():
+			var lw := _w(ls[i])
+			bars.draw_rect(Rect2(240 - lw / 2.0 - 4, 206 + i * 10, lw + 8, 10), Color(0, 0, 0, 0.55 * sa))
+			_txt(ls[i], Vector2(240 - lw / 2.0, 214 + i * 10), Color(0.95, 0.88, 0.72, sa))
+	# ---- lore card (biome legend)
+	if lore_t > 0.0 and not paused:
+		var la := minf(1.0, minf(lore_t, 9.0 - lore_t) * 1.5) if lore_t < 9.0 else 0.0
+		var ll := _wrap(lore_txt, 220)
+		var hh := 26 + ll.size() * 10
+		var r := Rect2(240 - 122, 54, 244, hh)
+		bars.draw_rect(r, Color(0.04, 0.03, 0.05, 0.8 * la))
+		bars.draw_rect(r, Color(0.55, 0.42, 0.22, la), false, 1.0)
+		bars.draw_rect(Rect2(r.position.x + 3, r.position.y + 3, r.size.x - 6, r.size.y - 6), Color(0.3, 0.2, 0.1, la * 0.8), false, 1.0)
+		_txt(lore_title, Vector2(240 - _w(lore_title, Game.font_h, 14) / 2.0, 72), Color(0.9, 0.75, 0.42, la), Game.font_h, 14)
+		for i in ll.size():
+			_txt(ll[i], Vector2(240 - _w(ll[i]) / 2.0, 88 + i * 10), Color(0.82, 0.76, 0.64, la))
+	# ---- world map
+	_draw_waypoint()
+	_draw_crosshair()
+	# ---- tutorial hint card
+	if hint_t > 0.0 and not paused and fire == null and not died:
+		var ha := minf(1.0, minf(hint_t, 8.0 - hint_t) * 2.0) if hint_t < 8.0 else 0.0
+		var hl := _wrap(hint_txt, 150)
+		var hr := Rect2(6, 80, 160, 20 + hl.size() * 10)
+		bars.draw_rect(hr, Color(0.03, 0.02, 0.03, 0.82 * ha))
+		bars.draw_rect(Rect2(hr.position, Vector2(2, hr.size.y)), Color(0.85, 0.6, 0.25, ha))
+		_txt(hint_title, Vector2(12, 92), Color(0.95, 0.78, 0.42, ha))
+		for i in hl.size():
+			_txt(hl[i], Vector2(12, 103 + i * 10), Color(0.86, 0.8, 0.68, ha))
+	# ---- bonfire menu
+	if fire:
+		_draw_fire()
+	if menu != "":
+		_draw_menu()
+	if show_fps:
+		var fp := Engine.get_frames_per_second()
+		_txt("FPS %d" % fp, Vector2(214, 10), Color("9ad08a") if fp >= 50 else (Color("e0c060") if fp >= 40 else Color("d06a5a")))
+	# ---- pause menu
+	if paused:
+		bars.draw_rect(Rect2(0, 0, 480, 270), Color(0, 0, 0, 0.6))
+		bars.draw_texture_rect(crest, Rect2(212, 40, 56, 57), false)
+		_txt("PAUSED", Vector2(240 - _w("PAUSED", Game.font_big, 18) / 2.0, 116), Color("f3e6c0"), Game.font_big, 18)
+		_txt("SOUL LEVEL %d   ·   VIG %d  END %d  STR %d   ·   DEATHS %d" % [Game.lv, Game.vig, Game.endu, Game.strn, Game.deaths], Vector2(240 - _w("SOUL LEVEL %d   ·   VIG %d  END %d  STR %d   ·   DEATHS %d" % [Game.lv, Game.vig, Game.endu, Game.strn, Game.deaths]) / 2.0, 128), Color("a89a80"))
+		var keys := "LMB attack · Shift+LMB heavy · RMB parry · Space roll · C weapon art · F lock-on · Q estus"
+		_txt(keys, Vector2(240 - _w(keys) / 2.0, 226), Color("6a5a4a"))
+		var opts := ["RESUME", "SAVE GAME", "QUIT TO TITLE"]
+		for i in 3:
+			var on := i == pause_sel
+			var s: String = opts[i]
+			var x := 240 - _w(s, Game.font_h, 14) / 2.0
+			if on:
+				bars.draw_rect(Rect2(x - 10, 136 + i * 18, 4, 4), Color("c8402f"))
+			_txt(s, Vector2(x, 144 + i * 18), Color("f3e6c0") if on else Color("8a7a6a"), Game.font_h, 14)
+		_txt("W/S select · E confirm · ESC resume", Vector2(240 - _w("W/S select · E confirm · ESC resume") / 2.0, 214), Color("6a5a4a"))
+
+func _draw_portrait() -> void:
+	if not talking or dlg_i >= dlg_lines.size():
+		return
+	var L: Array = dlg_lines[dlg_i]
+	var k: String = L[2]
+	pdraw.draw_rect(Rect2(0, 0, 62, 62), Color(0.16, 0.06, 0.07))
+	pdraw.draw_circle(Vector2(31, 40), 30, Color(0.24, 0.08, 0.09))
+	if k == "hero":
+		HeroArt.draw(pdraw, Vector2(31, 52), 4.0, {"face": Vector2(0.2, 1).normalized(), "t": t})
+		pdraw.draw_set_transform(Vector2.ZERO)
+	elif k == "npc_elder" and main and main.elder:
+		VillArt.draw(pdraw, {"t": t, "wk": 0.0, "mv": false, "sl": 0.0}, main.elder.Pd, 1.0, false, Transform2D(0.0, Vector2(3, 3), 0.0, Vector2(26, 86)))
+		pdraw.draw_set_transform(Vector2.ZERO)
+	elif portraits.has(k):
+		var ptex: Texture2D = portraits[k]
+		var sc := maxf(1.0, floor(minf(62.0 / ptex.get_width(), 62.0 / ptex.get_height())))
+		var sz := ptex.get_size() * sc
+		pdraw.draw_texture_rect(ptex, Rect2(Vector2((62 - sz.x) / 2.0, 62 - sz.y), sz), false)
+
+func _draw_world_map(pl: Node2D) -> void:
+	bars.draw_rect(Rect2(0, 0, 480, 270), Color(0, 0, 0, 0.75))
+	var r := Rect2(80, 30, 320, 180)
+	bars.draw_rect(r.grow(3), Color("2a2018"))
+	bars.draw_rect(r.grow(2), Color("8a6a3a"), false, 1.0)
+	bars.draw_texture_rect(main.minimap, r, false)
+	bars.draw_rect(r, Color(0.1, 0.05, 0.02, 0.15))
+	var sc: float = r.size.x / main.WORLD.x
+	for z in main.ZN:
+		var c: Vector2 = main.villages[z].c * sc + r.position
+		bars.draw_rect(Rect2(c - Vector2(2, 2), Vector2(4, 4)), Color("e9dcbd"))
+		var nm: String = main.ZTITLE[z]
+		_txt(nm, Vector2(c.x - _w(nm) / 2.0, c.y - 5), Color(0.95, 0.88, 0.7, 0.9))
+	# discovered places: towns, hamlets, shrines, mines
+	var kc := {"town": Color("f0d890"), "hamlet": Color("c8b08a"), "shrine": Color("8ac8ff"), "mine": Color("a89080"), "village": Color("e9dcbd"), "lair": Color("c0202a"), "dungeon": Color("c88aff"), "city": Color("6af0d0")}
+	var nd := 0
+	for p in main.pois:
+		var key: String = "%s@%d,%d" % [p[1], int(p[0].x), int(p[0].y)]
+		if not Game.discovered.has(key):
+			continue
+		nd += 1
+		var mp: Vector2 = p[0] * sc + r.position
+		var col: Color = kc.get(p[2], Color.WHITE)
+		match p[2]:
+			"town": bars.draw_rect(Rect2(mp - Vector2(1.5, 1.5), Vector2(3, 3)), col)
+			"shrine": bars.draw_circle(mp, 1.5, col)
+			"hamlet": bars.draw_rect(Rect2(mp - Vector2(1, 1), Vector2(2, 2)), col)
+			"mine": bars.draw_rect(Rect2(mp - Vector2(1, 0.5), Vector2(2, 1)), col)
+	for id in main.fires:
+		if Game.lit.has(id):
+			var fp: Vector2 = main.fires[id].global_position * sc + r.position
+			bars.draw_rect(Rect2(fp - Vector2(1, 1), Vector2(2, 2)), Color("ff9a3a"))
+	_txt("DISCOVERED  %d / %d" % [nd, main.pois.size()], Vector2(84, 222), Color(0.7, 0.62, 0.5))
+	for z in main.lairs:
+		var lp: Vector2 = main.lairs[z] * sc + r.position
+		var dead: bool = Game.bosses.get(main.LAIRS[z], false)
+		bars.draw_circle(lp, 3, Color("3a3a3a") if dead else Color("c0202a"))
+		bars.draw_line(lp - Vector2(2, 2), lp + Vector2(2, 2), Color.BLACK, 1.0)
+		bars.draw_line(lp + Vector2(-2, 2), lp + Vector2(2, -2), Color.BLACK, 1.0)
+	var qt: Vector2 = main.quest_target() * sc + r.position
+	if Game.quest < 7 and fmod(t, 0.8) < 0.5:
+		bars.draw_rect(Rect2(qt - Vector2(3, 3), Vector2(6, 6)), Color("e6c14a"), false, 1.0)
+	var pp: Vector2 = main.world_pos() * sc + r.position
+	bars.draw_rect(Rect2(pp - Vector2(2, 2), Vector2(4, 4)), Color.WHITE)
+	bars.draw_rect(Rect2(pp - Vector2(1, 1), Vector2(2, 2)), Color("c8402f"))
+	_txt("VALDORIA", Vector2(240 - _w("VALDORIA", Game.font_h, 14) / 2.0, 24), Color("e6c14a"), Game.font_h, 14)
+	_txt("M / TAB close", Vector2(240 - _w("M / TAB close") / 2.0, 226), Color("8a7a6a"))
+
+func _wrap(s: String, w: float) -> Array:
+	var out: Array = []
+	var line := ""
+	for word in s.split(" "):
+		var tst := word if line == "" else line + " " + word
+		if _w(tst) > w and line != "":
+			out.append(line)
+			line = word
+		else:
+			line = tst
+	if line != "":
+		out.append(line)
+	return out
+
+func _draw_card() -> void:
+	var k := card_t
+	var bars_k := minf(1.0, k / 0.35)
+	var out := clampf((k - 2.6) / 0.6, 0.0, 1.0)
+	var a := 1.0 - out
+	bars.draw_rect(Rect2(0, 0, 480, 270), Color(0.2, 0.0, 0.02, 0.45 * a))
+	bars.draw_rect(Rect2(0, -36 + 36 * bars_k, 480, 36), Color(0, 0, 0, a))
+	bars.draw_rect(Rect2(0, 270 - 36 * bars_k, 480, 36), Color(0, 0, 0, a))
+	var ax := lerpf(520.0, 280.0, ease(minf(1.0, k / 0.9), 0.3))
+	var sz := art_butcher.get_size() * 1.5
+	bars.draw_texture_rect(art_butcher, Rect2(ax, 234 - sz.y, sz.x, sz.y), false, Color(1, 1, 1, a))
+	var ta := clampf((k - 0.3) / 0.5, 0.0, 1.0) * a
+	_txt("B  O  S  S", Vector2(40, 112), Color(0.78, 0.25, 0.18, ta), Game.font_m, 9)
+	var nm: String = card_boss.title.to_upper()
+	bars.draw_set_transform(Vector2(40 - (1.0 - ta) * 20.0, 140), 0.0, Vector2(2, 2))
+	bars.draw_string(Game.font_big, Vector2(1, 1), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0, 0, 0, ta))
+	bars.draw_string(Game.font_big, Vector2.ZERO, nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.94, 0.88, 0.75, ta))
+	bars.draw_set_transform(Vector2.ZERO)
+	bars.draw_line(Vector2(40, 150), Vector2(40 + 200 * clampf((k - 0.6) / 0.8, 0, 1), 150), Color(0.78, 0.25, 0.18, a), 1.0)
+	_txt("The flesh-trader of the Blackwood", Vector2(40, 162), Color(0.7, 0.62, 0.5, ta))
+
+## Minimap: N cycles WORLD (the whole kingdom) -> REGION -> LOCAL.
+const MM := Rect2(404, 8, 68, 68)
+var mini_zoom := 0
+var mini_span := 2600.0       # world px across the minimap (smoothly animated)
+var mini_target := 2600.0
+func _mini_span() -> Vector2:
+	return Vector2(mini_span, mini_span)
+
+func mini_zoom_by(f: float) -> void:
+	var W: Vector2 = main.WORLD
+	mini_target = clampf(mini_target * f, 700.0, W.x * 1.04)
+	Sfx.play("ui")
+
+func _draw_mini() -> void:
+	if main == null or main.minimap == null:
+		return
+	var W: Vector2 = main.WORLD
+	mini_span = lerpf(mini_span, mini_target, 0.18)
+	var span := _mini_span()
+	var me: Vector2 = main.world_pos()
+	# zoomed far out the whole kingdom is centred; zoomed in the map follows you
+	var follow := clampf((W.x - span.x) / (W.x * 0.5), 0.0, 1.0)
+	var o: Vector2 = (W / 2.0).lerp(me, follow) - span / 2.0
+	var k: float = MM.size.x / span.x            # minimap px per world px
+	var tk: float = main.minimap.get_width() / W.x  # texture px per world px
+	mini.draw_rect(Rect2(Vector2.ZERO, MM.size), Color("1e4a6a"))
+	# only the part of the view that lies on the map is drawn from the texture (sea around it)
+	var vis := Rect2(o, span).intersection(Rect2(Vector2.ZERO, W))
+	mini.draw_texture_rect_region(main.minimap, Rect2((vis.position - o) * k, vis.size * k), Rect2(vis.position * tk, vis.size * tk))
+	var to := func(p: Vector2) -> Vector2: return (p - o) * k
+	# discovered places and lit bonfires
+	for p in main.pois:
+		var key: String = "%s@%d,%d" % [p[1], int(p[0].x), int(p[0].y)]
+		if Game.discovered.has(key):
+			var q: Vector2 = to.call(p[0])
+			if Rect2(Vector2.ZERO, MM.size).has_point(q):
+				var col: Color = {"town": Color("f0d890"), "village": Color("ffffff"), "shrine": Color("8ac8ff"), "lair": Color("ff4040"), "dungeon": Color("c88aff"), "city": Color("6af0d0")}.get(p[2], Color("c8b08a"))
+				mini.draw_rect(Rect2(q - Vector2(1, 1), Vector2(2, 2)), col)
+	for id in main.fires:
+		if Game.lit.has(id):
+			var q: Vector2 = to.call(main.fires[id].global_position)
+			if Rect2(Vector2.ZERO, MM.size).has_point(q):
+				mini.draw_rect(Rect2(q - Vector2(1, 1), Vector2(2, 2)), Color("ff9a3a"))
+	# markers; the tracked waypoint is pinned to the rim when it is off the minimap
+	var mcen := MM.size / 2.0
+	for i in Game.markers.size():
+		var m: Array = Game.markers[i]
+		var q: Vector2 = to.call(Vector2(m[0], m[1]))
+		if q.distance_to(mcen) < MM.size.x / 2.0 - 3.0:
+			preload("res://scripts/world_map.gd").marker_icon(mini, q + Vector2(0, 3), int(m[2]))
+		elif i == Game.waypoint:
+			var dir: Vector2 = (q - mcen).normalized()
+			var rp: Vector2 = mcen + dir * (MM.size.x / 2.0 - 5.0)
+			mini.draw_colored_polygon(PackedVector2Array([rp + dir * 4.0, rp + dir.rotated(2.3) * 3.0, rp + dir.rotated(-2.3) * 3.0]), preload("res://scripts/world_map.gd").KCOL[int(m[2])])
+	if span.x < 2600.0:
+		for e in get_tree().get_nodes_in_group("enemy"):
+			var ep: Vector2 = to.call(e.global_position)
+			if Rect2(Vector2.ZERO, MM.size).has_point(ep):
+				mini.draw_rect(Rect2(ep - Vector2(1, 1), Vector2(2 if not e.is_boss else 3, 2 if not e.is_boss else 3)), Color("e03030"))
+	if Game.quest < 3:
+		var tgt: Vector2 = to.call(main.quest_target())
+		tgt = Vector2(clampf(tgt.x, 3, MM.size.x - 3), clampf(tgt.y, 3, MM.size.y - 3))
+		mini.draw_rect(Rect2(tgt - Vector2(2, 2), Vector2(4, 4)), Color("e6c14a"), false, 1.0)
+	# the player: a blinking arrow
+	var pp: Vector2 = to.call(me)
+	var fdir: Vector2 = main.player.face if main.player else Vector2.DOWN
+	var tri := PackedVector2Array([pp + fdir * 4.0, pp + fdir.rotated(2.4) * 3.0, pp + fdir.rotated(-2.4) * 3.0])
+	mini.draw_colored_polygon(tri, Color.WHITE if fmod(t, 0.8) < 0.6 else Color("c8402f"))
+	if span.x > W.x * 0.6:
+		# region dots on the whole-world view
+		for z in main.ZN:
+			var zc: Vector2 = to.call(main.villages[z].c)
+			mini.draw_rect(Rect2(zc - Vector2(1, 1), Vector2(2, 2)), Color(1, 1, 1, 0.7))
+
+# ---------------------------------------------------------------- events
+var sub_who := ""
+var sub_txt := ""
+var sub_t := 0.0
+var lore_title := ""
+var lore_txt := ""
+var lore_t := 0.0
+
+func subtitle(who: String, txt: String, secs := 3.6) -> void:
+	sub_who = who
+	sub_txt = txt
+	sub_t = secs
+
+func lore(title: String, txt: String) -> void:
+	lore_title = title
+	lore_txt = txt
+	lore_t = 9.0
+
+func hint(key: String, title: String, txt: String) -> void:
+	if Game.hints.has(key):
+		return
+	Game.hints[key] = true
+	hint_title = title
+	hint_txt = txt
+	hint_t = 8.0
+
+func toast(s: String) -> void:
+	toast_txt = s
+	toast_t = 3.0
+
+func zone_banner(title: String, sub: String) -> void:
+	banner = [title, sub]
+	banner_t = 4.0
+
+func prompt(txt: String, world_pos: Vector2) -> void:
+	prompt_txt = txt
+	prompt_pos = world_pos
+
+func dialogue(lines: Array, cb: Callable = Callable()) -> void:
+	dlg_lines = lines
+	dlg_i = 0
+	dlg_chars = 0.0
+	dlg_cb = cb
+	talking = true
+	Sfx.play("ui")
+	_line_vo()
+
+func _line_vo() -> void:
+	if dlg_i < dlg_lines.size() and (dlg_lines[dlg_i] as Array).size() > 3:
+		Voice.narrate(dlg_lines[dlg_i][3])
+	else:
+		Voice.stop_story()
+
+func advance() -> void:
+	if not talking or dlg_i >= dlg_lines.size():
+		return
+	if int(dlg_chars) < String(dlg_lines[dlg_i][1]).length():
+		dlg_chars = 9999.0
+		return
+	dlg_i += 1
+	dlg_chars = 0.0
+	Sfx.play("ui")
+	_line_vo()
+	if dlg_i >= dlg_lines.size():
+		talking = false
+		if dlg_cb.is_valid():
+			dlg_cb.call()
+
+func boss_card(b: Node) -> void:
+	# no cinematic card: the boss bar simply appears
+	boss = b
+
+func victory(title: String) -> void:
+	big_text("GREAT ENEMY FELLED", title, Color("e6c14a"), 6.0, "felled")
+	Sfx.play("felled")
+	Engine.time_scale = 0.3
+	get_tree().create_timer(1.5, true, false, true).timeout.connect(func(): Engine.time_scale = 1.0)
+
+func big_text(s: String, sub: String, col: Color, dur := 4.0, style := "lit") -> void:
+	banner_t = 0.0
+	big = s
+	big_sub = sub
+	big_col = col
+	big_t = 0.0
+	big_dur = dur
+	big_style = style
+	var mark := s
+	get_tree().create_timer(dur, true, false, true).timeout.connect(func(): if not died and big == mark: big = "")
+
+func death() -> void:
+	banner_t = 0.0
+	hint_t = 0.0
+	died = true
+	boss = null
+	big = "YOU DIED"
+	big_col = Color(0.62, 0.06, 0.06)
+	var lost := Game.gold
+	big_sub = ("%d souls lie where you fell" % lost) if lost > 0 else ""
+	if not Game.stain.is_empty() and lost > 0:
+		big_sub += "  ·  the older stain is lost"
+	big_t = 0.0
+	big_dur = 99.0
+	big_style = "died"
+	Sfx.play("you_died")
+
+func revived() -> void:
+	died = false
+	big = ""
+	toast("YOU AWAKEN AT THE BONFIRE")
+
+func _draw_big() -> void:
+	var ba := clampf(big_t / (2.2 if big_style == "died" else 0.8), 0.0, 1.0)
+	if big_style != "died" and big_t > big_dur - 1.0:
+		ba = minf(ba, clampf(big_dur - big_t, 0.0, 1.0))
+	if big_style == "died":
+		bars.draw_rect(Rect2(0, 0, 480, 270), Color(0, 0, 0, 0.35 * ba))
+	# death keeps the full-screen centre card; every other announcement is a slim band low on the screen,
+	# sized to fit the screen, so it never sits on top of Kael or the fight
+	var dead := big == "YOU DIED"
+	var cy := 135.0 if dead else 196.0
+	var rows := 30 if dead else 16
+	for i in rows:
+		var y := cy - rows + i * 2.0
+		var k := 1.0 - absf(i - rows * 0.5) / (rows * 0.5)
+		bars.draw_rect(Rect2(0, y, 480, 2), Color(0, 0, 0, (0.75 if dead else 0.5) * k * ba))
+	var f: Font = Game.font_serif
+	var sz := 30 if dead else 16
+	var sc := 1.0 + (minf(big_t, 6.0) * 0.012 if dead else 0.0)
+	var w := f.get_string_size(big, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
+	var maxw := 400.0 if dead else 340.0
+	if w * sc > maxw:
+		sz = maxi(8, int(sz * maxw / (w * sc)))
+		w = f.get_string_size(big, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
+	bars.draw_set_transform(Vector2(240, cy + sz * 0.34), 0.0, Vector2(sc, sc))
+	var col := Color(big_col.r, big_col.g, big_col.b, ba)
+	if not dead:
+		# soft glow behind the letters
+		for o in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)]:
+			bars.draw_string(f, Vector2(-w / 2.0, 0) + o, big, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(big_col.r, big_col.g * 0.7, 0.1, 0.22 * ba))
+	bars.draw_string(f, Vector2(-w / 2.0, 0), big, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, col)
+	bars.draw_set_transform(Vector2.ZERO)
+	if big_sub != "":
+		var sa := clampf((big_t - 1.0) * 1.5, 0.0, 1.0) * ba
+		_txt(big_sub, Vector2(240 - _w(big_sub) / 2.0, cy + (27.0 if dead else 15.0)), Color(0.78, 0.7, 0.58, sa))
+	if big_style == "died" and big_t > 3.2 and fmod(t, 1.2) < 0.8:
+		var h := "Press E to rise again"
+		_txt(h, Vector2(240 - _w(h) / 2.0, 230), Color(0.6, 0.52, 0.42))
+
+# ---------------------------------------------------------------- bonfire menu
+func open_fire(b: Node) -> void:
+	fire = b
+	fire_mode = "main"
+	fire_sel = 0
+	fire_t = 0.0
+	big_text("BONFIRE", b.title, Color("f0c070"), 2.0, "lit")
+
+func _fire_items() -> Array:
+	match fire_mode:
+		"level":
+			return ["vig", "endu", "strn", "back"]
+		"travel":
+			return fire_ids + ["back"]
+	var m := ["level", "reinforce", "travel"]
+	if Game.count("ashen") > 0:
+		m.append("ashen")
+	m.append("leave")
+	return m
+
+func _fire_input() -> void:
+	if fire_t < 0.3:
+		return
+	var items := _fire_items()
+	if Input.is_action_just_pressed("up"):
+		fire_sel = (fire_sel + items.size() - 1) % items.size(); Sfx.play("ui")
+	if Input.is_action_just_pressed("down"):
+		fire_sel = (fire_sel + 1) % items.size(); Sfx.play("ui")
+	if Input.is_action_just_pressed("pause"):
+		if fire_mode == "main":
+			_close_fire()
+		else:
+			fire_mode = "main"; fire_sel = 0; Sfx.play("ui")
+		return
+	if not (Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("confirm") or Input.is_action_just_pressed("attack")):
+		return
+	var k: String = items[fire_sel]
+	match k:
+		"level":
+			fire_mode = "level"; fire_sel = 0; Sfx.play("ui")
+		"travel":
+			fire_ids = []
+			for id in main.fires:
+				if main.fires[id].lit:
+					fire_ids.append(id)
+			fire_mode = "travel"; fire_sel = 0; Sfx.play("ui")
+		"leave":
+			_close_fire()
+		"reinforce":
+			var c := Game.reinforce_cost()
+			if c.is_empty():
+				Sfx.play("deny"); toast("ALREADY AT +6")
+			elif Game.reinforce():
+				Sfx.play("level_up")
+				main.sparks(main.player.global_position + Vector2(0, -14), 18)
+				toast("%s REINFORCED TO +%d" % [Game.W().name.to_upper(), Game.wl()])
+			else:
+				Sfx.play("deny")
+				toast("NEED %d %s AND %d SOULS" % [c[1], Game.ITEMS[c[0]].name.to_upper(), c[2]])
+		"ashen":
+			Game.take_item("ashen")
+			Game.estus_max = mini(15, Game.estus_max + 1)
+			Game.potions = Game.estus_max
+			Sfx.play("kindle")
+			toast("THE FLAME GROWS · ESTUS %d" % Game.estus_max)
+		"back":
+			fire_mode = "main"; fire_sel = 0; Sfx.play("ui")
+		"vig", "endu", "strn":
+			if Game.buy_level(k):
+				Sfx.play("level_up")
+				main.heal_fx(main.player.global_position)
+			else:
+				Sfx.play("deny")
+				toast("NOT ENOUGH SOULS")
+		_:
+			if k != fire.id:
+				Sfx.play("travel")
+				main.travel_to(k)
+				_close_fire()
+
+func _close_fire() -> void:
+	fire = null
+	Sfx.play("ui")
+
+func _draw_fire() -> void:
+	var a := clampf(fire_t * 3.0, 0.0, 1.0)
+	var r := Rect2(16, 70, 170, 150)
+	bars.draw_rect(Rect2(0, 0, 480, 270), Color(0.05, 0.02, 0.0, 0.25 * a))
+	bars.draw_rect(r, Color(0.03, 0.02, 0.02, 0.9 * a))
+	bars.draw_rect(r, Color(0.55, 0.38, 0.18, a), false, 1.0)
+	bars.draw_rect(r.grow(-3), Color(0.3, 0.18, 0.08, a * 0.8), false, 1.0)
+	_txt(fire.title.to_upper(), Vector2(26, 88), Color(0.95, 0.78, 0.45, a), Game.font_h, 14)
+	bars.draw_line(Vector2(26, 93), Vector2(176, 93), Color(0.55, 0.38, 0.18, a), 1.0)
+	var items := _fire_items()
+	var labels := {"level": "Level Up", "reinforce": "Reinforce", "ashen": "Offer Ashen Heart", "travel": "Travel", "leave": "Leave", "back": "Back",
+		"vig": "Vigor", "endu": "Endurance", "strn": "Strength"}
+	var y := 110.0
+	var first := 0
+	if fire_mode == "travel" and items.size() > 9:
+		first = clampi(fire_sel - 4, 0, items.size() - 9)
+		if first > 0:
+			_txt("^", Vector2(170, 104), Color(0.6, 0.5, 0.4))
+		if first + 9 < items.size():
+			_txt("v", Vector2(170, 212), Color(0.6, 0.5, 0.4))
+	for i in range(first, items.size()):
+		var k: String = items[i]
+		var on := i == fire_sel
+		var lab: String = labels.get(k, "")
+		if lab == "" and main.fires.has(k):
+			lab = main.fires[k].title + ("  (here)" if k == fire.id else "")
+		var c := Color("f3e6c0") if on else Color("8a7a6a")
+		if on:
+			bars.draw_rect(Rect2(24, y - 6, 3, 3), Color("e0602a"))
+		_txt(lab, Vector2(32, y), c, Game.font_m, 9)
+		match k:
+			"vig": _txt("%d   HP %d" % [Game.vig, int(Game.mhp)], Vector2(112, y), c)
+			"endu": _txt("%d   ST %d" % [Game.endu, int(Game.mst)], Vector2(112, y), c)
+			"strn": _txt("%d   x%.2f" % [Game.strn, Game.dmg_mult()], Vector2(112, y), c)
+			"reinforce":
+				var rc := Game.reinforce_cost()
+				_txt("+%d" % Game.wl() if rc.is_empty() else "+%d > +%d" % [Game.wl(), Game.wl() + 1], Vector2(112, y), c)
+		y += 15.0 if fire_mode != "travel" else 11.0
+		if y > 212.0:
+			break
+	if fire_mode == "level":
+		var cost := Game.xp_next()
+		var ok := Game.gold >= cost
+		_txt("SOUL LEVEL  %d" % Game.lv, Vector2(26, 180), Color("e9dcbd"))
+		_txt("SOULS HELD  %d" % Game.gold, Vector2(26, 192), Color("d8eef8"))
+		_txt("REQUIRED    %d" % cost, Vector2(26, 204), Color("9ad08a") if ok else Color("d06a5a"))
+	else:
+		_txt("Estus refilled · The dead have risen", Vector2(26, 212), Color(0.6, 0.52, 0.42, a))
+	_txt("W/S select · E confirm · ESC back", Vector2(26, 232), Color(0.5, 0.42, 0.34, a))
+
+# ---------------------------------------------------------------- equipment & merchant
+func open_inv() -> void:
+	inv_ui.open()
+
+func open_shop() -> void:
+	menu = "shop"
+	shop_items = []
+	for k in SHOP:
+		if not k in Game.weapons:
+			shop_items.append(k)
+	if Game.shards_bought < 2:
+		shop_items.append("shard")
+	for id in ["herb", "bread", "ember", "stoneskin", "ring_wind", "ring_greed"]:
+		if Game.ITEMS[id].cat == "ring" and (Game.count(id) > 0 or id in Game.rings):
+			continue
+		shop_items.append(id)
+	shop_items.append("leave")
+	menu_sel = 0
+	menu_t = 0.0
+	Sfx.play("ui")
+
+func _menu_items() -> Array:
+	return Game.WORDER if menu == "inv" else shop_items
+
+func _shard_cost() -> int:
+	return 900 + Game.shards_bought * 700
+
+func _menu_input() -> void:
+	if menu_t < 0.25:
+		return
+	var items := _menu_items()
+	if Input.is_action_just_pressed("up"):
+		menu_sel = (menu_sel + items.size() - 1) % items.size(); Sfx.play("ui")
+	if Input.is_action_just_pressed("down"):
+		menu_sel = (menu_sel + 1) % items.size(); Sfx.play("ui")
+	if Input.is_action_just_pressed("pause"):
+		menu = ""
+		menu_t = -1.0
+		Sfx.play("ui")
+		return
+	if not (Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("confirm") or Input.is_action_just_pressed("attack")):
+		return
+	var k: String = items[menu_sel]
+	if menu == "inv":
+		if k in Game.weapons:
+			Game.weapon = k
+			Sfx.play("equip")
+			toast(Game.W().name.to_upper() + " EQUIPPED")
+		else:
+			Sfx.play("deny")
+		return
+	if k == "leave":
+		menu = ""
+		Sfx.play("ui")
+		return
+	var cost: int = _shard_cost() if k == "shard" else (SHOP[k] if SHOP.has(k) else int(Game.ITEMS[k].price))
+	if Game.gold < cost:
+		Sfx.play("deny")
+		toast("NOT ENOUGH SOULS")
+		return
+	Game.gold -= cost
+	Sfx.play("buy")
+	if Game.ITEMS.has(k):
+		Game.add_item(k)
+		toast(Game.ITEMS[k].name.to_upper() + " BOUGHT")
+		var keep := menu_sel
+		open_shop()
+		menu_sel = mini(keep, shop_items.size() - 1)
+		return
+	if k == "shard":
+		Game.shards_bought += 1
+		Game.estus_max = mini(12, Game.estus_max + 1)
+		Game.potions += 1
+		toast("ESTUS FLASKS  %d" % Game.estus_max)
+	else:
+		Game.weapons.append(k)
+		Game.weapon = k
+		toast(Game.WEAPONS[k].name.to_upper() + " BOUGHT · EQUIPPED")
+	open_shop()
+
+func _stat_bar(x: float, y: float, lab: String, v: float, c: Color) -> void:
+	_txt(lab, Vector2(x, y), Color("a89a80"))
+	bars.draw_rect(Rect2(x + 44, y - 6, 70, 5), Color(0.1, 0.08, 0.08))
+	bars.draw_rect(Rect2(x + 44, y - 6, 70 * clampf(v, 0.0, 1.0), 5), c)
+
+func _draw_menu() -> void:
+	var a := clampf(menu_t * 4.0, 0.0, 1.0)
+	bars.draw_rect(Rect2(0, 0, 480, 270), Color(0.02, 0.01, 0.02, 0.55 * a))
+	var r := Rect2(60, 40, 360, 190)
+	bars.draw_rect(r, Color(0.04, 0.03, 0.03, 0.94))
+	bars.draw_rect(r, Color(0.55, 0.38, 0.18), false, 1.0)
+	bars.draw_rect(r.grow(-3), Color(0.3, 0.18, 0.08, 0.8), false, 1.0)
+	var title := "EQUIPMENT" if menu == "inv" else "WANDERING MERCHANT"
+	_txt(title, Vector2(72, 58), Color(0.95, 0.78, 0.45), Game.font_h, 14)
+	_txt("SOULS  %d" % Game.gold, Vector2(408 - _w("SOULS  %d" % Game.gold), 58), Color("d8eef8"))
+	bars.draw_line(Vector2(72, 63), Vector2(408, 63), Color(0.55, 0.38, 0.18), 1.0)
+	var items := _menu_items()
+	var y := 80.0
+	var first := 0
+	var last := items.size()
+	if items.size() > 9:
+		first = clampi(menu_sel - 4, 0, items.size() - 9)
+		last = first + 9
+		if first > 0: _txt("^", Vector2(210, 72), Color(0.6, 0.5, 0.4))
+		if last < items.size(): _txt("v", Vector2(210, 218), Color(0.6, 0.5, 0.4))
+	for i in range(first, last):
+		var k: String = items[i]
+		var on := i == menu_sel
+		var owned := menu == "inv" and k in Game.weapons
+		var lab: String
+		if k == "leave":
+			lab = "Leave"
+		elif k == "shard":
+			lab = "Estus Shard"
+		elif Game.ITEMS.has(k):
+			lab = Game.ITEMS[k].name
+		elif menu == "inv" and not owned:
+			lab = "- unknown -"
+		else:
+			lab = Game.WEAPONS[k].name
+		var c := Color("f3e6c0") if on else (Color("8a7a6a") if (owned or menu == "shop") else Color("4a4038"))
+		if on:
+			bars.draw_rect(Rect2(70, y - 13, 150, 20), Color(0.5, 0.3, 0.12, 0.25))
+		if k in Game.WEAPONS and (owned or menu == "shop"):
+			WeaponArt.icon(bars, k, Vector2(72, y - 14))
+		elif k == "shard":
+			bars.draw_circle(Vector2(82, y - 4), 5, Color("e8a030"))
+		elif Game.ITEMS.has(k):
+			ItemArt.draw(bars, k, Vector2(73, y - 13), 16.0)
+		_txt(lab, Vector2(96, y), c, Game.font_m, 9)
+		if menu == "inv" and k == Game.weapon:
+			_txt("E", Vector2(208, y), Color("e0602a"))
+		if menu == "shop" and k != "leave":
+			var cost: int = _shard_cost() if k == "shard" else (SHOP[k] if SHOP.has(k) else int(Game.ITEMS[k].price))
+			_txt(str(cost), Vector2(214 - _w(str(cost)), y), Color("9ad08a") if Game.gold >= cost else Color("d06a5a"))
+		if menu == "inv" and i < 6:
+			_txt(str(i + 1), Vector2(62 + 4, y), Color("5a4a3a"))
+		y += 22.0 if items.size() <= 7 else 15.0
+	# detail pane
+	var sel: String = items[menu_sel]
+	bars.draw_line(Vector2(230, 72), Vector2(230, 218), Color(0.4, 0.28, 0.14), 1.0)
+	if sel in Game.WEAPONS and (menu == "shop" or sel in Game.weapons):
+		var W: Dictionary = Game.WEAPONS[sel]
+		_txt(W.name.to_upper(), Vector2(242, 84), Color("f3e6c0"), Game.font_m, 10)
+		_txt(W.desc, Vector2(242, 98), Color("a89a80"))
+		_stat_bar(242, 120, "DAMAGE", float(W.dmg) / 1.8, Color("d0603a"))
+		_stat_bar(242, 134, "SPEED", 0.5 / float(W.spd), Color("e0c060"))
+		_stat_bar(242, 148, "REACH", float(W.reach) / 1.5, Color("7ab0d0"))
+		_stat_bar(242, 162, "POISE", float(W.poise) / 2.2, Color("a08ad0"))
+		_stat_bar(242, 176, "CRIT", float(W.crit) / 0.32, Color("e07090"))
+		_stat_bar(242, 190, "STAMINA", float(W.st) / 1.6, Color("6ab070"))
+	elif Game.ITEMS.has(sel):
+		var it: Dictionary = Game.ITEMS[sel]
+		_txt(it.name.to_upper(), Vector2(242, 84), Game.RAR_COL[it.rar], Game.font_m, 10)
+		var ln := _wrap(it.desc, 160)
+		for j in ln.size():
+			_txt(ln[j], Vector2(242, 100 + j * 11), Color("a89a80"))
+		_txt("You own: %d" % Game.count(sel), Vector2(242, 100 + ln.size() * 11 + 8), Color("8a7a6a"))
+	elif sel == "shard":
+		_txt("ESTUS SHARD", Vector2(242, 84), Color("f3e6c0"), Game.font_m, 10)
+		for j in [["Fuses with your flask:", 100], ["one more Estus per rest.", 112], ["Flasks now: %d" % Game.estus_max, 130]]:
+			_txt(j[0], Vector2(242, j[1]), Color("a89a80"))
+	elif menu == "shop":
+		var lines := ["\"Coin's no good out here.", "Souls, friend. Souls.\"", "", "The merchant packs up at", "nightfall."]
+		for j in lines.size():
+			_txt(lines[j], Vector2(242, 90 + j * 12), Color("a89a80"))
+	else:
+		_txt("Found in chests and sold", Vector2(242, 90), Color("6a5a4a"))
+		_txt("by merchants.", Vector2(242, 102), Color("6a5a4a"))
+	var help := "W/S select · E equip · 1-6 quick swap · I/ESC close" if menu == "inv" else "W/S select · E buy · ESC leave"
+	_txt(help, Vector2(240 - _w(help) / 2.0, 224), Color(0.5, 0.42, 0.34))
+
+## The tracked map marker shown in the world: a pin over the spot, or an arrow at the screen edge.
+func _draw_waypoint() -> void:
+	if main == null or Game.waypoint < 0 or Game.waypoint >= Game.markers.size() or wmap.visible or inv_ui.visible or main.inside or main.mine:
+		return
+	var m: Array = Game.markers[Game.waypoint]
+	var wp := Vector2(m[0], m[1])
+	var cam: Camera2D = main.player.get_node("Cam")
+	var sp := wp - cam.get_screen_center_position() + Vector2(240, 135)
+	var dist := int(main.player.global_position.distance_to(wp) / 8.0)
+	if dist < 3:
+		Game.markers.remove_at(Game.waypoint)
+		Game.waypoint = -1
+		toast("WAYPOINT REACHED")
+		Sfx.play("confirm")
+		return
+	var col: Color = preload("res://scripts/world_map.gd").KCOL[int(m[2])]
+	var ds := "%dm" % dist
+	if Rect2(12, 12, 456, 220).has_point(sp):
+		var bob := sin(t * 3.0) * 2.0
+		preload("res://scripts/world_map.gd").marker_icon(bars, sp + Vector2(0, -6 + bob), int(m[2]), true)
+		bars.draw_rect(Rect2(sp.x - 1, sp.y - 4 + bob, 2, 6), Color(col.r, col.g, col.b, 0.3))
+		_txt(ds, Vector2(sp.x - _w(ds) / 2.0, sp.y - 22 + bob), Color.WHITE)
+	else:
+		var c := Vector2(240, 135)
+		var dir := (sp - c).normalized()
+		var k := minf(absf(210.0 / dir.x) if dir.x != 0.0 else 1e9, absf(105.0 / dir.y) if dir.y != 0.0 else 1e9)
+		var ep := c + dir * k
+		bars.draw_colored_polygon(PackedVector2Array([ep + dir * 6.0, ep + dir.rotated(2.4) * 5.0, ep + dir.rotated(-2.4) * 5.0]), col)
+		_txt(ds, ep - dir * 12.0 - Vector2(_w(ds) / 2.0, -3), Color.WHITE)
+
+func _draw_crosshair() -> void:
+	if blocking() or died or main == null:
+		return
+	var q := bars.get_global_mouse_position()
+	var hot := false
+	var wm: Vector2 = Game.mouse_world(main.player)
+	for e in get_tree().get_nodes_in_group("enemy"):
+		if (e.global_position + Vector2(0, -10)).distance_to(wm) < 14.0:
+			hot = true
+			break
+	var c := Color("ff5040") if hot else Color(1.0, 0.95, 0.85)
+	var g := 3.0 + (1.0 if hot else 0.0) + sin(t * 6.0) * 0.5
+	for d in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
+		bars.draw_line(q + d * g, q + d * (g + 3.0), Color(0, 0, 0, 0.6), 3.0)
+		bars.draw_line(q + d * g, q + d * (g + 3.0), c, 1.0)
+	bars.draw_rect(Rect2(q - Vector2(0.5, 0.5), Vector2(1, 1)), c)

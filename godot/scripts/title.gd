@@ -1,0 +1,343 @@
+extends Node2D
+## Title screen: a living painting of Valdoria at dusk. The lake ripples, the waterfall runs,
+## the city's windows flicker, mist drifts through the valley, birds cross the sky and
+## fireflies rise from the forest. Rendered at full window resolution, the game itself
+## returns to the 480x270 pixel viewport when it starts.
+
+const SRC := Vector2(1903, 922)
+const SC := 1.06
+const BASE := Vector2(-44.0 * SC, (1080.0 - 922.0 * SC) / 2.0)
+
+var items: Array = []
+var sel := 0
+var t := 0.0
+var fade := 1.0
+var leaving := ""
+var mode := "main"
+var bg: Sprite2D
+var bg_mat: ShaderMaterial
+var mists: Array = []
+var ui: Node2D
+var f_reg: FontFile
+var f_bold: FontFile
+var f_mono: FontFile
+var birds: Array = []
+var bird_t := 3.0
+var hover := -1
+
+func _ready() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var win := get_window()
+	win.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	win.content_scale_size = Vector2i(1920, 1080)
+	f_reg = load("res://assets/fonts/libre-baskerville-latin-400-normal.woff")
+	f_bold = load("res://assets/fonts/libre-baskerville-latin-700-normal.woff")
+	f_mono = load("res://assets/fonts/ibm-plex-mono-latin-400-normal.woff")
+	for f in [f_reg, f_bold, f_mono]:
+		f.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+	bg = Sprite2D.new()
+	bg.texture = load("res://assets/art/menu_bg.png")
+	bg.centered = false
+	bg.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	bg.scale = Vector2(SC, SC)
+	bg.position = BASE
+	bg_mat = ShaderMaterial.new()
+	bg_mat.shader = preload("res://shaders/menu.gdshader")
+	bg_mat.set_shader_parameter("mask", load("res://assets/art/menu_mask.png"))
+	bg.material = bg_mat
+	add_child(bg)
+	# valley mist and lake mist, drifting at different speeds (parallax)
+	for cfg in [[0.47, 0.06, 0.22, 0.010, Color(0.78, 0.7, 0.95)], [0.64, 0.05, 0.18, -0.006, Color(0.85, 0.72, 0.85)], [0.86, 0.08, 0.28, 0.004, Color(0.45, 0.4, 0.6)]]:
+		var r := ColorRect.new()
+		r.size = Vector2(1920, 1080)
+		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://shaders/mist.gdshader")
+		m.set_shader_parameter("band_y", cfg[0])
+		m.set_shader_parameter("band_h", cfg[1])
+		m.set_shader_parameter("strength", cfg[2])
+		m.set_shader_parameter("speed", cfg[3])
+		m.set_shader_parameter("tint", cfg[4])
+		r.material = m
+		add_child(r)
+		mists.append(m)
+	_particles()
+	ui = Node2D.new()
+	ui.z_index = 10
+	ui.draw.connect(_draw_ui)
+	add_child(ui)
+	_main_items()
+	Music.play_theme("title")
+	if "--titleshot" in OS.get_cmdline_user_args():
+		add_child(load("res://tests/title_shot.gd").new())
+
+func _particles() -> void:
+	var mk := func(pos: Vector2, ext: Vector2, amount: int, life: float, dir: Vector2, v0: float, v1: float, grav: Vector2, cols: Array, s0: float, s1: float) -> CPUParticles2D:
+		var p := CPUParticles2D.new()
+		p.position = pos
+		p.amount = amount
+		p.lifetime = life
+		p.preprocess = life
+		p.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+		p.emission_rect_extents = ext
+		p.direction = dir
+		p.spread = 40.0
+		p.initial_velocity_min = v0
+		p.initial_velocity_max = v1
+		p.gravity = grav
+		p.scale_amount_min = s0
+		p.scale_amount_max = s1
+		var g := Gradient.new()
+		g.set_color(0, Color(cols[0].r, cols[0].g, cols[0].b, 0.0))
+		g.add_point(0.2, cols[0])
+		g.add_point(0.6, cols[1])
+		g.set_color(g.get_point_count() - 1, Color(cols[1].r, cols[1].g, cols[1].b, 0.0))
+		p.color_ramp = g
+		add_child(p)
+		return p
+	# fireflies over the forest edge and the ruins
+	mk.call(Vector2(900, 960), Vector2(900, 90), 60, 6.0, Vector2(0.3, -1), 6.0, 18.0, Vector2(4, -2), [Color(1.0, 0.9, 0.45, 0.9), Color(0.75, 1.0, 0.4, 0.7)], 2.0, 3.0)
+	# embers drifting up from the city
+	mk.call(Vector2(1500, 640), Vector2(380, 40), 26, 7.0, Vector2(0.2, -1), 8.0, 20.0, Vector2(3, -3), [Color(1.0, 0.6, 0.25, 0.8), Color(0.9, 0.25, 0.1, 0.6)], 2.0, 3.0)
+	# leaves falling from the old tree
+	var lv: CPUParticles2D = mk.call(Vector2(380, 40), Vector2(380, 30), 14, 12.0, Vector2(0.4, 1), 10.0, 22.0, Vector2(6, 9), [Color(0.35, 0.3, 0.12, 1.0), Color(0.55, 0.28, 0.1, 0.9)], 3.0, 5.0)
+	lv.angular_velocity_min = -90.0
+	lv.angular_velocity_max = 90.0
+
+# ---------------------------------------------------------------- menu model
+func _main_items() -> void:
+	mode = "main"
+	var has := Game.has_save()
+	items = [["New Game", "new"], ["Continue", "cont", not has], ["Load Game", "load", not has], ["Settings", "opt"], ["Credits", "cred"], ["Quit", "quit"]]
+	if items[sel].size() >= 3 and items[sel][2]:
+		sel = 0
+
+func _opt_items() -> void:
+	mode = "opt"
+	items = [["Fullscreen", "full"], ["Music", "music"], ["Voices", "voice"], ["Effects", "sfx"], ["Back", "back"]]
+
+func _load_items() -> void:
+	mode = "load"
+	var info := _save_info()
+	items = [[info, "cont", not Game.has_save()], ["Back", "back"]]
+
+func _cred_items() -> void:
+	mode = "cred"
+	items = [["Back", "back"]]
+	sel = 0
+
+func _save_info() -> String:
+	if not Game.has_save():
+		return "Empty slot"
+	var d = JSON.parse_string(FileAccess.get_file_as_string(Game.SAVE))
+	if not (d is Dictionary):
+		return "Saved game"
+	return "Kael  ·  Level %d  ·  Day %d" % [int(d.get("lv", 1)), int(d.get("day", 1))]
+
+func _bar(v: float) -> String:
+	var n := int(roundf(v * 10.0))
+	return "■".repeat(n) + "□".repeat(10 - n)
+
+func _enabled(i: int) -> bool:
+	return not (items[i].size() >= 3 and items[i][2])
+
+func _move(d: int) -> void:
+	for k in items.size():
+		sel = (sel + d + items.size()) % items.size()
+		if _enabled(sel):
+			break
+	Sfx.play("ui")
+
+func _adjust(d: int) -> void:
+	if mode != "opt":
+		return
+	var k: String = items[sel][1]
+	if k in ["music", "voice", "sfx"]:
+		Game.cfg[k] = clampf(float(Game.cfg[k]) + d * 0.1, 0.0, 1.0)
+		Game.apply_cfg()
+		Sfx.play("ui")
+		_opt_items()
+	elif k == "full":
+		_fire()
+
+func _fire() -> void:
+	if not _enabled(sel):
+		return
+	var k: String = items[sel][1]
+	match k:
+		"opt":
+			Sfx.play("ui"); _opt_items(); sel = 0; return
+		"load":
+			Sfx.play("ui"); _load_items(); sel = 0; return
+		"cred":
+			Sfx.play("ui"); _cred_items(); return
+		"back":
+			var back_to := {"opt": 3, "load": 2, "cred": 4}.get(mode, 0) as int
+			Sfx.play("ui"); _main_items(); sel = back_to; return
+		"full":
+			Game.cfg.full = not Game.cfg.full; Game.apply_cfg(); Sfx.play("ui"); _opt_items(); return
+		"music", "voice", "sfx":
+			_adjust(1); return
+	Sfx.play("confirm")
+	leaving = k
+
+func _go() -> void:
+	var win := get_window()
+	if leaving != "quit":
+		win.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
+		win.content_scale_size = Vector2i(480, 270)
+	match leaving:
+		"new":
+			Game.reset()
+			get_tree().change_scene_to_file("res://intro.tscn")
+		"cont":
+			Game.load_game()
+			get_tree().change_scene_to_file("res://loading.tscn")
+		"quit":
+			get_tree().quit()
+
+# ---------------------------------------------------------------- input
+func _item_pos(i: int) -> Vector2:
+	return BASE + Vector2(179, 388 + i * 43) * SC
+
+func _hit(p: Vector2) -> int:
+	for i in items.size():
+		var ip := _item_pos(i)
+		if Rect2(ip.x - 30, ip.y - 30, 560, 42).has_point(p):
+			return i
+	return -1
+
+func _unhandled_input(ev: InputEvent) -> void:
+	if leaving != "":
+		return
+	if ev is InputEventKey and ev.pressed and not ev.echo:
+		match ev.physical_keycode:
+			KEY_UP, KEY_W: _move(-1)
+			KEY_DOWN, KEY_S: _move(1)
+			KEY_LEFT, KEY_A: _adjust(-1)
+			KEY_RIGHT, KEY_D: _adjust(1)
+			KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_E: _fire()
+			KEY_ESCAPE:
+				if mode != "main":
+					var back_to := {"opt": 3, "load": 2, "cred": 4}.get(mode, 0) as int
+					_main_items(); sel = back_to; Sfx.play("ui")
+	elif ev is InputEventMouseMotion:
+		var p: Vector2 = get_global_mouse_position()
+		var i := _hit(p)
+		if i >= 0 and i != sel and _enabled(i):
+			sel = i
+			Sfx.play("ui")
+	elif ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+		var i := _hit(get_global_mouse_position())
+		if i >= 0:
+			sel = i
+			_fire()
+
+# ---------------------------------------------------------------- frame
+func _process(dt: float) -> void:
+	t += dt
+	if leaving != "":
+		fade = minf(1.0, fade + dt * 1.4)
+		Music.duck(false)
+		if fade >= 1.0:
+			_go()
+			return
+	else:
+		fade = maxf(0.0, fade - dt * 0.6)
+	# slow breathing camera + a touch of mouse parallax
+	var mp := get_global_mouse_position() - Vector2(960, 540)
+	var drift := Vector2(sin(t * 0.07) * 6.0, sin(t * 0.05) * 3.0) - mp * 0.006
+	bg.position = BASE + drift
+	bg_mat.set_shader_parameter("t", t)
+	for m in mists:
+		m.set_shader_parameter("t", t)
+	# birds
+	bird_t -= dt
+	if bird_t <= 0.0:
+		bird_t = randf_range(6.0, 14.0)
+		var y := randf_range(110, 300)
+		var n := randi_range(2, 5)
+		for i in n:
+			birds.append({"p": Vector2(-40 - i * randf_range(14, 26), y + i * randf_range(-6, 8)), "v": randf_range(40, 70), "ph": randf() * TAU})
+	for b in birds:
+		b.p.x += b.v * dt
+		b.p.y += sin(t * 0.8 + b.ph) * 4.0 * dt
+	birds = birds.filter(func(b): return b.p.x < 2000.0)
+	ui.queue_redraw()
+
+func _txt(f: Font, s: String, p: Vector2, sz: int, c: Color, shadow := true) -> void:
+	if shadow:
+		ui.draw_string(f, p + Vector2(2, 2), s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(0, 0, 0, 0.65 * c.a))
+	ui.draw_string(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, c)
+
+func _draw_ui() -> void:
+	# birds over the sky
+	for b in birds:
+		var w := sin(t * 9.0 + b.ph) * 3.0
+		var c := Color(0.08, 0.05, 0.1, 0.8)
+		var p: Vector2 = (b.p as Vector2).round()
+		ui.draw_line(p, p + Vector2(-6, -3 - w), c, 2.0)
+		ui.draw_line(p, p + Vector2(6, -3 - w), c, 2.0)
+	# darken the left edge a little so the menu reads over the forest
+	ui.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(760, 0), Vector2(760, 1080), Vector2(0, 1080)]),
+		PackedColorArray([Color(0, 0, 0, 0.45), Color(0, 0, 0, 0), Color(0, 0, 0, 0), Color(0, 0, 0, 0.45)]))
+	# cinematic letterbox fades
+	ui.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(1920, 0), Vector2(1920, 70), Vector2(0, 70)]),
+		PackedColorArray([Color(0, 0, 0, 1), Color(0, 0, 0, 1), Color(0, 0, 0, 0), Color(0, 0, 0, 0)]))
+	ui.draw_polygon(PackedVector2Array([Vector2(0, 1000), Vector2(1920, 1000), Vector2(1920, 1080), Vector2(0, 1080)]),
+		PackedColorArray([Color(0, 0, 0, 0), Color(0, 0, 0, 0), Color(0, 0, 0, 1), Color(0, 0, 0, 1)]))
+	var a := 1.0 - fade
+	# section header for sub-menus
+	if mode != "main":
+		var hdr: String = {"opt": "SETTINGS", "load": "LOAD GAME", "cred": "CREDITS"}[mode]
+		var hp := _item_pos(0) + Vector2(0, -46)
+		_txt(f_mono, hdr, hp, 15, Color(0.85, 0.62, 0.32, 0.9 * a))
+		ui.draw_line(hp + Vector2(0, 8), hp + Vector2(220, 8), Color(0.8, 0.55, 0.25, 0.5 * a), 1.0)
+	if mode == "cred":
+		var lines := ["Kingdom of Blood  —  The Twelve Wounds", "", "Design, story & direction", "     the Kingdom of Blood team", "Engine  ·  Godot 4", "Voices & music  ·  original game assets", "", "Thank you for playing."]
+		for i in lines.size():
+			_txt(f_reg, lines[i], _item_pos(0) + Vector2(0, i * 30), 19, Color(0.86, 0.8, 0.68, a))
+		var bp := _item_pos(0) + Vector2(0, lines.size() * 30 + 30)
+		ui.draw_colored_polygon(_diamond(bp + Vector2(-23, -9)), Color(0.85, 0.62, 0.3, a))
+		_txt(f_bold, "Back", bp, 28, Color(0.97, 0.92, 0.8, a))
+		ui.draw_line(bp + Vector2(0, 10), bp + Vector2(f_bold.get_string_size("Back", HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x, 10), Color(0.85, 0.62, 0.3, a), 2.0)
+	else:
+		for i in items.size():
+			var it: Array = items[i]
+			var p := _item_pos(i)
+			var on := i == sel
+			var dis := not _enabled(i)
+			var f := f_bold if on else f_reg
+			var sz := 28
+			var col := Color(0.97, 0.92, 0.8) if on else Color(0.8, 0.73, 0.6)
+			if dis:
+				col = Color(0.45, 0.42, 0.4)
+			col.a = a
+			var slide := 6.0 if on else 0.0
+			_txt(f, it[0], p + Vector2(slide, 0), sz, col)
+			if mode == "opt" and it[1] in ["music", "voice", "sfx", "full"]:
+				var vx := p.x + 230.0
+				if it[1] == "full":
+					_txt(f_reg, "On" if Game.cfg.full else "Off", Vector2(vx, p.y), 24, col)
+				else:
+					var v: float = Game.cfg[it[1]]
+					for b in 10:
+						var on_b := b < int(roundf(v * 10.0))
+						ui.draw_rect(Rect2(vx + b * 16, p.y - 16, 11, 16), Color(0.85, 0.62, 0.3, a) if on_b else Color(0.3, 0.26, 0.22, 0.8 * a))
+			if on:
+				var w := f.get_string_size(it[0], HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
+				var k := minf(1.0, fmod(t, 1000.0) * 3.0)
+				ui.draw_colored_polygon(_diamond(p + Vector2(-23, -9)), Color(0.85, 0.62, 0.3, a))
+				ui.draw_line(p + Vector2(slide, 10), p + Vector2(slide + w * k, 10), Color(0.85, 0.62, 0.3, a), 2.0)
+	# controls
+	var hp2 := BASE + Vector2(151, 791) * SC
+	var hint := "W/S  select  ·  Enter  confirm" + ("  ·  A/D  adjust" if mode == "opt" else "  ·  Esc  back" if mode != "main" else "")
+	_txt(f_mono, hint, hp2, 13, Color(0.85, 0.66, 0.35, 0.85 * a), false)
+	_txt(f_mono, "LMB attack  ·  Shift+LMB heavy  ·  RMB block / tap to parry  ·  Space roll", hp2 + Vector2(0, 22), 13, Color(0.6, 0.55, 0.48, 0.75 * a), false)
+	_txt(f_mono, "F lock-on  ·  Q estus  ·  E interact / rest  ·  Tab map  ·  Esc pause", hp2 + Vector2(0, 44), 13, Color(0.6, 0.55, 0.48, 0.75 * a), false)
+	_txt(f_mono, "v3.0  ·  THE TWELVE WOUNDS", Vector2(1640, 1050), 12, Color(0.6, 0.55, 0.48, 0.55 * a), false)
+	if fade > 0.0:
+		ui.draw_rect(Rect2(0, 0, 1920, 1080), Color(0, 0, 0, fade))
+
+func _diamond(c: Vector2) -> PackedVector2Array:
+	return PackedVector2Array([c + Vector2(0, -5), c + Vector2(5, 0), c + Vector2(0, 5), c + Vector2(-5, 0)])
