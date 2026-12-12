@@ -91,5 +91,14 @@ static func draw(c: CanvasItem, id: String, pos: Vector2, size := 16.0) -> void:
 			ci.draw_circle(o + Vector2(8, 10) * k, 4.6 * k, Color("6a3a10"))
 			ci.draw_circle(o + Vector2(8, 10.4) * k, 3.6 * k, Color("e8a030"))
 			_r(6, 8, 1, 2, Color(1, 1, 1, 0.6))
+		"blood_crystal":
+			_p([8, 1, 13, 7, 10, 15, 6, 15, 3, 7], Color("5a0810"))
+			_p([8, 2, 12, 7, 9.5, 14, 8, 7], Color("d7263d"))
+			_p([8, 2, 4, 7, 6.5, 14, 8, 7], Color("a8182c"))
+			_r(7, 4, 1, 3, Color("ff9aa0"))
+		"journal":
+			_r(3, 2, 10, 13, Color("2a1a12")); _r(4, 3, 8, 11, Color("6a3a22"))
+			_r(5, 3, 7, 11, Color("d8c8a0")); _r(6, 5, 5, 1, Color("6a5a4a")); _r(6, 7, 5, 1, Color("6a5a4a")); _r(6, 9, 4, 1, Color("6a5a4a"))
+			_r(4, 3, 1, 11, Color("8a1a1e")); _r(9, 11, 2, 2, Color("a8101c"))
 		_:
 			_r(4, 4, 8, 8, Color("6a5a4a"))

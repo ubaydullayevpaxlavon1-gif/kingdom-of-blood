@@ -78,6 +78,12 @@ var amb: CanvasModulate
 var weather := {}
 var shake_amt := 0.0
 var hurt_k := 0.0
+var drain_k := 0.0
+var mono_t := 0.0
+## manga impact: a one-beat black-and-white frame plus speed lines on the HUD
+func impact(k := 1.0) -> void:
+	mono_t = 0.05 + 0.04 * k
+	if hud: hud.speedlines(0.25 + 0.15 * k)
 var flash_k := 0.0
 var elder: Node = null
 var bosses := {}
@@ -258,7 +264,7 @@ func _ready() -> void:
 func _inputs() -> void:
 	var keys := {"up": [KEY_W, KEY_UP], "down": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT],
 		"attack": [KEY_J], "dodge": [KEY_SPACE], "interact": [KEY_E], "restart": [KEY_R], "potion": [KEY_Q],
-		"pause": [KEY_ESCAPE], "confirm": [KEY_ENTER], "block": [KEY_K], "map": [KEY_M, KEY_TAB], "lock": [KEY_F], "heavy": [KEY_L], "art": [KEY_C, KEY_U]}
+		"pause": [KEY_ESCAPE], "confirm": [KEY_ENTER], "block": [KEY_K], "map": [KEY_M, KEY_TAB], "lock": [KEY_F], "heavy": [KEY_L], "art": [KEY_C, KEY_U], "blood": [KEY_V, KEY_X], "journal": [KEY_N]}
 	for a in keys:
 		if InputMap.has_action(a):
 			continue
@@ -878,8 +884,15 @@ func _kob_wild(z: String, r: RandomNumberGenerator, hw: float, hh: float, away :
 	return Vector2.INF
 
 var kob_settle: Array = []
+var kob_boss := {}           # boss kind -> [position, zone]
+var story: Node = null
 func _kob_dress() -> void:
 	kob_settle.clear()
+	kob_boss.clear()
+	if story == null:
+		story = preload("res://scripts/kob_story.gd").new()
+		story.main = self
+		add_child(story)
 	for z in villages: kob_settle.append([villages[z].c, z, 2])
 	for tw in towns: kob_settle.append([Vector2(tw[0]) * T + Vector2(8, 8), tw[1], 1])
 	for hm in hamlets: kob_settle.append([Vector2(hm[0]) * T + Vector2(8, 8), hm[1], 0])
@@ -1023,6 +1036,114 @@ func _kob_dress() -> void:
 		_kob_near("icethrone", frost_c + Vector2(0, -20), "snow", 74400, 20, 12, 0, 40, true)
 		_kob_near("frozenbanner", frost_c, "snow", 74410, 4, 1, 40, 80, true)
 		_kob_near("frozenbanner", frost_c, "snow", 74420, 4, 1, 40, 80, true)
+
+	_kob_places(r)
+
+## The ideas document's places: catacombs under Greenvale, an abandoned monastery in the Bloodroot,
+## the elven queen's grove, the city beneath the sand, a frozen battlefield, and the hidden Blood River.
+func _kob_places(r: RandomNumberGenerator) -> void:
+	# dungeons named for what they are
+	var named := {}
+	for dsp in dungeon_specs:
+		var dz: String = dsp[4]
+		if dz == "town" and not named.has("town"):
+			dsp[1] = "Catacombs of Greenvale"
+			named["town"] = true
+		elif dz == "desert" and not named.has("desert"):
+			dsp[1] = "The City Beneath the Sand"
+			named["desert"] = true
+	# the abandoned monastery: a fallen chapter-house, its bell tower, the monks' diaries on lecterns
+	var mon := Vector2.INF
+	for i in 300:
+		var p := _kob_wild("forest", r, 20, 10, 340.0)
+		if p != Vector2.INF and _open_area(int(p.x / T), int(p.y / T) - 3, 9):
+			mon = p
+			break
+	if mon == Vector2.INF:
+		for i in 300:
+			var p := _kob_wild("forest", r, 20, 10, 300.0)
+			if p != Vector2.INF and _open_area(int(p.x / T), int(p.y / T) - 2, 6):
+				mon = p
+				break
+	if mon != Vector2.INF:
+		_ruin(mon, "forest", 0.62, false)
+		_kob_spec("belltower", mon + Vector2(-96, -40), "forest", 75001)
+		_kob_mark_area(mon + Vector2(-96, -40), 22, 12)
+		for j in 3:
+			var lp := _kob_near("lectern", mon + Vector2(0, 30), "forest", 75010 + j * 7, 6, 3, 30, 110, true)
+			if lp != Vector2.INF:
+				story.add_spot("m%d" % (j + 1), lp + Vector2(0, 10))
+		for j in 6:
+			_kob_near("mosspillar", mon, "forest", 75030 + j * 5, 8, 6, 120, 200)
+		_kob_near("shrine", mon, "forest", 75060, 20, 10, 110, 180)
+		monastery_c = mon
+	# Sylvaine's grove: a blood-tree ringed with roots, deep in the Bloodroot
+	for i in 60:
+		var p := _kob_wild("forest", r, 90, 50, 400.0)
+		if p == Vector2.INF or (monastery_c != Vector2.INF and p.distance_to(monastery_c) < 700.0):
+			continue
+		_kob_spec("bloodtree", p + Vector2(0, -70), "forest", 75100)
+		_kob_mark_area(p + Vector2(0, -70), 30, 12)
+		for j in 8:
+			var a := TAU * j / 8.0
+			_kob_spec("bloodroots", (p + Vector2(cos(a) * 110.0, sin(a) * 80.0)).round(), "forest", 75110 + j)
+		kob_boss["sylvaine"] = [p + Vector2(0, 10), "forest"]
+		story.add_spot("e1", p + Vector2(24, -62))
+		break
+	# Ozymar wakes beside his own buried head; the first king-head in the dunes
+	for sp in specs:
+		if sp[0] == "p" and sp[1] == "kinghead":
+			kob_boss["ozymar"] = [sp[2] + Vector2(0, 70), "desert"]
+			break
+	# the frozen battlefield: Halvard's three hundred, standing in the ice
+	for i in 60:
+		var p := _kob_wild("snow", r, 120, 60, 360.0)
+		if p == Vector2.INF:
+			continue
+		for j in 16:
+			_kob_near("frozensoldier", p, "snow", 75200 + j * 3, 6, 4, 40, 150)
+		for j in 8:
+			_kob_near("buriedsword", p, "snow", 75260 + j * 3, 4, 4, 20, 160)
+		_kob_near("frozenbanner", p, "snow", 75290, 4, 1, 60, 120)
+		kob_boss["halvard"] = [p, "snow"]
+		story.add_spot("s1", p + Vector2(-60, 70))
+		story.add_spot("s2", p + Vector2(80, -50))
+		break
+	# words in blood that only show under the moon
+	if villages.has("town"):
+		var q := _kob_near("redlantern", villages["town"].c, "town", 75300, 4, 1, 170, 230)
+		story.add_spot("w1", (q if q != Vector2.INF else villages["town"].c + Vector2(-180, 40)) + Vector2(14, 6))
+	if villages.has("swamp"):
+		story.add_spot("w2", villages["swamp"].c + Vector2(150, 120))
+	if villages.has("capital"):
+		story.add_spot("w3", villages["capital"].c + Vector2(-190, 140))
+	# the Blood River: where four lands meet, a red river runs out of nowhere into nothing
+	var jc := Vector2(MW / 4, MH / 3) * T
+	var src := Vector2.INF
+	for i in 600:
+		var p := (jc + Vector2(r.randf_range(-900, 900), r.randf_range(-600, 600))).round()
+		if _kob_ok(p, 26, 12) and _kob_ok(p + Vector2(260, 20), 40, 14):
+			src = p
+			break
+	if src != Vector2.INF:
+		_kob_put("riveraltar", src, zone_at(src), 75400, 20, 10)
+		story.add_spot("r1", src + Vector2(0, 16))
+		var pos := src + Vector2(70, 34)
+		var ang := 0.0
+		for i in 30:
+			_kob_spec("bloodriver", pos.round(), zone_at(pos), 75410 + i)
+			_kob_mark_area(pos, 60, 22)
+			ang += r.randf_range(-0.35, 0.35)
+			ang = clampf(ang, -0.55, 0.55)
+			pos += Vector2(cos(ang) * 60.0, sin(ang) * 40.0)
+		for j in 6:
+			_kob_near("deadblack", src, zone_at(src), 75450 + j * 3, 6, 4, 60, 180)
+		story.river_c = src
+	for sp in specs:
+		if sp[0] == "p" and sp[1] == "oasis":
+			story.oases.append(sp[2])
+
+var monastery_c := Vector2.INF
 
 func _kob_mark_area(p: Vector2, hw: float, hh: float) -> void:
 	for ty in range(int(floor((p.y - hh) / T)), int(floor(p.y / T)) + 1):
@@ -1264,8 +1385,13 @@ func _atmos_update(dt: float) -> void:
 	var A: Array = ZATM.get(zone, [0.1, 0.0, 0.0])
 	var day := 1.0 - Game.night()
 	var ins := 0.0 if inside or mine else 1.0
-	atm_k = atm_k.lerp(Vector3(A[0] + Game.night() * 0.12, A[1] * day, A[2] * day) * ins, minf(1.0, dt * 0.8))
-	atm_col = atm_col.lerp(ZFOGC.get(zone, Color(0.8, 0.8, 0.8)).lerp(Color(0.3, 0.35, 0.55), Game.night() * 0.6), minf(1.0, dt * 0.8))
+	# the Blood Moon thickens the fog everywhere and stains it red
+	var bmf := 0.22 if blood_moon else 0.0
+	atm_k = atm_k.lerp(Vector3(A[0] + Game.night() * 0.12 + bmf, A[1] * day, A[2] * day) * ins, minf(1.0, dt * 0.8))
+	var fc: Color = ZFOGC.get(zone, Color(0.8, 0.8, 0.8)).lerp(Color(0.3, 0.35, 0.55), Game.night() * 0.6)
+	if blood_moon:
+		fc = fc.lerp(Color(0.55, 0.12, 0.12), 0.6)
+	atm_col = atm_col.lerp(fc, minf(1.0, dt * 0.8))
 	atmos.set_shader_parameter("cam", tl)
 	atmos.set_shader_parameter("fog", atm_k.x)
 	atmos.set_shader_parameter("rays", atm_k.y * (1.0 - wx_cloud * 0.9))
@@ -1843,6 +1969,10 @@ func boss_engaged(_b: Node) -> void:
 	pass
 
 func boss_killed(kind: String) -> void:
+	if kind == "butcher" and story:
+		get_tree().create_timer(5.0).timeout.connect(func(): story.meet_crow())
+	if kind == "regent" and story:
+		get_tree().create_timer(4.5).timeout.connect(func(): story.ending_choice())
 	fog_boss = null
 	lock = null
 	Game.estus_max = mini(10, Game.estus_max + 1)
@@ -1946,6 +2076,11 @@ func _process(dt: float) -> void:
 	Game.persp = 1.0   # no screen warp: it would bend the pixel grid
 	pm.set_shader_parameter("persp", Game.persp)
 	pm.set_shader_parameter("hurt", hurt_k)
+	drain_k = lerpf(drain_k, Game.drain(), minf(1.0, real_dt * 0.5))
+	pm.set_shader_parameter("drain", drain_k)
+	pm.set_shader_parameter("redv", clampf(1.0 - Game.hp / (Game.mhp * 0.6), 0.0, 1.0) if not player.dead else 1.0)
+	mono_t = maxf(0.0, mono_t - real_dt)
+	pm.set_shader_parameter("mono", 1.0 if mono_t > 0.0 else 0.0)
 	pm.set_shader_parameter("lowhp", clampf(1.0 - Game.hp / (Game.mhp * 0.3), 0.0, 1.0) if Game.hp > 0 else 1.0)
 	pm.set_shader_parameter("fog", 0.0 if (mine or inside) else ZFOG.get(zone, 0.12))
 	pm.set_shader_parameter("flash", flash_k * 0.35)
@@ -2343,7 +2478,15 @@ func _talk_elder() -> void:
 					Game.set_quest(3))
 		_:
 			var q: Array = Game.quest_text()
-			hud.dialogue([["Elder Maren", "Greenvale prays for you, Kael. " + q[1] + ".", "npc_elder"]])
+			if blood_moon:
+				hud.dialogue([["Elder Maren", "Not tonight, child. Not under that moon. Get inside, or get your sword out - there is no third choice.", "npc_elder"]])
+			elif Game.curse >= 75.0:
+				hud.dialogue([["Elder Maren", "...Kael? Your eyes have gone red at the rims. That is how it started with the Regent.", "npc_elder"],
+					["Elder Maren", "Greenvale still prays for you. I am no longer sure what we are praying for.", "npc_elder"]])
+			elif Game.curse >= 40.0:
+				hud.dialogue([["Elder Maren", "You carry a great deal of blood on you, Kael. Not all of it washes off. " + q[1] + ".", "npc_elder"]])
+			else:
+				hud.dialogue([["Elder Maren", "Greenvale prays for you, Kael. " + q[1] + ".", "npc_elder"]])
 
 # ---------------------------------------------------------------- juice
 func shake(a: float) -> void:
@@ -2955,6 +3098,14 @@ func _spawn_live() -> void:
 			e.setup(LAIRS[z], lairs[z], z, ZLV[z])
 			ents.add_child(e)
 			bosses[LAIRS[z]] = e
+	# the three tragic guardians of the ideas document
+	for bk in kob_boss:
+		if not Game.bosses.get(bk, false):
+			var bz: String = kob_boss[bk][1]
+			var e2 := preload("res://scripts/enemy.gd").new()
+			e2.setup(bk, kob_boss[bk][0], bz, ZLV[bz] + 1)
+			ents.add_child(e2)
+			bosses[bk] = e2
 	for f in fire_spots:
 		_make_fire(f)
 	for m in merchant_specs:
@@ -2973,6 +3124,7 @@ func _spawn_live() -> void:
 		elder.group = [elder]
 		ents.add_child(elder)
 	_index_buckets()
+	story.spawn_pages()
 
 func _index_buckets() -> void:
 	buckets.clear()
@@ -3273,11 +3425,20 @@ func _discover(dt: float) -> void:
 
 ## The Blood Moon: every fourth night the dead hunt in packs and souls flow twice as rich.
 var blood_moon := false
+## Every third night the Blood Moon rises: red sky and thick fog, a choir in place of the music,
+## stronger dead that carry Blood Crystals, and the villages bar their doors.
 func _moon_update() -> void:
-	var bm := Game.night() > 0.55 and Game.day % 4 == 0
+	var bm := Game.night() > 0.55 and Game.day % 3 == 0
 	if bm and not blood_moon:
-		hud.big_text("THE BLOOD MOON RISES", "The dead walk in packs · souls run doubly rich", Color("e04040"), 3.5, "lit")
+		hud.big_text("THE BLOOD MOON RISES", "The dead grow strong · they carry crystals of it", Color("e04040"), 3.5, "lit")
 		Sfx.play("wraith")
+		blood_moon = bm
+		if not inside and not mine and fog_boss == null:
+			Music.play_theme("bloodmoon")
+	elif not bm and blood_moon:
+		blood_moon = bm
+		if not inside and not mine and fog_boss == null:
+			Music.play_theme(zone)
 	blood_moon = bm
 
 # ================================================================== merchants, treasure, the night
@@ -3416,7 +3577,8 @@ func _night_hunt(dt: float) -> void:
 		return
 	night_t = 3.0 if blood_moon else 7.0
 	var z := zone_at(player.global_position)
-	if z == "town" or Vector2(villages[z].c).distance_to(player.global_position) < 360.0:
+	# villages are safe ground... except under the Blood Moon
+	if not blood_moon and (z == "town" or Vector2(villages[z].c).distance_to(player.global_position) < 360.0):
 		return
 	if hunters.size() >= (9 if blood_moon else 4):
 		return
@@ -3426,7 +3588,7 @@ func _night_hunt(dt: float) -> void:
 		if tp.x < 2 or tp.y < 2 or tp.x >= MW - 2 or tp.y >= MH - 2 or blocked[tp.y * MW + tp.x] in [2, 4]:
 			continue
 		var e := preload("res://scripts/enemy.gd").new()
-		var kind := "wraith" if randf() < 0.6 else "ghoul"
+		var kind: String = ("wraith" if randf() < 0.6 else "ghoul") if not blood_moon else ["ghoul", "wraith", "fiend", "zealot"][randi() % 4]
 		e.setup(kind, p, z, ZLV[z] + 1)
 		e.add_to_group("night")
 		ents.add_child(e)

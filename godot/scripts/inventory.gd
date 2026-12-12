@@ -354,6 +354,8 @@ func _draw_detail() -> void:
 		name = Game.ITEMS[id].name
 		cat = {"item": "Consumable", "mat": "Material", "ring": "Ring", "key": "Key item"}[Game.ITEMS[id].cat]
 		desc = Game.ITEMS[id].desc
+		if id == "journal":
+			desc += "  %d of %d pages found." % [Game.pages.size(), 14]
 	# header with big icon
 	var ib := Rect2(r.position + Vector2(6, 6), Vector2(36, 36))
 	draw_rect(ib, Color(rc.r, rc.g, rc.b, 0.1))

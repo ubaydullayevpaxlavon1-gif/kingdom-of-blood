@@ -894,6 +894,9 @@ func _populate() -> void:
 			preload("res://scripts/kob_deco.gd").make(self, kd[nk], Vector2(c) * T + Vector2(8, 14))
 			nk += 1
 			break
+	var story = get_tree().get_first_node_in_group("story") if is_inside_tree() else null
+	if story:
+		story.dungeon_pages(self)
 
 func _clear_around(p: Vector2, r: float) -> void:
 	# a generous box: the approach from the room below matters most

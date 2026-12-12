@@ -751,6 +751,80 @@ def frozenbanner(s=None):
     return s
 
 
+# ============================================================ ideas document: places
+@prop
+def frozensoldier(s=None):
+    s = Spr(24, 44, 61)
+    ice, ice2, frost = C('8ab0d0'), C('5a7ea4'), C('e8f4fc')
+    # a soldier frozen mid-stride: helm, shield up, spear raised, all under a skin of ice
+    s.rect(9, 30, 11, 41, ice2); s.rect(13, 30, 15, 41, ice2)
+    s.poly([(7, 31), (8, 16), (16, 16), (17, 31)], ice)
+    s.poly([(7, 31), (8, 16), (12, 16), (12, 31)], C('a8cce8'))
+    s.ell(8, 6, 16, 16, ice); s.ell(8, 6, 12, 14, C('b8d8f0'))
+    s.rect(8, 10, 16, 11, C('2a3a52'))
+    s.ell(2, 15, 11, 30, C('6a1820')); s.ell(2, 15, 7, 30, C('8a2028')); s.ell(5, 20, 8, 25, frost)
+    s.line([(18, 40), (20, 2)], C('4a5a6a'), 1); s.poly([(19, 3), (21, 0), (22, 4)], frost)
+    for i in range(14):
+        s.px(s.r.randint(6, 18), s.r.randint(6, 38), frost)
+    s.ell(0, 38, 23, 43, SNOW); s.ell(12, 39, 23, 43, C('b8cce0'))
+    return s
+
+
+@prop
+def bloodriver(s=None):
+    s = Spr(128, 48, 62)
+    s.no_outline = True
+    for y in range(48):
+        for x in range(128):
+            cy = 24 + 4 * math.sin(x * 0.05)
+            taper = min(1.0, min(x, 127 - x) / 28.0)        # ends thin out so segments overlap seamlessly
+            half = 16.0 * (0.35 + 0.65 * taper)
+            d = abs(y - cy) / half + 0.08 * math.sin(x * 0.3 + y)
+            if d < 1.0:
+                edge = d > 0.78
+                if edge and (x + y) % 2 == 0 and taper < 1.0:
+                    continue
+                if d > 0.84:
+                    c = C('241814', 200)
+                elif d > 0.7:
+                    c = C('3e080c', 230)
+                else:
+                    k = 0.8 + 0.2 * math.sin(x * 0.21 + y * 0.6)
+                    c = K(C('6e0a12'), k)
+                    if (x * 3 + y * 7) % 31 == 0:
+                        c = C('b81a28')
+                if taper < 0.5 and (x * 7 + y * 3) % 3 == 0:
+                    continue
+                s.px(x, y, c, glow=(d < 0.5 and (x + y * 2) % 23 == 0))
+    s.flat(0, 0, 127, 47)
+    return s
+
+
+@prop
+def riveraltar(s=None):
+    s = Spr(44, 46, 63)
+    st = C('22202a')
+    s.rect(4, 32, 39, 45, K(st, 0.9)); s.rect(4, 32, 39, 33, K(st, 1.4))
+    s.rect(8, 20, 35, 32, st); s.rect(8, 20, 35, 21, K(st, 1.5)); s.rect(8, 20, 10, 32, K(st, 1.3))
+    s.ell(12, 14, 31, 24, C('140c10')); s.ell(14, 15, 29, 22, C('a8101c'), glow=True); s.ell(16, 16, 22, 19, C('e04050'), glow=True)
+    for cx in (6, 37):
+        s.rect(cx - 1, 22, cx + 1, 31, C('d8d0c0')); s.rect(cx - 1, 19, cx + 1, 21, C('ffb050'), glow=True)
+    for i in range(6):
+        s.line([(10 + i * 4, 33), (10 + i * 4, 33 + s.r.randint(2, 8))], C('8a0e16'), 1)
+    return s
+
+
+@prop
+def lectern(s=None):
+    s = Spr(18, 26, 64)
+    s.rect(7, 12, 10, 25, WOOD); s.rect(4, 23, 13, 25, K(WOOD, 0.8))
+    s.poly([(1, 13), (16, 9), (17, 12), (2, 16)], C('3a2418'))
+    s.poly([(2, 12), (9, 10), (9, 13), (3, 14)], C('d8c8a0')); s.poly([(9, 10), (15, 8), (16, 11), (9, 13)], C('c8b890'))
+    s.line([(3, 13), (8, 11)], C('6a5a4a')); s.line([(10, 11), (14, 10)], C('6a5a4a'))
+    s.rect(9, 9, 9, 14, C('8a1a1e'))
+    return s
+
+
 if __name__ == '__main__':
     only = sys.argv[1:]
     for n, fn in P.items():

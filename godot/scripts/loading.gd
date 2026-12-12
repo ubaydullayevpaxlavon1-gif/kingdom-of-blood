@@ -29,7 +29,7 @@ const SHOTS := [
 	["panels", [["s5", Vector2(0.4, 0.5), "", "", ""], ["s3", Vector2(0.3, 0.7), "mirewitch", "THE MIRE WITCH", "Mother of the drowned"], ["menu_bg", Vector2(0.7, 0.45), "", "", ""]],
 		"Every wound in the land has a keeper. Every keeper, a price."],
 	["full", "s9", Vector2(0.42, 0.45), 1.0, 0.8, "Kael of Greenvale. The last bell-keeper's son."],
-	["panels", [["s2", Vector2(0.2, 0.6), "butcher", "THE BUTCHER", "Hook and cleaver"], ["s3", Vector2(0.75, 0.3), "demon", "THE ASHEN KING", "Crowned in cinders"], ["s1", Vector2(0.8, 0.4), "regent", "REGENT ALDRIC", "The throne remembers"]],
+	["panels", [["s2", Vector2(0.2, 0.6), "butcher", "THE BUTCHER", "Hook and cleaver"], ["s3", Vector2(0.75, 0.3), "demon", "THE ASHEN KING", "Crowned in cinders"], ["s1", Vector2(0.8, 0.4), "regent", "THE BLOOD KING", "The throne remembers"]],
 		"Rest at the bonfires. Die, and the dead rise with you."],
 	["full", "s5", Vector2(0.5, 0.42), 0.92, 0.78, "A king who wept for his queen, and bargained for her breath."],
 ]

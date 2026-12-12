@@ -34,6 +34,9 @@ static func make(parent: Node, n: String, p: Vector2) -> void:
 		var l := Game.light(Color(0.9, 0.15, 0.2), 0.7, 0.8 if n != "crystal_small" else 0.4)
 		l.position = Vector2(0, -tx.get_height() * 0.45)
 		sp.add_child(l)
+	# purely scenery underground: never let it block a corridor, a key or a switch
+	if true:
+		return
 	var b := StaticBody2D.new()
 	var cs := CollisionShape2D.new()
 	var sh := RectangleShape2D.new()

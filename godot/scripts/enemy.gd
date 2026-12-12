@@ -61,7 +61,7 @@ const LUNGERS := ["wolf", "boar", "goblin", "imp", "spider", "rogue", "zealot", 
 const CASTERS := ["witch", "banshee", "inquisitor"]
 const BRUTES := ["thug", "orc", "troll", "bear", "polarbear", "fiend", "pirate", "cultist", "bandit"]
 const GUARDS := ["knight"]
-const BOSS_CASTERS := ["mirewitch", "demon", "regent"]
+const BOSS_CASTERS := ["mirewitch", "demon", "regent", "sylvaine"]
 
 ## A glowing bolt of curse-fire: slow enough to roll through, blockable, never parried.
 class Bolt extends Node2D:
@@ -105,6 +105,7 @@ func height() -> float:
 	return float(tex.get_height()) if tex else mob_h
 
 var Pd: Dictionary = {}
+var moon_born := false   # spawned under the Blood Moon: stronger, red-eyed, may drop a Blood Crystal
 var elite := ""        # a named champion: tougher, glowing, carries treasure
 var kind := "cultist"
 var lvl := 1
@@ -118,7 +119,17 @@ const BOSS := {
 	"mirewitch": ["The Mire Witch", "mirewitch", 640.0, 44.0, 22.0, 11.0, 34.0, 0.68, 1.2, 0.8, 0.55],
 	"hollowking": ["The Hollow King", "hollowking", 820.0, 46.0, 26.0, 12.0, 34.0, 0.58, 2.6, 2.0, 0.55],
 	"demon": ["The Ashen King", "demon", 1050.0, 48.0, 30.0, 14.0, 36.0, 0.56, 3.2, 2.6, 0.5],
-	"regent": ["Regent Aldric", "regent", 1400.0, 52.0, 34.0, 12.0, 34.0, 0.58, 2.6, 2.0, 0.45]}
+	"regent": ["Aldric, the Blood King", "regent", 1400.0, 52.0, 34.0, 12.0, 34.0, 0.58, 2.6, 2.0, 0.45],
+	# the three tragic guardians of the art-direction biomes
+	"sylvaine": ["Sylvaine, the Rooted Queen", "sylvaine", 860.0, 38.0, 24.0, 12.0, 34.0, 0.7, 1.2, 0.8, 0.55],
+	"ozymar": ["Ozymar, the Sand-Risen King", "ozymar", 940.0, 46.0, 27.0, 12.0, 34.0, 0.58, 2.6, 2.0, 0.55],
+	"halvard": ["Ser Halvard, the Frozen Knight", "halvard", 1000.0, 44.0, 29.0, 14.0, 36.0, 0.56, 3.2, 2.6, 0.5]}
+## spoken (subtitled) when a tragic boss wakes and when it falls
+const BOSS_LINES := {
+	"sylvaine": ["You come with steel... into my garden. I took the forest's sickness so it would live. Now it will not let me die.", "The roots... let go. Thank you, child. Tell the trees I am sorry."],
+	"ozymar": ["Kneel. The sand remembers my empire. The Heart promised me forever... and forever is so very long.", "My crown... was only ever a cage. Bury it deeper than me."],
+	"halvard": ["Hold the line. HOLD THE LINE. ...You are not one of mine. Are you his?", "Corvin... I could not stop you. Perhaps the boy can. Go. The line... is yours now."],
+	"regent": ["Kael. You hold the sword the way I taught you. Your father begged me to save him. I did. Look at what it cost.", "Corvin... the name... I had forgotten it. Break it, Kael. Or wear it. Choose better than I did."]}
 # name, hp, speed, dmg, wind, xp, height, rig config
 ## Monsters drawn from AI-generated pixel art (ElevenLabs / Seedream renders cut by tools/ai_sprites.py)
 const AI8 := {"skel": "skel", "orc": "orc", "goblin": "goblin", "knight": "knight", "troll": "troll", "ghoul": "ghoul", "witch": "witch", "imp": "imp",
@@ -213,6 +224,13 @@ func setup(k: String, pos: Vector2, zone := "forest", lv := 1) -> void:
 	var m := 1.0 + 0.28 * (lv - 1)
 	hp *= m
 	dmg *= 1.0 + 0.16 * (lv - 1)
+	# the Blood Moon: the dead are stronger, and they carry crystals of it
+	var mn = (Engine.get_main_loop() as SceneTree).get_first_node_in_group("main")
+	if mn and mn.get("blood_moon") and not is_boss:
+		hp *= 1.4
+		dmg *= 1.25
+		speed *= 1.1
+		moon_born = true
 	if not is_boss:
 		xp = int(xp * (1.0 + 0.5 * (lv - 1)))
 	mhp = hp
@@ -271,7 +289,7 @@ func _physics_process(dt: float) -> void:
 		if is_boss:
 			get_tree().get_first_node_in_group("hud").boss_card(self)
 			Music.play_theme("boss")
-			var ln := Voice.say_at("b_%s_i" % kind, global_position)
+			var ln: String = BOSS_LINES[kind][0] if BOSS_LINES.has(kind) else Voice.say_at("b_%s_i" % kind, global_position)
 			if ln != "": get_tree().get_first_node_in_group("hud").subtitle(title, ln)
 			get_tree().get_first_node_in_group("main").boss_engaged(self)
 	if aggro and (dist > aggro_r * 2.2 or pl.dead):
@@ -290,7 +308,7 @@ func _physics_process(dt: float) -> void:
 		wind_t *= 0.75
 		get_tree().get_first_node_in_group("hud").toast(title.to_upper() + " IS ENRAGED")
 		get_tree().get_first_node_in_group("main").shake(6.0)
-	if is_boss and enraged and not summoned and kind in ["hollowking", "regent", "butcher"]:
+	if is_boss and enraged and not summoned and kind in ["hollowking", "regent", "butcher", "ozymar", "halvard"]:
 		_summon()
 	var mv := Vector2.ZERO
 	var dn := d.normalized() if dist > 0.1 else Vector2.RIGHT
@@ -440,10 +458,10 @@ func _cast(pl: Node2D, n: int) -> void:
 	cd = 1.6 if not is_boss else 1.2
 	hits += 1
 	var main := get_tree().get_first_node_in_group("main")
-	var c: Color = {"witch": Color(0.6, 1.0, 0.4), "banshee": Color(0.75, 0.75, 1.0), "inquisitor": Color(1.0, 0.6, 0.25), "mirewitch": Color(0.55, 1.0, 0.45), "demon": Color(1.0, 0.45, 0.2), "regent": Color(1.0, 0.85, 0.4)}.get(kind, Color(0.8, 0.5, 1.0))
+	var c: Color = {"witch": Color(0.6, 1.0, 0.4), "banshee": Color(0.75, 0.75, 1.0), "inquisitor": Color(1.0, 0.6, 0.25), "mirewitch": Color(0.55, 1.0, 0.45), "demon": Color(1.0, 0.45, 0.2), "regent": Color(1.0, 0.2, 0.25), "sylvaine": Color(1.0, 0.25, 0.3)}.get(kind, Color(0.8, 0.5, 1.0))
 	var base := ((pl.global_position + Vector2(0, -10)) - (global_position + Vector2(0, -height() * 0.6))).normalized()
 	# casting sigil under the caster's feet; bosses get their own signature
-	var sig: String = {"demon": "fire/fire-ring", "inquisitor": "holy/smite", "regent": "holy/smite", "mirewitch": "shadow/grasping-hands", "hollowking": "shadow/necro-skulls"}.get(kind, "shadow/hex-sigil")
+	var sig: String = {"demon": "fire/fire-ring", "inquisitor": "holy/smite", "regent": "holy/smite", "mirewitch": "shadow/grasping-hands", "hollowking": "shadow/necro-skulls", "sylvaine": "shadow/grasping-hands", "ozymar": "shadow/necro-skulls"}.get(kind, "shadow/hex-sigil")
 	if n > 1 or sig == "shadow/hex-sigil":
 		var so := {"z": 2 if sig in ["shadow/hex-sigil", "fire/fire-ring"] else 21, "speed": 1.6}
 		if sig == "holy/smite": so["tint"] = Color(1.0, 0.55, 0.35)   # a scorching judgement, not a rainbow of light
@@ -460,7 +478,7 @@ func _cast(pl: Node2D, n: int) -> void:
 
 func _summon() -> void:
 	summoned = true
-	var k: String = {"hollowking": "skel", "regent": "knight", "butcher": "ghoul"}.get(kind, "skel")
+	var k: String = {"hollowking": "skel", "regent": "knight", "butcher": "ghoul", "ozymar": "skel", "halvard": "knight"}.get(kind, "skel")
 	var main := get_tree().get_first_node_in_group("main")
 	main.popup(global_position + Vector2(0, -height() - 20), "SUMMONS THE DEAD", true, Color(0.8, 0.6, 1.0))
 	for i in 3:
@@ -602,6 +620,9 @@ func take_hit(d: float, dir: Vector2, crit := false, pz := 1.0, dot := false) ->
 			var hl := Voice.say_hero(["h_falls", "h_rest", "h_over", "h_stronger"][randi() % 4], 0.25, 9.0)
 			if hl != "": get_tree().get_first_node_in_group("hud").subtitle("Kael", hl)
 		Game.add_xp(xp * (2 if main.blood_moon else 1))
+		Game.add_curse(4.0 if is_boss else (1.0 if not summoned else 0.25))
+		if (moon_born or main.blood_moon) and not is_boss and randf() < (0.6 if elite != "" else 0.22):
+			main.loot.append({"k": "item", "id": "blood_crystal", "p": global_position + Vector2(-6, 4), "t": 0.0})
 		if elite != "":
 			var pool := ["soul_l", "ember", "stoneskin", "silver", "crystal", "ring_wind", "ring_greed"]
 			var rid: String = pool[absi(hash(elite)) % pool.size()]
@@ -613,10 +634,11 @@ func take_hit(d: float, dir: Vector2, crit := false, pz := 1.0, dot := false) ->
 		main.drop_loot(global_position, is_boss)
 		if is_boss:
 			Game.bosses[kind] = true
-			var rid: String = {"butcher": "ring_fury", "mirewitch": "ring_life", "hollowking": "ring_guard", "demon": "ring_viper", "regent": "ring_greed"}.get(kind, "ring_life")
+			var rid: String = {"butcher": "ring_fury", "mirewitch": "ring_life", "hollowking": "ring_guard", "demon": "ring_viper", "regent": "ring_greed", "sylvaine": "ring_wind", "ozymar": "soul_l", "halvard": "ring_guard"}.get(kind, "ring_life")
+			main.loot.append({"k": "item", "id": "blood_crystal", "p": global_position + Vector2(10, 10), "t": 0.0})
 			if Game.count(rid) == 0 and not rid in Game.rings:
 				main.loot.append({"k": "item", "id": rid, "p": global_position + Vector2(-10, 8), "t": 0.0})
-			var ln2 := Voice.say_at("b_%s_d" % kind, global_position)
+			var ln2: String = BOSS_LINES[kind][1] if BOSS_LINES.has(kind) else Voice.say_at("b_%s_d" % kind, global_position)
 			if ln2 != "": get_tree().get_first_node_in_group("hud").subtitle(title, ln2)
 			main.boss_killed(kind)
 			get_tree().get_first_node_in_group("hud").victory(title)
@@ -630,6 +652,9 @@ func _draw() -> void:
 		var ek := 0.5 + 0.5 * sin(t * 4.0)
 		draw_arc(Vector2.ZERO, w * 0.32 + 7.0, 0, TAU, 28, Color(1.0, 0.75, 0.25, 0.35 + 0.3 * ek), 2.0)
 		draw_arc(Vector2.ZERO, w * 0.32 + 10.0, 0, TAU, 28, Color(1.0, 0.5, 0.15, 0.15 + 0.15 * ek), 1.0)
+	if moon_born and not dead and elite == "":
+		var mk := 0.5 + 0.5 * sin(t * 3.0)
+		draw_arc(Vector2.ZERO, w * 0.32 + 5.0, 0, TAU, 24, Color(0.85, 0.08, 0.1, 0.3 + 0.25 * mk), 1.5)
 	if riposte > 0.0 and not dead:
 		# reeling: a pulsing ring on the ground marks the opening for a riposte
 		var pk := 0.5 + 0.5 * sin(t * 18.0)

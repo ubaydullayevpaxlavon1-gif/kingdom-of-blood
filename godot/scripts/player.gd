@@ -37,6 +37,7 @@ var perfect_cd := 0.0
 const ART_NAME := {"sword": "MOONLIT FLASH CUT", "greatsword": "EARTHSPLITTER", "axe": "RENDING FURY", "spear": "PIERCING LUNGE", "dagger": "SHADOWSTEP", "bow": "ARROW STORM"}
 const ART_LEN := {"sword": 0.72, "greatsword": 0.62, "axe": 0.6, "spear": 0.3, "dagger": 0.36, "bow": 0.42}
 var heavy := false       # current swing is a charged heavy attack
+var blood_strike := false   # BLOOD RITE: Kael pays in his own blood for a crimson burst
 var parry_t := 0.0       # active parry window
 var parry_anim := 0.0
 var riposte_fx := 0.0
@@ -217,7 +218,9 @@ func _physics_process(dt: float) -> void:
 							main.popup(global_position + Vector2(0, -30), Game.ITEMS[q].name.to_upper(), false, Game.RAR_COL[Game.ITEMS[q].rar])
 					elif hud and r != "":
 						hud.toast(r.to_upper())
-			if Input.is_action_just_pressed("art") and swing <= 0.0:
+			if Input.is_action_just_pressed("blood") and swing <= 0.0 and art_t <= 0.0:
+				_try_blood(hud)
+			elif Input.is_action_just_pressed("art") and swing <= 0.0:
 				_try_art(hud)
 			elif Input.is_action_just_pressed("dodge") and dodge_cd <= 0.0 and Game.st >= 22.0:
 				Game.st -= 22.0
@@ -673,7 +676,61 @@ func _shoot() -> void:
 		main.fx.add_child(ar)
 	Sfx.play("bow")
 
+## Blood magic: a share of Kael's own life buys a burst of crimson force around him. Risk for power.
+func _try_blood(hud: Node) -> void:
+	var cost := maxf(6.0, Game.mhp * 0.12)
+	if Game.hp <= cost + 1.0:
+		if hud: hud.toast("TOO LITTLE BLOOD LEFT TO SPEND")
+		Sfx.play("deny")
+		return
+	Game.hp -= cost
+	Game.add_curse(1.5)
+	blood_strike = true
+	heavy = true
+	combo = 2
+	shot_done = false
+	swing_len = 0.46
+	swing = swing_len
+	hit_done = false
+	combo_t = 0.0
+	Sfx.play("heavy_wind")
+	if main:
+		main.blood(global_position + Vector2(0, -14), 10)
+		main.popup(global_position + Vector2(0, -44), "BLOOD RITE  -%d" % int(cost), true, Color(0.95, 0.2, 0.22))
+		main.hurt_k = maxf(main.hurt_k, 0.4)
+	if hud: hud.hint("blood_rite", "BLOOD RITE", "Pay in your own blood: V spends 12% of your life for a crimson burst that strikes all around you, bleeds your foes and drinks a little back. Every use deepens the curse.")
+
+func _blood_burst() -> void:
+	blood_strike = false
+	var dealt := 0.0
+	var any := false
+	for e in get_tree().get_nodes_in_group("enemy") + get_tree().get_nodes_in_group("breakable"):
+		if e.dead:
+			continue
+		var d: Vector2 = e.global_position - global_position
+		if d.length() < 50.0 + e.rad:
+			var dmg := randf_range(14, 18) * 2.6 * Game.dmg_mult() * Game.chain_mult()
+			e.take_hit(dmg, d.normalized(), true, 3.5)
+			if e.has_method("bleed"):
+				e.bleed(3.0)
+			dealt += dmg
+			any = true
+			if e.is_in_group("enemy"):
+				Game.add_chain(1)
+				Game.add_fury(6.0)
+			if main: main.blood(e.global_position + Vector2(0, -12), 10)
+	Game.hp = minf(Game.mhp, Game.hp + minf(dealt * 0.2, Game.mhp * 0.15))
+	Sfx.play("heavy")
+	if main:
+		main.pfx("melee/spin-slash", global_position, {"tint": Color(0.95, 0.1, 0.14), "scale": 1.5})
+		main.shake(6.0 if any else 3.0)
+		main.impact(1.2 if any else 0.5)
+		if any: main.hitstop(0.14)
+
 func _strike() -> void:
+	if blood_strike:
+		_blood_burst()
+		return
 	if Game.weapon == "bow":
 		_shoot()
 		return
@@ -730,9 +787,12 @@ func _strike() -> void:
 		if main:
 			main.shake(7.0)
 			main.hitstop(0.22)
+			main.impact(1.0)
 	elif any and main:
 		main.shake(5.0 if heavy else (3.5 if combo == 2 else 1.6))
 		main.hitstop(0.12 if heavy else (0.09 if combo == 2 else 0.045))
+		if heavy:
+			main.impact(0.6)
 
 # ---------------------------------------------------------------- weapon arts
 func _try_art(hud: Node) -> void:

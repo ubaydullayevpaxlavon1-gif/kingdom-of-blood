@@ -93,7 +93,9 @@ const ITEMS := {
 	"ring_guard": {"name": "Ironguard Ring", "cat": "ring", "rar": 2, "price": 0, "desc": "Cold, heavy, comforting. Damage taken -15%."},
 	"ring_viper": {"name": "Ring of the Viper", "cat": "ring", "rar": 3, "price": 0, "desc": "Coiled silver serpent. Critical hit chance +8%."},
 	"lantern": {"name": "Kael's Lantern", "cat": "key", "rar": 1, "price": 0, "desc": "Your father's lantern. It lights itself at dusk and in the deep places."},
-	"bell": {"name": "Bell Rope Fibre", "cat": "key", "rar": 2, "price": 0, "desc": "Torn from the twelfth bell. It thrums when evil is near."}}
+	"bell": {"name": "Bell Rope Fibre", "cat": "key", "rar": 2, "price": 0, "desc": "Torn from the twelfth bell. It thrums when evil is near."},
+	"blood_crystal": {"name": "Blood Crystal", "cat": "item", "rar": 2, "use": "blood", "v": 30, "price": 0, "desc": "Only the Blood Moon's dead leave these behind. Crush it: Fury fills, 30 HP returns, and the curse deepens a little."},
+	"journal": {"name": "Kael's Journal", "cat": "key", "rar": 1, "price": 0, "desc": "Torn pages and wall-scratchings, copied in your own hand. [N] to read."}}
 const RAR_COL := [Color("b8b0a0"), Color("7ad06a"), Color("6aa8f0"), Color("f0a040")]
 const RAR_NAME := ["Common", "Uncommon", "Rare", "Legendary"]
 var inv := {"herb": 3, "bread": 2, "lantern": 1}   # id -> count
@@ -152,10 +154,29 @@ func use_item(id: String) -> String:
 			buff_def = float(it.v)
 		"souls":
 			gold += int(it.v)
+		"blood":
+			hp = minf(mhp, hp + float(it.v))
+			fury = 100.0
+			add_curse(2.0)
 		_:
 			return ""
 	take_item(id)
 	return "ok"
+
+# ---- the blood curse: every kill feeds it. Strength rises with it, folk begin to fear Kael,
+# the world loses its colour, and it decides which ending waits at the Blood Throne.
+var curse := 0.0
+var pages := {}            # lore page id -> true
+var flags := {}            # story flags (crow, river, ending...)
+var exposure := 100.0      # Scarlet Dunes: water left / Frostfang: warmth left
+func add_curse(v: float) -> void:
+	curse = clampf(curse + v, 0.0, 100.0)
+func curse_tier() -> int:
+	return 0 if curse < 25.0 else (1 if curse < 50.0 else (2 if curse < 75.0 else 3))
+const CURSE_NAME := ["Untouched", "Stained", "Blood-marked", "Accursed"]
+## how far the world has bled grey: the curse on Kael and the kingdom's own wounds (story progress)
+func drain() -> float:
+	return clampf(maxf(curse / 100.0 * 0.75, float(quest) / 7.0 * 0.45) + (0.15 if flags.get("ending", "") == "king" else 0.0), 0.0, 0.85)
 
 func wl() -> int:
 	return int(wlv.get(weapon, 0))
@@ -262,6 +283,7 @@ func reset() -> void:
 	vig = 1; endu = 1; strn = 1; estus_max = 3; bonfire = ""; lit = {}; stain = {}; deaths = 0; chests = {}; lore_seen = {}; hints = {}; weapons = ["sword"]; weapon = "sword"; shards_bought = 0; mine_best = 0
 	inv = {"herb": 3, "bread": 2, "lantern": 1}; rings = ["", ""]; quick = "herb"; wlv = {}; buff_dmg = 0.0; buff_def = 0.0
 	discovered = {}; blessings = {"hp": 0, "st": 0, "dmg": 0}; shrines_used = {}; markers = []; waypoint = -1; dungeons_cleared = {}
+	curse = 0.0; pages = {}; flags = {}; exposure = 100.0
 
 func xp_next() -> int:
 	# souls needed for the next level (bought at a bonfire)
@@ -278,7 +300,7 @@ func recalc() -> void:
 	st = minf(st, mst)
 
 func dmg_mult() -> float:
-	return (1.0 + (strn - 1) * 0.11 + blessings.dmg * 0.05) * (1.0 + 0.1 * wl()) * (1.12 if ring_on("ring_fury") else 1.0) * (1.25 if buff_dmg > 0.0 else 1.0)
+	return (1.0 + curse * 0.003) * (1.0 + (strn - 1) * 0.11 + blessings.dmg * 0.05) * (1.0 + 0.1 * wl()) * (1.12 if ring_on("ring_fury") else 1.0) * (1.25 if buff_dmg > 0.0 else 1.0)
 
 func estus_heal() -> float:
 	return 40.0 + mhp * 0.25
@@ -312,7 +334,7 @@ func quest_text() -> Array:
 		3: return ["THE MIRE OF WHISPERS", "Slay the Mire Witch in the swamp"]
 		4: return ["HOLLOWVEIL", "End the Hollow King"]
 		5: return ["THE ASHEN REACH", "Face the Ashen King"]
-		6: return ["THE BLOOD THRONE", "Confront Regent Aldric in the Capital"]
+		6: return ["THE BLOOD THRONE", "Confront the Blood King in the Capital"]
 		_: return ["KINGDOM OF BLOOD", "The curse is broken. Valdoria is free."]
 
 func night() -> float:
@@ -340,7 +362,8 @@ func save_game(pos: Vector2) -> void:
 		"quest": quest, "bosses": bosses, "kills": kills, "x": pos.x, "y": pos.y, "v": 2,
 		"vig": vig, "endu": endu, "strn": strn, "estus_max": estus_max, "bonfire": bonfire, "lit": lit, "stain": stain,
 		"deaths": deaths, "chests": chests, "lore": lore_seen, "hints": hints, "weapons": weapons, "weapon": weapon, "shards": shards_bought, "mine": mine_best,
-		"inv": inv, "rings": rings, "quick": quick, "wlv": wlv, "disc": discovered, "bless": blessings, "shr": shrines_used, "marks": markers, "wp": waypoint, "dung": dungeons_cleared}
+		"inv": inv, "rings": rings, "quick": quick, "wlv": wlv, "disc": discovered, "bless": blessings, "shr": shrines_used, "marks": markers, "wp": waypoint, "dung": dungeons_cleared,
+		"curse": curse, "pages": pages, "flags": flags}
 	var f := FileAccess.open(SAVE, FileAccess.WRITE)
 	f.store_string(JSON.stringify(d))
 
@@ -372,6 +395,7 @@ func load_game() -> bool:
 		wlv[k] = int(d.wlv[k])
 	discovered = d.get("disc", {}); shrines_used = d.get("shr", {})
 	markers = d.get("marks", []); waypoint = int(d.get("wp", -1)); dungeons_cleared = d.get("dung", {})
+	curse = float(d.get("curse", 0.0)); pages = d.get("pages", {}); flags = d.get("flags", {}); exposure = 100.0
 	var bl: Dictionary = d.get("bless", {})
 	blessings = {"hp": int(bl.get("hp", 0)), "st": int(bl.get("st", 0)), "dmg": int(bl.get("dmg", 0))}
 	recalc()

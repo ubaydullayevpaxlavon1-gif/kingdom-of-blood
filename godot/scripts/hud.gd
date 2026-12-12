@@ -128,10 +128,13 @@ func _process(dt: float) -> void:
 	shown_hp = lerpf(shown_hp, Game.hp, minf(1.0, dt * 3.0)) if shown_hp > Game.hp else Game.hp
 	if talking and dlg_i < dlg_lines.size():
 		dlg_chars += dt * 60.0
+	speed_t = maxf(0.0, speed_t - dt)
 	if card_t >= 0.0:
-		card_t += dt / maxf(0.05, Engine.time_scale)
-		if card_t > 3.2:
+		card_t += dt
+		if card_t > 3.0:
 			card_t = -1.0
+			if not paused:
+				get_tree().paused = false
 	if fire:
 		fire_t += dt
 		_fire_input()
@@ -228,6 +231,9 @@ func _bar(x: float, y: float, w: float, h: float, k: float, c: Color, ghost := -
 func _draw_hud() -> void:
 	var pl = get_tree().get_first_node_in_group("player")
 	if pl == null:
+		return
+	if card_t >= 0.0 and card_boss:
+		_draw_card()
 		return
 	# ---- level badge + bars
 	var c0 := Vector2(22, 22)
@@ -408,8 +414,8 @@ func _draw_hud() -> void:
 		if int(dlg_chars) >= full.length() and fmod(t, 1.0) < 0.6:
 			_txt("E ▸", Vector2(404, 259), Color("e6c14a"))
 	# ---- boss card
-	if card_t >= 0.0 and card_boss:
-		_draw_card()
+	if speed_t > 0.0:
+		_draw_speedlines()
 	# ---- big centre text (death / victory)
 	if big != "" and not paused:
 		_draw_big()
@@ -486,6 +492,13 @@ func _draw_portrait() -> void:
 	elif k == "npc_elder" and main and main.elder:
 		VillArt.draw(pdraw, {"t": t, "wk": 0.0, "mv": false, "sl": 0.0}, main.elder.Pd, 1.0, false, Transform2D(0.0, Vector2(3, 3), 0.0, Vector2(26, 86)))
 		pdraw.draw_set_transform(Vector2.ZERO)
+	elif k == "crow":
+		# Mora, close up: black feathers, a red eye
+		pdraw.draw_colored_polygon(PackedVector2Array([Vector2(8, 52), Vector2(30, 22), Vector2(46, 18), Vector2(52, 30), Vector2(44, 46), Vector2(30, 60), Vector2(10, 62)]), Color("0e0a10"))
+		pdraw.draw_colored_polygon(PackedVector2Array([Vector2(46, 22), Vector2(62, 28), Vector2(48, 32)]), Color("3a3238"))
+		pdraw.draw_colored_polygon(PackedVector2Array([Vector2(14, 50), Vector2(30, 30), Vector2(36, 34), Vector2(24, 56)]), Color("2a2230"))
+		pdraw.draw_rect(Rect2(41, 23, 4, 4), Color(1.0, 0.1, 0.12))
+		pdraw.draw_rect(Rect2(42, 24, 1, 1), Color(1, 0.8, 0.8))
 	elif portraits.has(k):
 		var ptex: Texture2D = portraits[k]
 		var sc := maxf(1.0, floor(minf(62.0 / ptex.get_width(), 62.0 / ptex.get_height())))
@@ -556,24 +569,59 @@ func _wrap(s: String, w: float) -> Array:
 
 func _draw_card() -> void:
 	var k := card_t
-	var bars_k := minf(1.0, k / 0.35)
-	var out := clampf((k - 2.6) / 0.6, 0.0, 1.0)
-	var a := 1.0 - out
-	bars.draw_rect(Rect2(0, 0, 480, 270), Color(0.2, 0.0, 0.02, 0.45 * a))
-	bars.draw_rect(Rect2(0, -36 + 36 * bars_k, 480, 36), Color(0, 0, 0, a))
-	bars.draw_rect(Rect2(0, 270 - 36 * bars_k, 480, 36), Color(0, 0, 0, a))
-	var ax := lerpf(520.0, 280.0, ease(minf(1.0, k / 0.9), 0.3))
-	var sz := art_butcher.get_size() * 1.5
-	bars.draw_texture_rect(art_butcher, Rect2(ax, 234 - sz.y, sz.x, sz.y), false, Color(1, 1, 1, a))
-	var ta := clampf((k - 0.3) / 0.5, 0.0, 1.0) * a
-	_txt("B  O  S  S", Vector2(40, 112), Color(0.78, 0.25, 0.18, ta), Game.font_m, 9)
-	var nm: String = card_boss.title.to_upper()
-	bars.draw_set_transform(Vector2(40 - (1.0 - ta) * 20.0, 140), 0.0, Vector2(2, 2))
-	bars.draw_string(Game.font_big, Vector2(1, 1), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0, 0, 0, ta))
-	bars.draw_string(Game.font_big, Vector2.ZERO, nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.94, 0.88, 0.75, ta))
-	bars.draw_set_transform(Vector2.ZERO)
-	bars.draw_line(Vector2(40, 150), Vector2(40 + 200 * clampf((k - 0.6) / 0.8, 0, 1), 150), Color(0.78, 0.25, 0.18, a), 1.0)
-	_txt("The flesh-trader of the Blackwood", Vector2(40, 162), Color(0.7, 0.62, 0.5, ta))
+	var a := 1.0 - clampf((k - 2.5) / 0.5, 0.0, 1.0)
+	bars.draw_rect(Rect2(0, 0, 480, 270), Color(0, 0, 0, 0.92 * a))
+	var ink := Color(0.04, 0.03, 0.04, a)
+	var paper := Color(0.92, 0.9, 0.86, a)
+	var red := Color(0.8, 0.06, 0.1, a)
+	var rr := RandomNumberGenerator.new()
+	rr.seed = 99
+	# panel 1: the boss, huge, against rushing focus lines
+	var p1 := PackedVector2Array([Vector2(10, 10), Vector2(262, 10), Vector2(222, 260), Vector2(10, 260)])
+	var k1 := clampf(k / 0.25, 0.0, 1.0)
+	if k1 > 0.0:
+		bars.draw_colored_polygon(p1, paper)
+		var c := Vector2(130, 150)
+		for i in 60:
+			var an := rr.randf() * TAU
+			bars.draw_line(c + Vector2.from_angle(an) * rr.randf_range(60, 90), c + Vector2.from_angle(an) * 260.0, Color(0, 0, 0, 0.8 * a), 1.0 if i % 3 else 2.0)
+		if card_boss and card_boss.tex:
+			var tx: Texture2D = card_boss.tex
+			var sc := floorf(220.0 / tx.get_height())
+			var sz := tx.get_size() * sc
+			var off := (1.0 - ease(k1, 0.3)) * 60.0
+			bars.draw_texture_rect(tx, Rect2(Vector2(128 - sz.x / 2.0 + off, 258 - sz.y), sz), false, Color(1, 1, 1, a))
+		# re-ink the slanted edge over the art
+		bars.draw_colored_polygon(PackedVector2Array([Vector2(262, 0), Vector2(480, 0), Vector2(480, 270), Vector2(222, 270), Vector2(222, 260), Vector2(262, 10)]), Color(0, 0, 0, 0.92 * a))
+		bars.draw_polyline(PackedVector2Array([Vector2(10, 10), Vector2(262, 10), Vector2(222, 260), Vector2(10, 260), Vector2(10, 10)]), ink, 3.0)
+	# panel 2: the name
+	var k2 := clampf((k - 0.3) / 0.2, 0.0, 1.0)
+	if k2 > 0.0 and card_boss:
+		var p2 := PackedVector2Array([Vector2(270, 10), Vector2(470, 10), Vector2(470, 140), Vector2(252, 140)])
+		bars.draw_colored_polygon(p2, Color(0.06, 0.04, 0.05, a))
+		bars.draw_polyline(PackedVector2Array([Vector2(270, 10), Vector2(470, 10), Vector2(470, 140), Vector2(252, 140), Vector2(270, 10)]), paper, 2.0)
+		var nm: String = String(card_boss.title).to_upper()
+		var parts := nm.split(",")
+		_txt(parts[0].strip_edges(), Vector2(274, 70), Color(0.95, 0.92, 0.85, a * k2), Game.font_big, 22)
+		if parts.size() > 1:
+			_txt(parts[1].strip_edges(), Vector2(276, 92), Color(0.85, 0.2, 0.2, a * k2), Game.font_m, 9)
+		bars.draw_line(Vector2(274, 100), Vector2(274 + 180 * k2, 100), red, 2.0)
+		_txt("B O S S", Vector2(276, 30), Color(0.7, 0.6, 0.5, a * k2))
+	# panel 3: Kael's eyes, halftone
+	var k3 := clampf((k - 0.6) / 0.2, 0.0, 1.0)
+	if k3 > 0.0:
+		bars.draw_colored_polygon(PackedVector2Array([Vector2(250, 150), Vector2(470, 150), Vector2(470, 260), Vector2(232, 260)]), paper)
+		for yy in range(152, 258, 5):
+			for xx in range(240, 470, 5):
+				var dd := absf(yy - 205.0) / 55.0
+				bars.draw_circle(Vector2(xx + (yy / 5 % 2) * 2.5, yy), 1.6 * dd, Color(0, 0, 0, 0.6 * a))
+		bars.draw_rect(Rect2(250, 192, 220, 26), Color(0.05, 0.03, 0.04, a))
+		for ex in [310.0, 400.0]:
+			bars.draw_colored_polygon(PackedVector2Array([Vector2(ex - 22, 205), Vector2(ex, 197), Vector2(ex + 22, 204), Vector2(ex, 212)]), paper)
+			bars.draw_circle(Vector2(ex + 2, 205), 6.0, Color(0.15, 0.1, 0.08, a))
+			bars.draw_circle(Vector2(ex + 2, 205), 2.5, Color(0, 0, 0, a))
+			bars.draw_rect(Rect2(ex, 202, 2, 2), Color(1, 1, 1, a))
+		bars.draw_polyline(PackedVector2Array([Vector2(250, 150), Vector2(470, 150), Vector2(470, 260), Vector2(232, 260), Vector2(250, 150)]), ink, 3.0)
 
 ## Minimap: N cycles WORLD (the whole kingdom) -> REGION -> LOCAL.
 const MM := Rect2(404, 8, 68, 68)
@@ -717,9 +765,35 @@ func advance() -> void:
 		if dlg_cb.is_valid():
 			dlg_cb.call()
 
+## A boss's first appearance: the game freezes on a page of manga panels - the boss, its name,
+## Kael's eyes - then snaps back into the fight. Shown once per boss.
 func boss_card(b: Node) -> void:
-	# no cinematic card: the boss bar simply appears
 	boss = b
+	var key := "card_" + String(b.kind)
+	if Game.flags.has(key):
+		return
+	Game.flags[key] = true
+	card_boss = b
+	card_t = 0.0
+	get_tree().paused = true
+	Sfx.play("heavy")
+
+var speed_t := 0.0
+## manga focus lines rushing in from the screen edges
+func speedlines(d: float) -> void:
+	speed_t = maxf(speed_t, d)
+
+func _draw_speedlines() -> void:
+	var k := clampf(speed_t / 0.25, 0.0, 1.0)
+	var rr := RandomNumberGenerator.new()
+	rr.seed = int(t * 30.0)
+	var c := Vector2(240, 135)
+	for i in 70:
+		var a := rr.randf() * TAU
+		var r0 := rr.randf_range(150.0, 230.0) - k * 40.0
+		var d := Vector2.from_angle(a)
+		var col := Color(1, 1, 1, 0.55 * k) if i % 3 else Color(0, 0, 0, 0.7 * k)
+		bars.draw_line(c + d * Vector2(r0 * 1.5, r0), c + d * Vector2(400, 300), col, 1.0 if i % 4 else 2.0)
 
 func victory(title: String) -> void:
 	big_text("GREAT ENEMY FELLED", title, Color("e6c14a"), 6.0, "felled")

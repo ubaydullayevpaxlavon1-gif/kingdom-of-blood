@@ -27,7 +27,10 @@ uniform float cut_dim = 0.0;
 uniform float moon = 0.8;             // moonlit dark-fantasy grade: inky navy shadows, cold teal greens, warm lights untouched
 uniform float stipple = 0.55;         // ordered-dither grain pinned to the world (the hand-stippled / ASCII texture)          // MOONLIT FLASH CUT: the world sinks into blue night, bright light stays
 uniform float black = 0.0;
-uniform float haze = 0.0;             // Scarlet Dunes: heat shimmer at midday
+uniform float haze = 0.0;
+uniform float drain = 0.0;            // the deeper the curse, the more colour drains out of the world: only red survives
+uniform float mono = 0.0;             // manga impact frame: one stark black-and-white beat on a heavy blow
+uniform float redv = 0.0;             // a constant blood-red rim that closes in as health runs low             // Scarlet Dunes: heat shimmer at midday
 uniform float bloom = 0.55;
 uniform vec3 grade_hi = vec3(1.0);   // tint for highlights (golden hour, dawn)
 uniform vec3 grade_lo = vec3(1.0);   // tint for shadows (blue hour)
@@ -192,11 +195,29 @@ void fragment() {
 		float hot = max(smoothstep(0.62, 0.92, lc), clamp((col.r - max(col.g, col.b)) * 3.0, 0.0, 1.0) * step(0.25, col.r));
 		col = mix(col, vec3(lc) * vec3(0.3, 0.36, 0.55), cut_dim * (1.0 - hot));
 	}
+	if (drain > 0.0) {
+		// colour drain: everything goes to grey ink except reds, which stay (and read even redder by contrast)
+		float ld = dot(col, vec3(0.299, 0.587, 0.114));
+		float rd = clamp((col.r - max(col.g, col.b)) * 3.2, 0.0, 1.0) * step(0.12, col.r);
+		col = mix(col, vec3(ld) * vec3(1.0, 0.99, 0.97), drain * (1.0 - rd));
+	}
 	// vignette + low health
 	float v = smoothstep(0.85, 0.2, length(dc * vec2(1.0, 1.15)));
 	col *= mix(1.0 - vignette, 1.0, v);
 	float pulse = lowhp * (0.5 + 0.5 * sin(TIME * 5.0));
 	col = mix(col, vec3(0.45, 0.0, 0.03), (1.0 - v) * (pulse * 0.55 + hurt * 0.6));
+	if (redv > 0.0) {
+		float rv = smoothstep(0.55 - redv * 0.25, 1.0, length(dc * vec2(1.0, 1.15)));
+		col = mix(col, vec3(0.38, 0.0, 0.03), rv * redv * 0.75);
+	}
+	if (mono > 0.0) {
+		// impact frame: posterised ink - black, white and the red of the blood
+		float lmn = dot(col, vec3(0.299, 0.587, 0.114));
+		float rdm = clamp((col.r - max(col.g, col.b)) * 3.0, 0.0, 1.0);
+		vec3 ink = vec3(step(0.33, lmn));
+		ink = mix(ink, vec3(0.85, 0.05, 0.08), rdm * step(0.2, col.r));
+		col = mix(col, ink, mono);
+	}
 	// grain
 	float g = hash(floor(blk / pix) + fract(TIME * 7.0) * 100.0) - 0.5;
 	col += g * grain;

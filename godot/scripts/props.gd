@@ -84,7 +84,11 @@ const KB := {
 	"shieldrack": {"col": [36, 4]},
 	"frozenbeast": {"col": [58, 12], "lt": [[12, -20, "#d72638", 0.1, 0.3, 0.3]], "pulse": "slow"},
 	"icethrone": {"col": [40, 12], "lt": [[0, -25, "#d72638", 0.3, 0.65, 0.65]], "pulse": "beat"},
-	"frozenbanner": {"col": [[-8, 4, 3]]}}
+	"frozenbanner": {"col": [[-8, 4, 3]]},
+	"frozensoldier": {"col": [12, 6], "flip": true},
+	"bloodriver": {"flat": true, "lt": [[0, -24, "#c1121f", 0.25, 0.5, 0.9]], "pulse": "slow", "flip": true},
+	"riveraltar": {"col": [34, 10], "lt": [[0, -28, "#d72638", 0.5, 0.9, 0.8]], "pulse": "beat"},
+	"lectern": {"col": [10, 4]}}
 
 static func env_house(n: String) -> Texture2D:
 	if not TEX.has("h_" + n):

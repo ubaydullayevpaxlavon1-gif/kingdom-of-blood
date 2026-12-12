@@ -172,6 +172,8 @@ func _physics_process(dt: float) -> void:
 			var mb = get_tree().get_first_node_in_group("main")
 			if mb and mb.blood_moon:
 				say(["Bar the doors!", "The moon is red...", "Inside, now!", "Seal the door!"][randi() % 4])
+			elif Game.curse >= 60.0:
+				say(["Stay back!", "Your eyes... they're red!", "Cursed one!", "Don't touch me!"][randi() % 4])
 			else:
 				say(["Help!", "Run!", "Monsters!", "Guards!"][randi() % 4])
 		fear = 3.0
@@ -234,6 +236,9 @@ func _threat() -> bool:
 	# Blood Moon nights: every door in the village is barred and sealed, the streets stand empty
 	var mn = get_tree().get_first_node_in_group("main")
 	if mn and mn.blood_moon and npc_name == "" and mn.inside == null:
+		return true
+	# a deeply cursed Kael frightens ordinary folk: they shrink away and bolt for their doors
+	if Game.curse >= 60.0 and npc_name == "" and mn and mn.player and mn.player.global_position.distance_to(global_position) < 70.0:
 		return true
 	for e in get_tree().get_nodes_in_group("enemy"):
 		if e.aggro and e.global_position.distance_squared_to(global_position) < 14400.0:
