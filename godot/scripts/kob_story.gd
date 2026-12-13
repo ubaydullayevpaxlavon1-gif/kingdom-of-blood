@@ -380,14 +380,14 @@ func _ui_draw() -> void:
 	# curse and exposure: two slim bars beside the souls counter
 	if end_t < 0.0 and not main.hud.blocking():
 		if Game.curse > 0.5:
-			var cx := 84.0
-			var cy := 35.0
+			var cx := 128.0
+			var cy := 41.0
 			uic.draw_colored_polygon(PackedVector2Array([Vector2(cx - 6, cy - 3), Vector2(cx - 4, cy - 5), Vector2(cx - 2, cy - 3), Vector2(cx - 4, cy + 1)]), Color(0.8, 0.08, 0.12))
 			uic.draw_rect(Rect2(cx - 1, cy - 2, 46, 4), Color(0, 0, 0, 0.7))
 			uic.draw_rect(Rect2(cx, cy - 1, 44.0 * Game.curse / 100.0, 2), Color(0.72, 0.06, 0.1) if Game.curse < 75.0 else Color(0.9 + 0.1 * sin(t * 4.0), 0.1, 0.12))
 		if hz_kind != "":
-			var x := 140.0
-			var y := 35.0
+			var x := 186.0
+			var y := 41.0
 			var col := Color(0.35, 0.65, 0.95) if hz_kind == "thirst" else Color(0.8, 0.92, 1.0)
 			if hz_kind == "thirst":
 				uic.draw_colored_polygon(PackedVector2Array([Vector2(x - 4, y - 5), Vector2(x - 2, y - 1), Vector2(x - 4, y + 1), Vector2(x - 6, y - 1)]), col)
@@ -398,15 +398,15 @@ func _ui_draw() -> void:
 			uic.draw_rect(Rect2(x + 2, y - 1, 44.0 * Game.exposure / 100.0, 2), Color(0.9, 0.2, 0.2) if low else col)
 		if lost > 0.35:
 			# the fog eats the minimap
-			var mm := Rect2(404, 8, 68, 68)
+			var mm := Rect2(402, 7, 72, 58)
 			var rr := RandomNumberGenerator.new()
 			rr.seed = int(t * 12.0)
 			for i in int(160 * lost):
-				var q := mm.position + Vector2(rr.randf() * 68.0, rr.randf() * 68.0)
-				if q.distance_to(mm.get_center()) < 33.0:
+				var q := mm.position + Vector2(rr.randf() * 70.0, rr.randf() * 56.0)
+				if true:
 					uic.draw_rect(Rect2(q, Vector2(2, 2)), Color(0.55, 0.6, 0.58, 0.8 * lost))
 			if lost > 0.6:
-				uic.draw_string(fs, Vector2(412, 86), "LOST", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.8, 0.8, 0.75, 0.6))
+				uic.draw_string(fs, Vector2(428, 40), "LOST", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.8, 0.8, 0.75, 0.6))
 	if jr_open:
 		var have: Array = PAGES.keys().filter(func(p): return Game.pages.has(p))
 		uic.draw_rect(Rect2(0, 0, 480, 270), Color(0, 0, 0, 0.75))

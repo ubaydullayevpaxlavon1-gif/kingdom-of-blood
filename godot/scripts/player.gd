@@ -259,7 +259,7 @@ func _physics_process(dt: float) -> void:
 				swing = 0.0
 				Sfx.play("dodge")
 				if main: main.dust(global_position, 6)
-			elif (Input.is_action_just_pressed("heavy") or (Input.is_action_just_pressed("attack") and Input.is_key_pressed(KEY_SHIFT))) and swing <= 0.0 and Game.st >= 20.0:
+			elif (Input.is_action_just_pressed("heavy") or (_atk_pressed() and Input.is_key_pressed(KEY_SHIFT))) and swing <= 0.0 and Game.st >= 20.0:
 				heavy = true
 				shot_done = false
 				combo = 2
@@ -277,7 +277,7 @@ func _physics_process(dt: float) -> void:
 				Game.st -= 8.0
 				st_regen_wait = 0.4
 				Sfx.play("parry_try")
-			elif Input.is_action_just_pressed("attack") and swing <= 0.0 and Game.st >= 10.0:
+			elif _atk_pressed() and swing <= 0.0 and Game.st >= 10.0:
 				heavy = false
 				shot_done = false
 				combo = (combo + 1) % 3 if combo_t > 0.0 else 0
@@ -604,6 +604,12 @@ func _act_pose(anim: String, pr: float) -> Dictionary:
 				if ph2 > 3.4 and ph2 < 4.8:
 					return {"view": 1, "sx": 1.0, "fi": 11} if v != 1 else {"view": 0, "fi": 11}
 	return {}
+
+## LMB attacks - unless the click landed on the HUD's side menu
+func _atk_pressed() -> bool:
+	if not Input.is_action_just_pressed("attack"):
+		return false
+	return not (main and main.hud and main.hud.has_method("mouse_on_menu") and main.hud.mouse_on_menu())
 
 func victory() -> void:
 	vict_t = 1.5

@@ -58,6 +58,22 @@ var wmap: Control
 var show_fps := true
 
 func _input(e: InputEvent) -> void:
+	if info != "":
+		if (e is InputEventKey and e.pressed and not e.echo and e.physical_keycode in [KEY_ESCAPE, KEY_E, KEY_ENTER, KEY_SPACE]) or (e is InputEventMouseButton and e.pressed):
+			info = ""
+			Sfx.play("ui")
+			get_viewport().set_input_as_handled()
+			return
+	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_H and not blocking():
+		side_menu = not side_menu
+		Sfx.play("ui")
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and side_menu and not blocking() and not talking and not died:
+		var mi := _menu_at(get_viewport().get_mouse_position())
+		if mi >= 0:
+			menu_click_f = Engine.get_process_frames()
+			get_viewport().set_input_as_handled()
+			_menu_activate(MENU_ITEMS[mi][1])
+			return
 	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_I:
 		i_hit = true
 	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_N and main:
@@ -82,11 +98,7 @@ func _ready() -> void:
 	mini = Control.new()
 	mini.position = Vector2(MM.position)
 	mini.size = MM.size
-	var cm := ShaderMaterial.new()
-	cm.shader = preload("res://shaders/circle.gdshader")
-	cm.set_shader_parameter("center", MM.size / 2.0)
-	cm.set_shader_parameter("radius", MM.size.x / 2.0)
-	mini.material = cm
+	mini.clip_contents = true
 	mini.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mini.draw.connect(_draw_mini)
 	add_child(mini)
@@ -107,13 +119,14 @@ func _ready() -> void:
 	pdraw.draw.connect(_draw_portrait)
 	pclip.add_child(pdraw)
 	shown_hp = Game.hp
+	kael_face = load("res://assets/portraits/kael_hud.png")
 	inv_ui = preload("res://scripts/inventory.gd").new()
 	add_child(inv_ui)
 	wmap = preload("res://scripts/world_map.gd").new()
 	add_child(wmap)
 
 func blocking() -> bool:
-	return talking or paused or fire != null or died or menu != "" or (inv_ui != null and inv_ui.visible) or (wmap != null and wmap.visible) or card_t >= 0.0 and card_t < 0.6
+	return info != "" or talking or paused or fire != null or died or menu != "" or (inv_ui != null and inv_ui.visible) or (wmap != null and wmap.visible) or card_t >= 0.0 and card_t < 0.6
 
 var mini_rt := 0.0
 func _process(dt: float) -> void:
@@ -235,27 +248,9 @@ func _draw_hud() -> void:
 	if card_t >= 0.0 and card_boss:
 		_draw_card()
 		return
-	# ---- level badge + bars
-	var c0 := Vector2(22, 22)
-	bars.draw_circle(c0, 15, Color(0.03, 0.02, 0.04, 0.9))
-	bars.draw_arc(c0, 15, 0, TAU, 32, Color("8a6a3a"), 1.0)
-	var lvk := clampf(float(Game.gold) / Game.xp_next(), 0.0, 1.0)
-	bars.draw_arc(c0, 13, -PI / 2, -PI / 2 + TAU * lvk, 32, Color("e6c14a") if lvk < 1.0 else Color(0.6 + 0.4 * sin(t * 5.0), 0.9, 1.0), 2.0)
-	var lvs := str(Game.lv)
-	_txt("LV", Vector2(c0.x - 4, c0.y - 3), Color("a89a80"))
-	_txt(lvs, Vector2(c0.x - _w(lvs, Game.font_h, 14) / 2.0, c0.y + 10), Color("f3e6c0"), Game.font_h, 14)
-	var hk := Game.hp / Game.mhp
-	var hc := Color("c0202a") if hk > 0.3 else Color(0.85 + 0.15 * sin(t * 10.0), 0.1, 0.12)
-	_bar(42, 11, 120, 6, hk, hc, shown_hp / Game.mhp, 10)
-	_txt("%d/%d" % [int(Game.hp), int(Game.mhp)], Vector2(166, 17), Color("e9dcbd"))
-	_bar(42, 21, 92, 3, Game.st / Game.mst, Color("3a7ac8"))
-	# Fury: fills in battle, half a bar buys a weapon art (C)
-	var fready := Game.fury >= 50.0
-	var fcol := Color(1.0, 0.55 + 0.25 * sin(t * 7.0), 0.15) if fready else Color("b85a18")
-	_bar(42, 26, 70, 2, Game.fury / 100.0, fcol)
-	bars.draw_rect(Rect2(77, 25, 1, 4), Color(0.95, 0.9, 0.75, 0.8))
-	if fready:
-		_txt("C", Vector2(116, 30), fcol)
+	var ui_on := not talking and not died
+	if ui_on:
+		_draw_status()
 	# the hit chain
 	if Game.chain >= 3:
 		var ca := clampf(Game.chain_t / 0.6, 0.0, 1.0)
@@ -263,10 +258,6 @@ func _draw_hud() -> void:
 		var cc := Color(1.0, 0.85, 0.4, ca) if Game.chain < 15 else Color(1.0, 0.45 + 0.2 * sin(t * 9.0), 0.25, ca)
 		_txt(cs, Vector2(392 - _w(cs, Game.font_h, 16), 112), cc, Game.font_h, 16)
 		_txt("HITS  +%d%%" % int((Game.chain_mult() - 1.0) * 100.0), Vector2(346, 121), Color(0.9, 0.85, 0.7, ca))
-	# souls
-	bars.draw_circle(Vector2(46, 32), 3, Color(0.35, 0.75, 1.0, 0.5))
-	bars.draw_circle(Vector2(46, 32), 2, Color(0.85, 0.97, 1.0))
-	_txt(str(Game.gold), Vector2(52, 35), Color("d8eef8"))
 	# ---- vault keys: counter and a compass toward the nearest one
 	if main and main.mine and main.mine.has_method("next_key"):
 		var dg = main.mine
@@ -295,69 +286,13 @@ func _draw_hud() -> void:
 					bars.draw_colored_polygon(PackedVector2Array([ap + dn * 6.0, ap + dn.orthogonal() * 4.0, ap - dn.orthogonal() * 4.0]), Color(1.0, 0.82, 0.35, pul))
 					bars.draw_colored_polygon(PackedVector2Array([ap + dn * 4.0, ap + dn.orthogonal() * 2.0, ap - dn.orthogonal() * 2.0]), Color(1.0, 0.95, 0.7, pul))
 					_txt("%dm" % int(d.length() / 8.0), ap + dn * 10.0 + Vector2(-6, 3), Color(1.0, 0.9, 0.6, pul))
-	# ---- quest tracker
-	var q := Game.quest_text()
-	_panel(Rect2(6, 44, 150, 30), 0.6)
-	bars.draw_rect(Rect2(11, 49, 4, 4), Color("e6c14a"))
-	_txt("MAIN QUEST", Vector2(19, 54), Color("e6c14a"))
-	_txt(q[0], Vector2(11, 63), Color("f3e6c0"))
-	var obj: String = q[1]
-	if main and Game.quest < 3:
-		var tgt: Vector2 = main.quest_target()
-		obj += "  %dm" % int(main.world_pos().distance_to(tgt) / 8.0)
-	_txt(obj, Vector2(11, 71), Color("a89a80"))
-	# ---- minimap frame, zone, clock
-	var mc := MM.get_center()
-	var mr := MM.size.x / 2.0
-	bars.draw_arc(mc, mr + 1.5, 0, TAU, 56, Color("0a080a"), 3.0)
-	bars.draw_arc(mc, mr + 0.5, 0, TAU, 56, Color("8a6a3a"), 1.0)
-	bars.draw_arc(mc, mr + 3.0, 0, TAU, 56, Color(0.55, 0.4, 0.2, 0.6), 1.0)
-	for i in 4:
-		var ang := i * PI / 2.0
-		var tp := mc + Vector2.from_angle(ang) * (mr + 2.0)
-		bars.draw_rect(Rect2(tp - Vector2(1.5, 1.5), Vector2(3, 3)), Color("e6c14a"))
-	_txt("N", Vector2(mc.x - 2, MM.position.y - 1), Color("e6c14a"))
-	var zl := "%dm" % int(mini_span / 8.0) if main else ""
-	_txt(zl, Vector2(mc.x - _w(zl) / 2.0, MM.end.y - 3), Color(0.9, 0.82, 0.62, 0.9))
-	_txt("+", Vector2(MM.end.x - 1, MM.position.y + 16), Color(0.85, 0.75, 0.55, 0.8))
-	_txt("-", Vector2(MM.end.x - 1, MM.end.y - 12), Color(0.85, 0.75, 0.55, 0.8))
-	var cx := MM.get_center().x
-	if main:
-		var zn: String = main.zone_title()
-		_txt(zn, Vector2(cx - _w(zn) / 2.0, MM.end.y + 12), Color("e9dcbd"))
-	var ck := Game.clock() + "  DAY %d" % Game.day
-	_txt(ck, Vector2(cx - _w(ck) / 2.0, MM.end.y + 22), Color("a89a80"))
-	# ---- hotbar
-	var hx := 240.0 - 47.0
-	for i in 3:
-		var r := Rect2(hx + i * 24, 240, 20, 20)
-		bars.draw_rect(r, Color(0.04, 0.03, 0.05, 0.85))
-		bars.draw_rect(r, Color("6a5a3a"), false, 1.0)
-	WeaponArt.icon(bars, Game.weapon, Vector2(hx, 240))
-	_txt("LMB", Vector2(hx + 3, 268), Color("8a7a6a"))
-	if Game.weapons.size() > 1:
-		_txt("I", Vector2(hx - 8, 254), Color("8a7a6a"))
-	# potion icon
-	var px := hx + 24
-	bars.draw_rect(Rect2(px + 8, 243, 4, 3), Color("8a6a3a"))
-	bars.draw_rect(Rect2(px + 7, 246, 6, 2), Color("c8b48a"))
-	bars.draw_circle(Vector2(px + 10, 252), 5, Color("e8a030") if Game.potions > 0 else Color("3a3028"))
-	if Game.potions > 0:
-		bars.draw_circle(Vector2(px + 10, 253), 3, Color(1.0, 0.82, 0.4, 0.6 + 0.2 * sin(t * 4.0)))
-	bars.draw_rect(Rect2(px + 7, 249, 2, 2), Color(1, 1, 1, 0.5))
-	_txt(str(Game.potions), Vector2(px + 14, 259), Color("f3e6c0") if Game.potions > 0 else Color("8a6a5a"))
-	_txt("Q", Vector2(px + 8, 268), Color("8a7a6a"))
-	var dk := 1.0 - clampf(get_tree().get_first_node_in_group("player").dodge_cd / 0.5, 0.0, 1.0)
-	bars.draw_rect(Rect2(hx + 49, 259 - 18 * dk, 18, 18 * dk), Color(0.3, 0.45, 0.7, 0.35))
-	_txt("»", Vector2(hx + 55, 254), Color("a8c0e0"))
-	_txt("SPC", Vector2(hx + 51, 268), Color("8a7a6a"))
-	var qx := hx + 72
-	bars.draw_rect(Rect2(qx, 240, 20, 20), Color(0.04, 0.03, 0.05, 0.85))
-	bars.draw_rect(Rect2(qx, 240, 20, 20), Color("6a5a3a"), false, 1.0)
-	if Game.count(Game.quick) > 0:
-		ItemArt.draw(bars, Game.quick, Vector2(qx + 2, 241), 16.0)
-		_txt(str(Game.count(Game.quick)), Vector2(qx + 14, 259), Color("f3e6c0"))
-	_txt("R", Vector2(qx + 8, 268), Color("8a7a6a"))
+	if ui_on:
+		_draw_quest()
+		_draw_minimap_frame()
+	if ui_on:
+		_draw_hotbar(pl)
+		_draw_log()
+		_draw_side_menu()
 
 	# ---- boss bar
 	if boss != null and is_instance_valid(boss) and boss.aggro and not boss.dead:
@@ -391,12 +326,6 @@ func _draw_hud() -> void:
 		bars.draw_line(Vector2(240 - bw2 / 2 - 24, 209), Vector2(240 + bw2 / 2 + 24, 209), Color(0.8, 0.65, 0.3, 0.8 * a), 1.0)
 		_txt(banner[0], Vector2(240 - bw2 / 2.0, 198), Color(0.95, 0.9, 0.78, a), Game.font_big, zs)
 		_txt(banner[1], Vector2(240 - _w(banner[1]) / 2.0, 207), Color(0.75, 0.65, 0.5, a))
-	# ---- toast
-	if toast_t > 0.0 and not paused:
-		var ta := minf(1.0, toast_t * 2.0)
-		var tw := _w(toast_txt, Game.font_m, 9)
-		_panel(Rect2(240 - tw / 2 - 10, 34, tw + 20, 16), 0.8 * ta)
-		_txt(toast_txt, Vector2(240 - tw / 2, 46), Color(0.95, 0.78, 0.42, ta), Game.font_m, 9)
 	# ---- dialogue
 	if talking and dlg_i < dlg_lines.size():
 		var L: Array = dlg_lines[dlg_i]
@@ -447,17 +376,19 @@ func _draw_hud() -> void:
 	if hint_t > 0.0 and not paused and fire == null and not died:
 		var ha := minf(1.0, minf(hint_t, 8.0 - hint_t) * 2.0) if hint_t < 8.0 else 0.0
 		var hl := _wrap(hint_txt, 150)
-		var hr := Rect2(6, 80, 160, 20 + hl.size() * 10)
+		var hr := Rect2(4, 88, 160, 20 + hl.size() * 10)
 		bars.draw_rect(hr, Color(0.03, 0.02, 0.03, 0.82 * ha))
 		bars.draw_rect(Rect2(hr.position, Vector2(2, hr.size.y)), Color(0.85, 0.6, 0.25, ha))
-		_txt(hint_title, Vector2(12, 92), Color(0.95, 0.78, 0.42, ha))
+		_txt(hint_title, Vector2(12, 100), Color(0.95, 0.78, 0.42, ha))
 		for i in hl.size():
-			_txt(hl[i], Vector2(12, 103 + i * 10), Color(0.86, 0.8, 0.68, ha))
+			_txt(hl[i], Vector2(12, 111 + i * 10), Color(0.86, 0.8, 0.68, ha))
 	# ---- bonfire menu
 	if fire:
 		_draw_fire()
 	if menu != "":
 		_draw_menu()
+	if info != "":
+		_draw_info()
 	if show_fps:
 		var fp := Engine.get_frames_per_second()
 		_txt("FPS %d" % fp, Vector2(214, 10), Color("9ad08a") if fp >= 50 else (Color("e0c060") if fp >= 40 else Color("d06a5a")))
@@ -624,12 +555,12 @@ func _draw_card() -> void:
 		bars.draw_polyline(PackedVector2Array([Vector2(250, 150), Vector2(470, 150), Vector2(470, 260), Vector2(232, 260), Vector2(250, 150)]), ink, 3.0)
 
 ## Minimap: N cycles WORLD (the whole kingdom) -> REGION -> LOCAL.
-const MM := Rect2(404, 8, 68, 68)
+const MM := Rect2(402, 7, 72, 58)
 var mini_zoom := 0
 var mini_span := 2600.0       # world px across the minimap (smoothly animated)
 var mini_target := 2600.0
 func _mini_span() -> Vector2:
-	return Vector2(mini_span, mini_span)
+	return Vector2(mini_span, mini_span * MM.size.y / MM.size.x)
 
 func mini_zoom_by(f: float) -> void:
 	var W: Vector2 = main.WORLD
@@ -724,6 +655,7 @@ func hint(key: String, title: String, txt: String) -> void:
 	hint_t = 8.0
 
 func toast(s: String) -> void:
+	log_add(s)
 	toast_txt = s
 	toast_t = 3.0
 
@@ -1223,3 +1155,411 @@ func _draw_crosshair() -> void:
 		bars.draw_line(q + d * g, q + d * (g + 3.0), Color(0, 0, 0, 0.6), 3.0)
 		bars.draw_line(q + d * g, q + d * (g + 3.0), c, 1.0)
 	bars.draw_rect(Rect2(q - Vector2(0.5, 0.5), Vector2(1, 1)), c)
+
+
+# ================================================================ dark-gothic HUD (portrait, bars, quest,
+# minimap frame, hotbar, system log, side menu) - drawn at the 480x270 pixel grid
+var kael_face: Texture2D
+var side_menu := true
+var menu_click_f := -10
+var info := ""          # "" | "char" | "skills" | "quests"
+var log_lines: Array = []   # [text, time added]
+const GOLD := Color("c9a052")
+const GOLD_D := Color("6e5228")
+const INK := Color(0.045, 0.032, 0.04, 0.9)
+const CREAM := Color("efe2c2")
+const MENU_ITEMS := [["Inventory", "inv", "I"], ["Character", "char", ""], ["Skills", "skills", ""], ["Quests", "quests", ""],
+	["Map", "map", "M"], ["Journal", "journal", "O"], ["Settings", "opt", "Esc"], ["Save & Exit", "exit", ""]]
+const MENU_R := Rect2(404, 102, 72, 13)
+
+func log_add(s: String) -> void:
+	if s.strip_edges() == "":
+		return
+	log_lines.append([s, t])
+	if log_lines.size() > 30:
+		log_lines.pop_front()
+
+## an ornate frame: ink fill, black rim, gold line, darker inner line, gold corner pieces
+func _orn(r: Rect2, a := 1.0, fill := INK) -> void:
+	r = Rect2(r.position.round(), r.size.round())
+	bars.draw_rect(r, Color(fill.r, fill.g, fill.b, fill.a * a))
+	bars.draw_rect(r.grow(1), Color(0, 0, 0, 0.85 * a), false, 1.0)
+	bars.draw_rect(r, Color(GOLD_D.r, GOLD_D.g, GOLD_D.b, a), false, 1.0)
+	bars.draw_rect(r.grow(-2), Color(0.25, 0.17, 0.1, 0.7 * a), false, 1.0)
+	var g := Color(GOLD.r, GOLD.g, GOLD.b, a)
+	for c in [r.position, Vector2(r.end.x - 1, r.position.y), Vector2(r.position.x, r.end.y - 1), r.end - Vector2.ONE]:
+		var sx := 1.0 if c.x <= r.get_center().x else -1.0
+		var sy := 1.0 if c.y <= r.get_center().y else -1.0
+		bars.draw_rect(Rect2(c, Vector2(1, 1)), g)
+		bars.draw_rect(Rect2(c + Vector2(sx, 0), Vector2(1, 1)), g)
+		bars.draw_rect(Rect2(c + Vector2(sx * 2, 0), Vector2(1, 1)), g)
+		bars.draw_rect(Rect2(c + Vector2(0, sy), Vector2(1, 1)), g)
+		bars.draw_rect(Rect2(c + Vector2(0, sy * 2), Vector2(1, 1)), g)
+		bars.draw_rect(Rect2(c + Vector2(sx * 2, sy * 2), Vector2(1, 1)), Color(1, 0.85, 0.5, a))
+		bars.draw_rect(Rect2(c + Vector2(sx * 3, sy * 3), Vector2(1, 1)), Color(GOLD_D.r, GOLD_D.g, GOLD_D.b, a))
+
+func _diamond_at(c: Vector2, rr: float, col: Color) -> void:
+	bars.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -rr), c + Vector2(rr, 0), c + Vector2(0, rr), c + Vector2(-rr, 0)]), col)
+
+func _ctxt(s: String, cx: float, y: float, c: Color, f: Font = null, sz := 8) -> void:
+	_txt(s, Vector2(roundf(cx - _w(s, f, sz) / 2.0), y), c, f, sz)
+
+## a long bar with a bevel, a darker trough, a ghost of recent damage and the value written on it
+func _fancy_bar(r: Rect2, k: float, c: Color, ghost := -1.0, label := "") -> void:
+	bars.draw_rect(r.grow(1), Color(0, 0, 0, 0.9))
+	bars.draw_rect(r.grow(2), Color(GOLD_D.r, GOLD_D.g, GOLD_D.b, 0.9), false, 1.0)
+	bars.draw_rect(r, c.darkened(0.82))
+	if ghost > k:
+		bars.draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(ghost, 0.0, 1.0), r.size.y)), Color(0.95, 0.85, 0.7, 0.85))
+	var w := roundf(r.size.x * clampf(k, 0.0, 1.0))
+	if w > 0:
+		bars.draw_rect(Rect2(r.position, Vector2(w, r.size.y)), c)
+		bars.draw_rect(Rect2(r.position, Vector2(w, 1)), c.lightened(0.45))
+		bars.draw_rect(Rect2(r.position + Vector2(0, 1), Vector2(w, 1)), c.lightened(0.2))
+		bars.draw_rect(Rect2(r.position + Vector2(0, r.size.y - 2), Vector2(w, 2)), c.darkened(0.35))
+		bars.draw_rect(Rect2(r.position + Vector2(w - 1, 0), Vector2(1, r.size.y)), c.lightened(0.3))
+	# a pointed cap on the right end, like a blade
+	var e := r.end.x + 1
+	bars.draw_colored_polygon(PackedVector2Array([Vector2(e, r.position.y - 1), Vector2(e + 3, r.get_center().y), Vector2(e, r.end.y + 1)]), Color(GOLD_D.r, GOLD_D.g, GOLD_D.b, 0.95))
+	if label != "":
+		_ctxt(label, r.get_center().x, r.end.y - 1, CREAM)
+
+func _icon_heart(p: Vector2, col := Color("d8262e")) -> void:
+	var rows := [[1, 2, 4, 5], [0, 1, 2, 3, 4, 5, 6], [0, 1, 2, 3, 4, 5, 6], [1, 2, 3, 4, 5], [2, 3, 4], [3]]
+	for y in rows.size():
+		for x in rows[y]:
+			bars.draw_rect(Rect2(p + Vector2(x, y), Vector2.ONE), col if not (y == 1 and x == 1) else Color(1, 0.75, 0.75))
+
+func _icon_drop(p: Vector2, col := Color("3d8ae0")) -> void:
+	var rows := [[2], [2], [1, 2, 3], [0, 1, 2, 3, 4], [0, 1, 2, 3, 4], [1, 2, 3]]
+	for y in rows.size():
+		for x in rows[y]:
+			bars.draw_rect(Rect2(p + Vector2(x, y), Vector2.ONE), col if not (y == 3 and x == 1) else Color(0.8, 0.95, 1.0))
+
+func _draw_status() -> void:
+	# portrait
+	var pr := Rect2(4, 4, 36, 38)
+	_orn(pr, 1.0, Color(0.09, 0.03, 0.04, 1.0))
+	if kael_face:
+		bars.draw_texture_rect(kael_face, Rect2(pr.position + Vector2(2, 2), Vector2(32, 34)), false)
+	var hk := Game.hp / Game.mhp
+	if hk < 0.3:
+		bars.draw_rect(pr.grow(-2), Color(0.8, 0.05, 0.05, 0.25 + 0.15 * sin(t * 8.0)))
+	_orn(pr, 1.0, Color(0, 0, 0, 0))
+	# level tab
+	var lv := Rect2(44, 4, 36, 11)
+	_orn(lv, 1.0)
+	var lvk := clampf(float(Game.gold) / Game.xp_next(), 0.0, 1.0)
+	bars.draw_rect(Rect2(lv.position.x + 2, lv.end.y - 2, (lv.size.x - 4) * lvk, 1), Color(0.95, 0.8, 0.35) if lvk < 1.0 else Color(0.6 + 0.4 * sin(t * 5.0), 0.95, 1.0))
+	_ctxt("Lv. %d" % Game.lv, lv.get_center().x, lv.end.y - 3, CREAM)
+	# souls
+	bars.draw_circle(Vector2(87, 10), 3, Color(0.35, 0.75, 1.0, 0.45))
+	bars.draw_circle(Vector2(87, 10), 2, Color(0.85, 0.97, 1.0))
+	_txt(str(Game.gold), Vector2(92, 13), Color("d8eef8"))
+	# health
+	var hc := Color("b81c26") if hk > 0.3 else Color(0.85 + 0.15 * sin(t * 10.0), 0.1, 0.12)
+	_icon_heart(Vector2(44, 20))
+	_fancy_bar(Rect2(54, 19, 86, 8), hk, hc, shown_hp / Game.mhp, "%d / %d" % [int(Game.hp), int(Game.mhp)])
+	# stamina
+	_icon_drop(Vector2(45, 30))
+	_fancy_bar(Rect2(54, 30, 70, 7), Game.st / Game.mst, Color("2f6fc0"), -1.0, "%d / %d" % [int(Game.st), int(Game.mst)])
+	# fury (weapon art): a thin ember line under the bars
+	var fready := Game.fury >= 50.0
+	var fcol := Color(1.0, 0.55 + 0.25 * sin(t * 7.0), 0.15) if fready else Color("b85a18")
+	bars.draw_rect(Rect2(54, 40, 60, 2), Color(0, 0, 0, 0.8))
+	bars.draw_rect(Rect2(54, 40, 60.0 * Game.fury / 100.0, 2), fcol)
+	bars.draw_rect(Rect2(84, 39, 1, 4), Color(0.95, 0.9, 0.75, 0.8))
+	if fready:
+		_txt("C", Vector2(117, 44), fcol)
+
+func _draw_quest() -> void:
+	var q := Game.quest_text()
+	var obj: String = q[1]
+	if main and Game.quest < 3:
+		var tgt: Vector2 = main.quest_target()
+		obj += "  (%dm)" % int(main.world_pos().distance_to(tgt) / 8.0)
+	var ls := _wrap("- " + obj, 98)
+	if ls.size() > 2:
+		ls = ls.slice(0, 2)
+	var r := Rect2(4, 48, 114, 16 + ls.size() * 9)
+	_orn(r, 0.92)
+	_diamond_at(Vector2(11, 55), 3.5, GOLD)
+	_diamond_at(Vector2(11, 55), 1.5, Color(0.1, 0.06, 0.03))
+	var title: String = q[0]
+	while _w(title) > 92 and title.length() > 4:
+		title = title.substr(0, title.length() - 2)
+	_txt(title if title == q[0] else title + "…", Vector2(17, 58), Color("e8c060"))
+	_txt(">", Vector2(r.end.x - 7, 58), GOLD)
+	for i in ls.size():
+		_txt(("" if i == 0 else "  ") + ls[i], Vector2(10, 68 + i * 9), CREAM)
+
+func _draw_minimap_frame() -> void:
+	var r := MM
+	bars.draw_rect(r.grow(1), Color(0, 0, 0, 0.9), false, 1.0)
+	bars.draw_rect(r.grow(2), GOLD_D, false, 1.0)
+	bars.draw_rect(r.grow(3), Color(0.1, 0.07, 0.05, 0.95), false, 1.0)
+	bars.draw_rect(r.grow(4), GOLD, false, 1.0)
+	for c in [r.position - Vector2(4, 4), Vector2(r.end.x + 3, r.position.y - 4), Vector2(r.position.x - 4, r.end.y + 3), r.end + Vector2(3, 3)]:
+		_diamond_at(c + Vector2(0.5, 0.5), 3.0, GOLD)
+		_diamond_at(c + Vector2(0.5, 0.5), 1.0, Color(0.2, 0.05, 0.05))
+	var mc := r.get_center()
+	for d in [["N", Vector2(mc.x, r.position.y - 4)], ["S", Vector2(mc.x, r.end.y + 4)], ["W", Vector2(r.position.x - 4, mc.y)], ["E", Vector2(r.end.x + 4, mc.y)]]:
+		var c2: Vector2 = d[1]
+		bars.draw_rect(Rect2(c2 - Vector2(4, 4), Vector2(9, 9)), Color(0.05, 0.035, 0.04))
+		bars.draw_rect(Rect2(c2 - Vector2(4, 4), Vector2(9, 9)), GOLD_D, false, 1.0)
+		_ctxt(d[0], c2.x + 0.5, c2.y + 3, Color("f0d890"))
+	# location plate
+	if main:
+		var zn: String = main.zone_title()
+		var pw := maxf(52.0, _w(zn) + 12.0)
+		var plate := Rect2(mc.x - pw / 2.0, r.end.y + 9, pw, 11)
+		_orn(plate, 1.0)
+		_ctxt(zn, mc.x, plate.end.y - 3, CREAM)
+		var ck := Game.clock() + "  ·  Day %d" % Game.day
+		_ctxt(ck, mc.x, plate.end.y + 8, Color(0.66, 0.6, 0.5))
+
+func _slot_frame(r: Rect2, hot := false) -> void:
+	bars.draw_rect(r, Color(0.07, 0.04, 0.05, 0.95))
+	bars.draw_rect(r, Color("8a1c22") if hot else GOLD_D, false, 1.0)
+	bars.draw_rect(r.grow(-1), Color(0.18, 0.1, 0.08, 0.9), false, 1.0)
+	bars.draw_rect(Rect2(r.position + Vector2(2, 2), Vector2(r.size.x - 4, 1)), Color(1, 1, 1, 0.06))
+
+func _key_tab(s: String, cx: float, y: float) -> void:
+	var w := maxf(9.0, _w(s) + 4.0)
+	var r := Rect2(roundf(cx - w / 2.0), y, w, 8)
+	bars.draw_rect(r, Color(0.06, 0.04, 0.04, 1.0))
+	bars.draw_rect(r, GOLD_D, false, 1.0)
+	_ctxt(s, cx, y + 7, Color("f0d890"))
+
+func _draw_hotbar(pl: Node) -> void:
+	var n := 6
+	var sz := 22.0
+	var gap := 3.0
+	var tw := n * sz + (n - 1) * gap
+	var x0 := roundf(240.0 - tw / 2.0)
+	var y0 := 243.0
+	_orn(Rect2(x0 - 5, y0 - 4, tw + 10, sz + 7), 0.95, Color(0.06, 0.04, 0.045, 0.85))
+	var keys := ["LMB", "SPC", "C", "Q", "R", "I"]
+	for i in n:
+		var r := Rect2(x0 + i * (sz + gap), y0, sz, sz)
+		var hot := false
+		match i:
+			0:
+				_slot_frame(r)
+				WeaponArt.icon(bars, Game.weapon, r.position + Vector2(1, 1))
+			1:
+				var dk := 1.0 - clampf(pl.dodge_cd / 0.5, 0.0, 1.0)
+				_slot_frame(r)
+				var cc := Color(0.78, 0.88, 1.0) if dk >= 1.0 else Color(0.55, 0.62, 0.75)
+				for j in 3:
+					var bx := r.position.x + 4 + j * 5
+					for k2 in 5:
+						bars.draw_rect(Rect2(bx + k2, r.position.y + 6 + k2, 2, 1), cc)
+						bars.draw_rect(Rect2(bx + k2, r.position.y + 16 - k2, 2, 1), cc)
+				if dk < 1.0:
+					bars.draw_rect(Rect2(r.position.x + 1, r.end.y - 1 - (sz - 2) * (1.0 - dk), sz - 2, (sz - 2) * (1.0 - dk)), Color(0, 0, 0, 0.4))
+			2:
+				hot = Game.fury >= 50.0
+				_slot_frame(r, hot)
+				var c := r.get_center()
+				var col := Color(1.0, 0.35 + 0.2 * sin(t * 6.0), 0.2) if hot else Color(0.45, 0.2, 0.18)
+				for j in 8:
+					var a := j * TAU / 8.0 + (t * 0.8 if hot else 0.0)
+					bars.draw_line(c + Vector2.from_angle(a) * 2.0, c + Vector2.from_angle(a) * (8.0 if j % 2 == 0 else 5.0), col, 1.0)
+				bars.draw_circle(c, 2.0, Color(1, 0.9, 0.7) if hot else Color(0.35, 0.25, 0.22))
+				bars.draw_rect(Rect2(r.position.x + 1, r.end.y - 3, (sz - 2) * Game.fury / 100.0, 2), Color(0.95, 0.5, 0.15))
+			3:
+				_slot_frame(r)
+				var px := r.position.x + 1
+				var py := r.position.y
+				bars.draw_rect(Rect2(px + 8, py + 3, 4, 3), Color("8a6a3a"))
+				bars.draw_rect(Rect2(px + 7, py + 6, 6, 2), Color("c8b48a"))
+				bars.draw_circle(Vector2(px + 10, py + 12), 5, Color("e8a030") if Game.potions > 0 else Color("3a3028"))
+				if Game.potions > 0:
+					bars.draw_circle(Vector2(px + 10, py + 13), 3, Color(1.0, 0.82, 0.4, 0.6 + 0.2 * sin(t * 4.0)))
+				bars.draw_rect(Rect2(px + 7, py + 9, 2, 2), Color(1, 1, 1, 0.5))
+				_txt(str(Game.potions), Vector2(r.end.x - _w(str(Game.potions)) - 1, r.end.y - 1), CREAM if Game.potions > 0 else Color("8a6a5a"))
+			4:
+				_slot_frame(r)
+				if Game.count(Game.quick) > 0:
+					ItemArt.draw(bars, Game.quick, r.position + Vector2(3, 2), 16.0)
+					var cs := str(Game.count(Game.quick))
+					_txt(cs, Vector2(r.end.x - _w(cs) - 1, r.end.y - 1), CREAM)
+			5:
+				_slot_frame(r)
+				var b := r.position + Vector2(5, 4)
+				bars.draw_rect(Rect2(b + Vector2(3, 0), Vector2(6, 3)), Color("6a4a2a"))
+				bars.draw_rect(Rect2(b + Vector2(1, 3), Vector2(10, 10)), Color("8a6234"))
+				bars.draw_rect(Rect2(b + Vector2(1, 3), Vector2(10, 10)), Color("3a2414"), false, 1.0)
+				bars.draw_rect(Rect2(b + Vector2(1, 6), Vector2(10, 2)), Color("5a3a1e"))
+				bars.draw_rect(Rect2(b + Vector2(5, 6), Vector2(2, 3)), Color("d8b060"))
+				var tot := 0
+				for k in Game.inv:
+					tot += int(Game.inv[k])
+				_txt(str(tot), Vector2(r.end.x - _w(str(tot)) - 1, r.end.y - 1), CREAM)
+		_key_tab(keys[i], r.get_center().x, y0 - 6)
+
+func _draw_log() -> void:
+	var r := Rect2(4, 222, 122, 44)
+	_orn(r, 0.9, Color(0.04, 0.03, 0.035, 0.78))
+	# newest at the bottom; each entry wrapped, the last 4 visual lines are shown
+	var vis: Array = []
+	for i in range(log_lines.size() - 1, -1, -1):
+		var e: Array = log_lines[i]
+		var ls := _wrap("[System] " + String(e[0]), 112)
+		for j in range(ls.size() - 1, -1, -1):
+			vis.push_front([ls[j], j == 0, float(e[1])])
+		if vis.size() >= 4:
+			break
+	while vis.size() > 4:
+		vis.pop_front()
+	for i in vis.size():
+		var y := r.position.y + 10 + i * 9
+		var line: String = vis[i][0]
+		var age := t - float(vis[i][2])
+		var fresh := clampf(1.0 - age / 4.0, 0.0, 1.0)
+		var base := CREAM.lerp(Color(1.0, 0.92, 0.6), fresh)
+		base.a = 0.95 if age < 30.0 else 0.6
+		if vis[i][1] and line.begins_with("[System]"):
+			_txt("[System]", Vector2(r.position.x + 5, y), Color(0.85, 0.68, 0.32, base.a))
+			_txt(line.substr(8), Vector2(r.position.x + 5 + _w("[System]"), y), base)
+		else:
+			_txt(line, Vector2(r.position.x + 5, y), base)
+	if log_lines.is_empty():
+		_txt("[System] Welcome to Valdoria.", Vector2(r.position.x + 5, r.position.y + 10), Color(0.85, 0.68, 0.32, 0.8))
+
+func _menu_rect(i: int) -> Rect2:
+	return Rect2(MENU_R.position + Vector2(0, i * (MENU_R.size.y + 2)), MENU_R.size)
+
+func _menu_at(p: Vector2) -> int:
+	for i in MENU_ITEMS.size():
+		if _menu_rect(i).grow(1).has_point(p):
+			return i
+	return -1
+
+func mouse_on_menu() -> bool:
+	return side_menu and not blocking() and (_menu_at(get_viewport().get_mouse_position()) >= 0 or Engine.get_process_frames() - menu_click_f < 3)
+
+func _menu_icon(id: String, p: Vector2, col: Color) -> void:
+	var d := col.darkened(0.45)
+	match id:
+		"inv":
+			bars.draw_rect(Rect2(p + Vector2(2, 0), Vector2(5, 2)), d)
+			bars.draw_rect(Rect2(p + Vector2(0, 2), Vector2(9, 7)), col)
+			bars.draw_rect(Rect2(p + Vector2(0, 4), Vector2(9, 1)), d)
+			bars.draw_rect(Rect2(p + Vector2(4, 4), Vector2(1, 2)), Color("f0d890"))
+		"char":
+			bars.draw_rect(Rect2(p + Vector2(1, 0), Vector2(7, 6)), col)
+			bars.draw_rect(Rect2(p + Vector2(2, 3), Vector2(5, 1)), Color(0, 0, 0))
+			bars.draw_rect(Rect2(p + Vector2(4, 3), Vector2(1, 4)), Color(0, 0, 0))
+			bars.draw_rect(Rect2(p + Vector2(0, 6), Vector2(9, 3)), d)
+		"skills":
+			var c := p + Vector2(4.5, 4.5)
+			for j in 4:
+				var a := j * PI / 2.0
+				bars.draw_line(c, c + Vector2.from_angle(a) * 5.0, col, 1.0)
+			for j in 4:
+				var a := PI / 4.0 + j * PI / 2.0
+				bars.draw_line(c, c + Vector2.from_angle(a) * 3.0, d, 1.0)
+		"quests":
+			bars.draw_rect(Rect2(p + Vector2(1, 1), Vector2(7, 7)), Color("d8c59a"))
+			bars.draw_rect(Rect2(p + Vector2(0, 0), Vector2(9, 2)), col)
+			bars.draw_rect(Rect2(p + Vector2(0, 7), Vector2(9, 2)), col)
+			for j in 2:
+				bars.draw_rect(Rect2(p + Vector2(2, 3 + j * 2), Vector2(5, 1)), Color("6a5030"))
+		"map":
+			bars.draw_colored_polygon(PackedVector2Array([p + Vector2(0, 1), p + Vector2(3, 0), p + Vector2(6, 1), p + Vector2(9, 0), p + Vector2(9, 8), p + Vector2(6, 9), p + Vector2(3, 8), p + Vector2(0, 9)]), Color("cdb78a"))
+			bars.draw_line(p + Vector2(3, 0), p + Vector2(3, 8), Color("8a7450"), 1.0)
+			bars.draw_line(p + Vector2(6, 1), p + Vector2(6, 9), Color("8a7450"), 1.0)
+			bars.draw_rect(Rect2(p + Vector2(4, 4), Vector2(1, 1)), Color("c8402f"))
+		"journal":
+			bars.draw_rect(Rect2(p + Vector2(0, 1), Vector2(9, 8)), Color("6a2a22"))
+			bars.draw_rect(Rect2(p + Vector2(4, 1), Vector2(1, 8)), Color("2a0e0a"))
+			bars.draw_rect(Rect2(p + Vector2(1, 2), Vector2(3, 6)), Color("d8c59a"))
+			bars.draw_rect(Rect2(p + Vector2(5, 2), Vector2(3, 6)), Color("d8c59a"))
+		"opt":
+			var c2 := p + Vector2(4.5, 4.5)
+			for j in 8:
+				var a2 := j * TAU / 8.0
+				bars.draw_rect(Rect2((c2 + Vector2.from_angle(a2) * 4.0).floor(), Vector2.ONE), col)
+			bars.draw_circle(c2, 3.0, col)
+			bars.draw_circle(c2, 1.2, Color(0.05, 0.04, 0.04))
+		"exit":
+			bars.draw_rect(Rect2(p + Vector2(0, 0), Vector2(6, 9)), d)
+			bars.draw_rect(Rect2(p + Vector2(1, 1), Vector2(4, 8)), Color("3a2414"))
+			bars.draw_rect(Rect2(p + Vector2(4, 4), Vector2(1, 1)), Color("f0d890"))
+			bars.draw_line(p + Vector2(6, 4.5), p + Vector2(9, 4.5), col, 1.0)
+			bars.draw_rect(Rect2(p + Vector2(8, 3), Vector2(1, 3)), col)
+
+func _draw_side_menu() -> void:
+	if not side_menu:
+		_txt("H", Vector2(468, 100), Color(0.7, 0.6, 0.45, 0.6))
+		return
+	var hov := _menu_at(get_viewport().get_mouse_position()) if not blocking() else -1
+	for i in MENU_ITEMS.size():
+		var it: Array = MENU_ITEMS[i]
+		var r := _menu_rect(i)
+		var on := i == hov
+		if on:
+			bars.draw_rect(r.grow(1), Color(0.55, 0.06, 0.08, 0.95))
+			bars.draw_rect(r, Color(0.32, 0.04, 0.06, 0.95))
+			bars.draw_rect(r.grow(1), Color("e0504a"), false, 1.0)
+			bars.draw_colored_polygon(PackedVector2Array([Vector2(r.position.x - 5, r.get_center().y), Vector2(r.position.x - 1, r.position.y), Vector2(r.position.x - 1, r.end.y)]), Color("c8302a"))
+		else:
+			bars.draw_rect(r, Color(0.05, 0.035, 0.04, 0.82))
+			bars.draw_rect(r, GOLD_D, false, 1.0)
+		var ic := Color("e8d4a8") if on else Color("b8a47c")
+		_menu_icon(it[1], r.position + Vector2(3, 2), ic)
+		_txt(it[0], Vector2(r.position.x + 16, r.end.y - 3), Color(1, 0.95, 0.85) if on else CREAM)
+		if it[2] != "" and on:
+			_txt(it[2], Vector2(r.end.x - _w(it[2]) - 2, r.end.y - 3), Color(0.9, 0.75, 0.5, 0.8))
+	_txt("H hide", Vector2(MENU_R.position.x + 20, _menu_rect(MENU_ITEMS.size() - 1).end.y + 8), Color(0.6, 0.52, 0.4, 0.55))
+
+func _menu_activate(id: String) -> void:
+	Sfx.play("ui")
+	match id:
+		"inv": open_inv()
+		"map": map_open = true
+		"journal":
+			var st := get_tree().get_first_node_in_group("story")
+			if st and st.has_method("open_journal"):
+				st.open_journal()
+		"opt": set_paused(true)
+		"exit":
+			if main:
+				Game.save_game(main.world_pos())
+			get_tree().paused = false
+			get_tree().change_scene_to_file("res://title.tscn")
+		_: info = id
+
+func _draw_info() -> void:
+	bars.draw_rect(Rect2(0, 0, 480, 270), Color(0, 0, 0, 0.6))
+	var r := Rect2(110, 40, 260, 190)
+	_orn(r, 1.0, Color(0.05, 0.035, 0.04, 0.97))
+	var title: String = {"char": "CHARACTER", "skills": "SKILLS", "quests": "QUESTS"}.get(info, "")
+	_ctxt(title, 240, 60, Color("e8c060"), Game.font_h, 14)
+	bars.draw_line(Vector2(130, 66), Vector2(350, 66), GOLD_D, 1.0)
+	var rows: Array = []
+	match info:
+		"char":
+			if kael_face:
+				bars.draw_texture_rect(kael_face, Rect2(124, 74, 32, 34), false)
+				bars.draw_rect(Rect2(123, 73, 34, 36), GOLD_D, false, 1.0)
+			rows = [["Kael of Valdoria", ""], ["Soul level", str(Game.lv)], ["Vigor", str(Game.vig)], ["Endurance", str(Game.endu)], ["Strength", str(Game.strn)],
+				["Health", "%d / %d" % [int(Game.hp), int(Game.mhp)]], ["Stamina", "%d / %d" % [int(Game.st), int(Game.mst)]], ["Souls", str(Game.gold)],
+				["Weapon", str(Game.weapon).capitalize()], ["Curse", "%d%%" % int(Game.curse)], ["Deaths", str(Game.deaths)]]
+		"skills":
+			rows = [["Attack", "LMB"], ["Heavy attack", "Shift + LMB"], ["Parry / block", "RMB"], ["Dodge dash", "Space"], ["Weapon art", "C  (half fury)"],
+				["Blood rite", "V  (costs blood)"], ["Lock-on", "F"], ["Estus", "Q"], ["Quick item", "R"], ["Riposte", "strike a reeling foe"], ["Whirlwind", "heavy with the sword"]]
+		"quests":
+			var q := Game.quest_text()
+			rows = [["Main quest", ""], [q[0], ""], ["  " + String(q[1]), ""], ["", ""], ["Journal pages", "%d" % Game.pages.size()], ["Bosses felled", str(Game.flags.keys().filter(func(k): return String(k).begins_with("card_")).size())]]
+	for i in rows.size():
+		var y := 82 + i * 12
+		var x := 166 if info == "char" else 130
+		var a: String = rows[i][0]
+		var b: String = rows[i][1]
+		_txt(a, Vector2(x, y), Color("e8c060") if b == "" and i == 0 else CREAM)
+		if b != "":
+			_txt(b, Vector2(350 - _w(b), y), Color(0.85, 0.78, 0.62))
+	_ctxt("Esc / click to close", 240, 222, Color(0.6, 0.52, 0.4))
