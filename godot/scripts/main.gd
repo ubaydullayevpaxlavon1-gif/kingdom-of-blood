@@ -2263,6 +2263,9 @@ func _process(dt: float) -> void:
 var intro_walk := false
 
 func _world_intro() -> void:
+	# Book One opens on the kingdom itself; the old 'father's ring' scene with the elder is retired
+	hud.zone_banner("GREENVALE", Voice.line("w0")[1])
+	return
 	if elder == null:
 		return
 	intro_walk = true

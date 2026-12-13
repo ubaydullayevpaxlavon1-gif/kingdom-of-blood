@@ -2,15 +2,21 @@ extends Node2D
 ## The opening cutscene: narrated paintings with slow Ken Burns moves, turned into pixel art by a shader.
 ## SPACE / ENTER / E: next line · ESC: skip.
 
+## Book One: the Great Kingdom of Men - how King Stefan XV united it, the Underworld breached its
+## borders, and the crown went looking for a knight (Kael).
 const STEPS := [
-	["n1", [["a1", 0.0], ["a2", 7.4]], {}],
-	["n2", [["b1", 0.0], ["b2", 6.5]], {}],
-	["n3", [["c1", 0.0], ["c2", 8.5]], {"storm": 1}],
-	["n4", [["d1", 0.0]], {"storm": 1}],
-	["n5", [["e1", 0.0]], {"bell": 3.0}],
-	["k1", [["f1", 0.0]], {}],
-	["k2", [["g1", 0.0]], {}],
-	["ttl", [["h1", 0.0]], {"title": 1}]]
+	["kq1", [["k_land", 0.0]], {}],
+	["kq2", [["k_strife", 0.0]], {}],
+	["kq3", [["k_crown", 0.0]], {"bell": 2.5}],
+	["kq4", [["k_peace", 0.0]], {}],
+	["kq5", [["k_deep", 0.0]], {"storm": 1}],
+	["kq6", [["k_breach", 0.0]], {"storm": 1}],
+	["kq7", [["k_battle", 0.0]], {}],
+	["kq8", [["k_cost", 0.0]], {}],
+	["kq9", [["k_council", 0.0]], {}],
+	["kq10", [["k_hero", 0.0]], {}],
+	["kq11", [["k_hero", 0.0]], {}],
+	["ttl", [["k_title", 0.0]], {"title": 1}]]
 
 var cpic := {}
 var texs := {}
@@ -230,7 +236,7 @@ func _draw_top(c: Node2D) -> void:
 		c.draw_string(Game.font_big, Vector2(1, 1), ttl, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0, 0, 0, k))
 		c.draw_string(Game.font_big, Vector2.ZERO, ttl, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.78, 0.12, 0.1, k))
 		c.draw_set_transform(Vector2.ZERO)
-		var s2 := "THE  TWELVE  WOUNDS"
+		var s2 := "BOOK  I  ·  THE  KINGDOM  OF  MEN"
 		var k2 := clampf((st - 2.0) / 1.2, 0.0, 1.0) * fade
 		var w2 := Game.font_h.get_string_size(s2, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
 		c.draw_string(Game.font_h, Vector2(240 - w2 / 2.0, 152), s2, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.9, 0.78, 0.5, k2))
