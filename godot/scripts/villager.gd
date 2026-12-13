@@ -68,14 +68,17 @@ static func _pl(n: String) -> Array:
 
 func _mk8() -> void:
 	# PixelLab townsfolk (slim, properly proportioned) when their art is present; the indexed 8-bit sheets otherwise
-	var model := "woman" if Pd.get("fem", false) else "man"
+	var own := String(Pd.get("model", ""))   # a named PixelLab character (king, general...): drawn untinted
+	var model := own if own != "" else ("woman" if Pd.get("fem", false) else "man")
 	pl_tex = _pl(model)
 	if pl_tex.is_empty():
+		own = ""
 		pl_tex = _pl("man")
 	if not pl_tex.is_empty():
 		var top := FolkArt._c(Pd.get("robe", Pd.get("top", "8a7a6a")))
 		pl_tint = Color.WHITE.lerp(Color(top.r * 1.6, top.g * 1.6, top.b * 1.6), 0.22)
 		if Pd.get("old", false): pl_tint = pl_tint.lerp(Color(0.9, 0.9, 0.92), 0.4)
+		if own != "": pl_tint = Color.WHITE
 		body8 = Node2D.new()
 		body8.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		body8.draw.connect(_draw_pl)

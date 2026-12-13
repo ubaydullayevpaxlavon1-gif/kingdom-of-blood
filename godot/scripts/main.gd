@@ -7,7 +7,7 @@ const MW := 4800
 const MH := 2700
 const SF := 10.0   # world scale vs. the original 480x270 map (100x the area)
 const WORLD_FILE := "res://world/world.dat"
-const WORLD_VER := 4
+const WORLD_VER := 5
 const WORLD := Vector2(MW * T, MH * T)
 const ZN := ["town", "forest", "snow", "high", "swamp", "hollow", "desert", "japan", "lava", "sunken", "blood", "capital"]
 const ZTITLE := {"town": "GREENVALE", "forest": "BLACKWOOD FOREST", "snow": "FROSTMOURNE EXPANSE", "high": "IRONFANG HIGHLANDS",
@@ -196,7 +196,8 @@ func _ready() -> void:
 		_generate()
 	_spawn_live()
 	for c in ents.get_children():
-		_register_static(c)
+		if c != castle:   # far too big to cull by its corner; the renderer clips it anyway
+			_register_static(c)
 	print("world built in ", Time.get_ticks_msec() - t0, " ms")
 	player = preload("res://scripts/player.gd").new()
 	player.position = villages["town"].c + Vector2(0, 52)
@@ -427,6 +428,7 @@ func _villages_and_roads() -> void:
 		_build_village(z, c, big)
 		var fp: Vector2 = Vector2(c) * T + Vector2(8, 8) + Vector2(0, 38 if not big else 44)
 		fire_spots.append(["v_" + z, ZTITLE[z].capitalize(), fp, z])
+	_royal_castle()
 	# market towns: four more real towns per region, each with a merchant and a bonfire
 	for z in ZN:
 		var made := 0
@@ -445,6 +447,8 @@ func _villages_and_roads() -> void:
 			for oz in villages:
 				if Vector2(villages[oz].t).distance_to(Vector2(tc)) < 150:
 					clash = true
+			if castle_t != Vector2i.ZERO and Vector2(castle_t).distance_to(Vector2(tc)) < 150:
+				clash = true
 			if clash:
 				continue
 			var tname := _hamlet_name(z, 900 + towns.size())
@@ -476,6 +480,8 @@ func _villages_and_roads() -> void:
 			for oz in villages:
 				if Vector2(villages[oz].t).distance_to(Vector2(hc)) < 38:
 					clash = true
+			if castle_t != Vector2i.ZERO and Vector2(castle_t).distance_to(Vector2(hc)) < 70:
+				clash = true
 			for tw in towns:
 				if Vector2(tw[0]).distance_to(Vector2(hc)) < 40:
 					clash = true
@@ -579,6 +585,212 @@ func _build_village(z: String, c: Vector2i, big: bool, first := true) -> void:
 		elder.speed = 0.0
 		elder.group = vl
 		ents.add_child(elder)
+
+# ---------------------------------------------------------------- the royal castle (Book I: the Great Kingdom of Men)
+const Castle = preload("res://scripts/castle.gd")
+var castle_t := Vector2i.ZERO     # tile at the castle's centre (generation only)
+var castle: Node2D = null
+var royals: Array = []
+var castle_seen := false
+
+## Stormhold rises on the green north of Greenvale - near the village, never in the middle of it.
+func _royal_castle() -> void:
+	var v: Vector2i = villages["town"].t
+	var cw := Castle.W / T + 1
+	var ch := Castle.H / T + 1
+	var best := Vector2i(-1, -1)
+	for off in [Vector2i(0, -96), Vector2i(-70, -88), Vector2i(70, -88), Vector2i(-110, -30), Vector2i(110, -30), Vector2i(0, -140), Vector2i(-150, -90), Vector2i(150, -90)]:
+		var c: Vector2i = v + off
+		var o := c - Vector2i(cw / 2, ch / 2)
+		if o.x < 20 or o.y < 20 or o.x + cw > MW - 20 or o.y + ch > MH - 20:
+			continue
+		var ok := true
+		for y in range(-4, ch + 6, 2):
+			for x in range(-6, cw + 6, 2):
+				var k := (o.y + y) * MW + o.x + x
+				if ZN[zmap[k]] != "town" or mat[k] >= 12:
+					ok = false
+					break
+			if not ok:
+				break
+		if ok:
+			best = c
+			break
+	if best.x < 0:
+		best = v + Vector2i(0, -96)
+	castle_t = best
+	var o := best - Vector2i(cw / 2, ch / 2)
+	var tl := Vector2(o) * T
+	villages["town"]["castle"] = tl
+	# the grounds: nothing grows, nothing is built inside the walls
+	var gm := 0
+	var cnt := {}
+	for y in range(0, ch, 3):
+		for x in range(0, cw, 3):
+			var m := int(mat[(o.y + y) * MW + o.x + x])
+			cnt[m] = cnt.get(m, 0) + 1
+	for m in cnt:
+		if m < 12 and cnt[m] > cnt.get(gm, 0):
+			gm = m
+	villages["town"]["castle_mat"] = gm
+	for y in range(-3, ch + 3):
+		for x in range(-3, cw + 3):
+			put(o.x + x, o.y + y, gm, 1)
+	# the king's road: from the gate down to Greenvale's square
+	var gate := Vector2i((tl + Castle.GATE) / T)
+	_road(gate + Vector2i(0, 4), v, 1)
+	for y in range(0, 6):
+		for x in range(-2, 3):
+			put(gate.x + x, gate.y + y, 13, 1)
+	_castle_burg(tl, gm)
+
+## The castle town: craftsmen's houses along the king's road, stalls, banners and the folk who serve the crown.
+func _castle_burg(tl: Vector2, gm: int) -> void:
+	var gate: Vector2 = tl + Castle.GATE
+	var vl: Array = []
+	var slots := [Vector2(-170, 130), Vector2(170, 136), Vector2(-345, 150), Vector2(348, 156), Vector2(-180, 340), Vector2(182, 346),
+		Vector2(-355, 352), Vector2(356, 358), Vector2(-180, 510), Vector2(184, 516), Vector2(-520, 30), Vector2(524, 36)]
+	for i in slots.size():
+		var hp: Vector2 = gate + slots[i]
+		var h = _prop("house", hp, 7000 + i * 13, "town")
+		houses.append(h)
+		h.set_meta("zone", "town")
+		_block_house(h)
+		var door: Vector2 = h.door_pos()
+		_road(Vector2i(int(door.x / T), int(door.y / T) + 1), Vector2i(int(gate.x / T) + (1 if slots[i].x > 0 else -1), int(hp.y / T) + 2), 0)
+		var roles: Array = VillArt.ZN.get("town", {}).get("roles", ["idler"])
+		for k2 in 2:
+			var v := preload("res://scripts/villager.gd").new()
+			var role: String = roles[rng.randi() % roles.size()]
+			if not h.has_meta("role"):
+				h.set_meta("role", role)
+			v.setup(VillArt.look(rng, role, {}, "town"), door + Vector2(rng.randf_range(-24, 24), rng.randf_range(16, 34)), door)
+			v.group = vl
+			vl.append(v)
+			ents.add_child(v)
+		_place(["barrel", "crate", "woodpile", "garden", "hay"][i % 5], hp + Vector2(h.w / 2.0 + 14, 4), 7100 + i, "town")
+	# a market square half way down the road
+	var sq: Vector2 = gate + Vector2(0, 210)
+	_disk(Vector2i(sq / T), 5.5, 13, 1)
+	_prop("well", sq + Vector2(0, -4), 71, "town")
+	_prop("stall", sq + Vector2(-64, 22), 72, "town")
+	_prop("stall", sq + Vector2(64, 26), 73, "town")
+	_prop("stall", sq + Vector2(-58, -40), 74, "town")
+	for i in 6:
+		var mk := preload("res://scripts/villager.gd").new()
+		var role2: String = ["merchant", "idler", "farmer", "idler", "merchant", "smith"][i]
+		mk.setup(VillArt.look(rng, role2, {}, "town"), sq + Vector2(rng.randf_range(-50, 50), rng.randf_range(-20, 30)), sq)
+		mk.group = vl
+		vl.append(mk)
+		ents.add_child(mk)
+	# the king's men keep the road
+	for p in [Vector2(-30, 60), Vector2(30, 160), Vector2(-30, 300), Vector2(28, 430), Vector2(-120, 230), Vector2(120, 236)]:
+		var sd := preload("res://scripts/villager.gd").new()
+		sd.setup({"model": "guard", "wpn": "none", "s": 1.0}, gate + p, gate + p)
+		sd.npc_name = "Soldier"
+		sd.speed = 9.0
+		sd.group = vl
+		vl.append(sd)
+		ents.add_child(sd)
+	for p in [Vector2(-44, 40), Vector2(44, 40), Vector2(-44, 120), Vector2(44, 120), Vector2(-44, 290), Vector2(44, 290)]:
+		_place("lamp", gate + p, 7200 + int(p.y) + int(p.x), "town")
+	for p in [Vector2(-60, 0), Vector2(60, 0)]:
+		_place("banner", gate + p + Vector2(0, 14), 7300 + int(p.x), "town")
+	fire_spots.append(["castle", "Stormhold Gate", gate + Vector2(70, 60), "town"])
+
+func _castle_rect() -> Rect2:
+	if not villages.has("town") or not villages.town.has("castle"):
+		return Rect2()
+	return Castle.world_rect(villages.town.castle).grow(-4)
+
+## Drop anything generation scattered inside the walls (trees, rocks, a stray chest...).
+func _castle_clear() -> void:
+	var r := _castle_rect()
+	if r.size == Vector2.ZERO:
+		return
+	for c in ents.get_children():
+		if c is Node2D and r.has_point(c.global_position):
+			c.queue_free()
+	for i in scatter_pos.size():
+		if r.has_point(scatter_pos[i]):
+			scatter_kind[i] = 255
+	chest_specs = chest_specs.filter(func(c): return not (c is Array and c.size() > 1 and c[1] is Vector2 and r.has_point(c[1])))
+	spawns = spawns.filter(func(sp): return not r.grow(120).has_point(sp[1]))
+
+## The court of King Stefan XV - kept alive for the whole session (they never stream out).
+const COURT := [
+	["king", "King Stefan XV", Vector2(369, 468), 0.0],
+	["guard", "Royal Guard", Vector2(336, 472), 0.0],
+	["guard", "Royal Guard", Vector2(402, 472), 0.0],
+	["advisor", "Chancellor Oswin", Vector2(438, 488), 0.0],
+	["general", "Lord Marshal Varic", Vector2(296, 560), 6.0],
+	["commander", "Dame Elara", Vector2(446, 566), 6.0],
+	["guard", "Gate Guard", Vector2(336, 872), 0.0],
+	["guard", "Gate Guard", Vector2(402, 872), 0.0],
+	["guard", "Soldier", Vector2(250, 640), 12.0],
+	["guard", "Soldier", Vector2(480, 650), 12.0],
+	["guard", "Soldier", Vector2(368, 690), 12.0],
+	["guard", "Soldier", Vector2(110, 960), 10.0],
+	["guard", "Soldier", Vector2(620, 960), 10.0],
+]
+
+func _make_castle() -> void:
+	if not villages.has("town") or not villages.town.has("castle"):
+		return
+	var tl: Vector2 = villages.town.castle
+	castle = Castle.new()
+	castle.position = tl
+	ents.add_child(castle)
+	royals.clear()
+	var vl: Array = []
+	for c in COURT:
+		var v := preload("res://scripts/villager.gd").new()
+		v.setup({"model": c[0], "wpn": "none", "s": 1.0}, tl + c[2], tl + c[2])
+		v.npc_name = c[1]
+		v.speed = c[3]
+		v.group = vl
+		vl.append(v)
+		ents.add_child(v)
+		royals.append(v)
+
+const COURT_TALK := {
+	"King Stefan XV": [["King Stefan XV", "So you are the knight my counsellor spoke of. Kael, is it? Rise.", "pl_king"],
+		["King Stefan XV", "Two months ago the Underworld broke our ancient wards. We held one village - and lost an army doing it.", "pl_king"],
+		["Kael", "Then give me the road beyond the safe lands, Majesty. I will find where the rot begins.", "hero"],
+		["King Stefan XV", "The other crowns of this world - forest, sand and snow - hate us as much as they fear the dark. Mind your sword and your tongue.", "pl_king"],
+		["King Stefan XV", "Go with the blessing of the Great Kingdom of Men. Stormhold's gate is always open to you.", "pl_king"]],
+	"Lord Marshal Varic": [["Lord Marshal Varic", "What is left of the royal army stands in this yard. Three hundred spears where there were ten thousand.", "pl_general"],
+		["Lord Marshal Varic", "If the Underworld strikes again before spring, we fall. Bring me time, knight. Time and their heads.", "pl_general"]],
+	"Dame Elara": [["Dame Elara", "I led the line at the village. The dead did not bleed... they only kept walking.", "pl_commander"],
+		["Dame Elara", "Fire and steel, Kael. Burn what you cut down, or it will stand up behind you.", "pl_commander"]],
+	"Chancellor Oswin": [["Chancellor Oswin", "It was I who told His Majesty to find a single sword rather than raise a new army. Do not make a fool of an old man.", "pl_advisor"],
+		["Chancellor Oswin", "The forest, desert and snow kingdoms send spies, not envoys. One day the king will need someone they can all listen to.", "pl_advisor"]],
+}
+
+func _near_royal() -> Node:
+	if royals.is_empty() or not is_instance_valid(player):
+		return null
+	var best: Node = null
+	var bd := 30.0
+	for r in royals:
+		if is_instance_valid(r) and r.visible:
+			var d: float = r.global_position.distance_to(player.global_position)
+			if d < bd:
+				bd = d
+				best = r
+	return best
+
+func _talk_royal(r: Node) -> void:
+	var nm: String = r.npc_name
+	r.fs = 1.0 if player.global_position.x >= r.global_position.x else -1.0
+	if COURT_TALK.has(nm):
+		hud.dialogue(COURT_TALK[nm])
+	else:
+		var pk := "pl_guard"
+		var say: Array = ["For the king and the Kingdom of Men!", "Move along, sir knight. The yard is no place to stand idle.",
+			"The Marshal drills us till dark. Not that it helped at the village...", "They say the knight Kael rides for the king now.",
+			"Stormhold has never fallen. Never."]
+		hud.dialogue([[nm, say[absi(hash(str(r.get_instance_id()) + str(Time.get_ticks_msec() / 4000))) % say.size()], pk]])
 
 # ---------------------------------------------------------------- set dressing
 func _place(kind: String, pos: Vector2, s: int, z: String) -> Node:
@@ -1460,6 +1672,8 @@ func _elevation() -> void:
 		flat.append([villages[z].t, 40 if big else 30, 32 if big else 24])
 	for hm in hamlets:
 		flat.append([hm[0], 19, 15])
+	if castle_t != Vector2i.ZERO:
+		flat.append([castle_t, 40, 52])
 	for tw in towns:
 		flat.append([tw[0], 30, 24])
 	for lc in lost_cities:
@@ -1949,6 +2163,13 @@ func _minimap() -> Image:
 	for h in houses:
 		var p: Vector2 = h.global_position / T / 2.0
 		img.fill_rect(Rect2i(int(p.x) - 1, int(p.y) - 1, 3, 2), Color("b05a3a"))
+	if villages.has("town") and villages.town.has("castle"):
+		var o: Vector2 = villages.town.castle / T / 2.0
+		img.fill_rect(Rect2i(int(o.x) + 1, int(o.y) + 2, 20, 4), Color("4a4448"))
+		img.fill_rect(Rect2i(int(o.x) + 5, int(o.y) + 6, 12, 10), Color("5a5258"))
+		img.fill_rect(Rect2i(int(o.x), int(o.y) + 17, 22, 12), Color("4a4448"))
+		img.fill_rect(Rect2i(int(o.x) + 7, int(o.y) + 1, 2, 4), Color("a8402f"))
+		img.fill_rect(Rect2i(int(o.x) + 14, int(o.y) + 1, 2, 4), Color("a8402f"))
 	return img
 
 # ================================================================== runtime
@@ -2162,6 +2383,13 @@ func _process(dt: float) -> void:
 		_leave_house()
 	if elder and player.global_position.distance_to(elder.global_position) < 28 and not hud.talking and not intro_walk:
 		hud.prompt("Talk", elder.global_position + Vector2(0, -30))
+	if castle and not inside and not castle_seen and castle.get_global_transform().origin.distance_to(player.global_position) < 1400.0:
+		if _castle_rect().has_point(player.global_position):
+			castle_seen = true
+			hud.zone_banner("STORMHOLD", "Seat of King Stefan XV")
+	var royal := _near_royal() if not inside and not hud.talking else null
+	if royal:
+		hud.prompt("Talk", royal.global_position + Vector2(0, -34))
 	var near_mine := -1
 	var mine_act := ""
 	if not inside and not mine and not hud.talking and not player.dead:
@@ -2252,6 +2480,8 @@ func _process(dt: float) -> void:
 			_use_fire(near_fire)
 		elif elder and player.global_position.distance_to(elder.global_position) < 28 and not intro_walk:
 			_talk_elder()
+		elif royal:
+			_talk_royal(royal)
 		elif near_door:
 			_enter_house(near_door)
 		elif near_chest:
@@ -2954,6 +3184,7 @@ func _generate() -> void:
 	_extras()
 	_dungeons()
 	_bonfire_ground()
+	_castle_clear()
 	print("  features ", Time.get_ticks_msec() - t0)
 	floor_rgb = _floor_bytes()
 	mini_img = _minimap()
@@ -3128,6 +3359,7 @@ func _spawn_live() -> void:
 		elder.speed = 0.0
 		elder.group = [elder]
 		ents.add_child(elder)
+	if OS.get_environment("NOCASTLE") == "": _make_castle()
 	_index_buckets()
 	story.spawn_pages()
 

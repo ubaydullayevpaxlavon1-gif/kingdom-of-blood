@@ -139,3 +139,12 @@ Talosaurus
 CC0
 https://opengameart.org/content/old-eastern-themed-building-tiles-tree
 
+
+[LPC] Castle Mega-Pack (Stormhold, the royal castle)
+bluecarrot16 - based on work by Hyptosis, Zabin, Daniel Cook, Evert, Xenodora, Lanea Zimmerman (Sharm),
+theidiotmachine and Daniel Armstrong (HughSpectrum)
+CC-BY-SA 3.0
+http://opengameart.org/content/lpc-castle-mega-pack
+(cut into layers and the gate opened by tools/castle/build.py; the modified layers are shared under CC-BY-SA 3.0)
+
+Royal court characters (King Stefan XV, Lord Marshal, Dame Elara, guards, Chancellor) generated with PixelLab

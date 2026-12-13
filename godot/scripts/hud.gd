@@ -92,6 +92,9 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for k in ["hero", "npc_man", "npc_woman", "npc_elder", "boss_butcher"]:
 		portraits[k] = load("res://assets/portraits/%s.png" % k)
+	for k in ["pl_king", "pl_general", "pl_commander", "pl_guard", "pl_advisor"]:
+		if ResourceLoader.exists("res://assets/portraits/%s.png" % k):
+			portraits[k] = load("res://assets/portraits/%s.png" % k)
 	mini = Control.new()
 	mini.position = Vector2(MM.position)
 	mini.size = MM.size

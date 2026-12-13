@@ -296,7 +296,7 @@ func _draw_ui() -> void:
 		_txt(f_mono, hdr, hp, 15, Color(0.85, 0.62, 0.32, 0.9 * a))
 		ui.draw_line(hp + Vector2(0, 8), hp + Vector2(220, 8), Color(0.8, 0.55, 0.25, 0.5 * a), 1.0)
 	if mode == "cred":
-		var lines := ["Kingdom of Blood  —  The Twelve Wounds", "", "Design, story & direction", "     the Kingdom of Blood team", "Engine  ·  Godot 4", "Voices & music  ·  original game assets", "Trees & houses  ·  OpenGameArt: LPC (bluecarrot16, Sharm, HughSpectrum),", "   Stendhal (kiheru), Yar, AntumDeluge, pixeltroid, Sevarihk, Jetrel, Roots, C.Nilsson", "   CC-BY / CC-BY-SA  ·  full list in CREDITS-OGA.txt", "", "Thank you for playing."]
+		var lines := ["Kingdom of Blood  —  The Twelve Wounds", "", "Design, story & direction", "     the Kingdom of Blood team", "Engine  ·  Godot 4", "Voices & music  ·  original game assets", "Trees & houses  ·  OpenGameArt: LPC (bluecarrot16, Sharm, HughSpectrum),", "   Stendhal (kiheru), Yar, AntumDeluge, pixeltroid, Sevarihk, Jetrel, Roots, C.Nilsson", "   Castle Stormhold  ·  LPC Castle Mega-Pack (bluecarrot16 et al.)", "   CC-BY / CC-BY-SA  ·  full list in CREDITS-OGA.txt", "", "Thank you for playing."]
 		for i in lines.size():
 			_txt(f_reg, lines[i], _item_pos(0) + Vector2(0, i * 25), 17 if lines[i].begins_with("   ") else 19, Color(0.86, 0.8, 0.68, a))
 		var bp := _item_pos(0) + Vector2(0, lines.size() * 25 + 30)
