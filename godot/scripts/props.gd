@@ -30,11 +30,19 @@ static func house_db() -> Dictionary:
 
 ## Hand-lit pixel sprites from assets/env, picked per kind and biome.
 const SPR := {
-	"tree": {"town": ["pl/oakgold", "pl/maple", "pl/berrytree", "pl/teal"], "forest": ["pl/maple", "twisted0", "pl/teal", "twisted1", "pl/pinet", "twisted2"], "japan": ["pl/maple", "pl/teal"], "capital": ["pl/oakgold", "pl/maple", "pl/berrytree"], "swamp": ["pl/teal", "pl/maple"], "_": ["pl/oakgold", "pl/maple", "pl/teal"]},
-	"giant": {"_": ["twisted0", "twisted1", "twisted2"]}, "lanterntree": {"_": ["pl/oakgold", "pl/maple"]},
-	"sakura": {"_": ["sakura0", "sakura1"]}, "hollowtree": {"_": ["hollow0", "hollow1"]}, "willow": {"_": ["swamptree0", "swamptree1"]},
-	"pine": {"_": ["pl/pinet"]}, "snowpine": {"_": ["snowpine0", "snowpine1", "snowpine2"]},
-	"dead": {"_": ["pl/deadt"]}, "charred": {"_": ["charred0", "charred1"]}, "thorn": {"_": ["bloodtree0", "bloodtree1", "dead1"]},
+	# oga/*: OpenGameArt trees (LPC Trees, Stendhal, Yar's chestnut/dead tree, Dead Swamp, pixeltroid) - see CREDITS-OGA.txt
+	"tree": {"town": ["oga/lg13", "oga/lg14", "oga/lg16", "oga/lg21", "oga/lg6", "oga/lg9", "pl/oakgold", "oga/lg10", "pl/maple", "oga/laut9", "oga/lbrown9"],
+		"forest": ["oga/lg9", "oga/lg10", "oga/lg17", "oga/lg23", "oga/lg24", "oga/lg25", "oga/lg30", "oga/chest2", "oga/lg6", "oga/laut6", "oga/laut9", "oga/lbrown23", "oga/lorange14", "twisted0", "pl/teal"],
+		"japan": ["pl/maple", "pl/teal", "oga/lorange14", "oga/lorange23", "oga/lorange30"], "capital": ["oga/lg13", "oga/lg14", "oga/lg21", "oga/lg16", "pl/oakgold"],
+		"swamp": ["oga/swamp2", "oga/lbrown9", "oga/lg24", "pl/teal"], "_": ["oga/lg13", "oga/lg16", "oga/lg21", "oga/lg9", "oga/laut9", "pl/oakgold"]},
+	"giant": {"_": ["oga/lg26", "oga/lg27", "oga/chest0", "oga/chest1", "oga/lgiant31", "oga/lgiant32", "oga/laut30", "oga/laut31", "oga/laut36", "oga/lbrown26", "oga/lbrown30", "twisted0", "twisted1"]},
+	"lanterntree": {"_": ["pl/oakgold", "pl/maple"]},
+	"sakura": {"_": ["sakura0", "sakura1"]}, "hollowtree": {"_": ["hollow0", "hollow1", "oga/sent"]},
+	"willow": {"_": ["swamptree0", "swamptree1", "oga/swamp0", "oga/swamp1", "oga/swamp3", "oga/swamp4", "oga/swamp0"]},
+	"pine": {"_": ["pl/pinet", "oga/lpine12", "oga/lpine19", "oga/lpine20", "oga/spine0", "oga/spine1"]}, "snowpine": {"_": ["snowpine0", "snowpine1", "snowpine2"]},
+	"dead": {"_": ["pl/deadt", "oga/ldead5", "oga/ldead8", "oga/ldead10", "oga/ldead11", "oga/ldead12", "oga/ldead13", "oga/ldead15", "oga/ldead16", "oga/ldead19", "oga/ldead20", "oga/ldead25", "oga/ldead27", "oga/ydead", "oga/sdead1", "oga/sdead2"]},
+	"charred": {"_": ["charred0", "charred1"]},
+	"thorn": {"_": ["bloodtree0", "bloodtree1", "oga/lblood22", "oga/lblood33", "oga/lblood34", "oga/lblood17", "oga/lblood26", "oga/creepy"]},
 	"rock": {"snow": ["snowrock0", "snowrock1"], "high": ["snowrock0", "rock1", "rock2"], "desert": ["sandrock0", "sandrock1"], "_": ["rock0", "rock1", "rock2"]},
 	"icerock": {"_": ["icerock0", "icerock1"]},
 	"bush": {"town": ["pl/bushd", "pl/lilac", "bush_oak", "pl/bushd"], "capital": ["pl/bushd", "pl/lilac"], "forest": ["bush_darkoak", "pl/bushd"], "swamp": ["bush_swamp"], "hollow": ["bush_hollow"], "blood": ["bush_blood"], "japan": ["bush_sakura", "bush_oak"], "snow": ["bush_pine"], "high": ["bush_pine"], "desert": ["bush_autumn"], "_": ["bush_oak", "bush_darkoak"]},
@@ -42,7 +50,7 @@ const SPR := {
 	"ruintower": {"snow": ["ruintower0_snow", "ruintower1_snow"], "_": ["ruintower0", "ruintower1"]}, "tower_lit": {"snow": ["tower_lit_snow"], "_": ["tower_lit"]},
 	"ruinarch": {"snow": ["ruinarch_snow"], "_": ["ruinarch"]}, "rubble": {"snow": ["rubble0_snow", "rubble1_snow"], "_": ["rubble0", "rubble1"]}, "garden": {"_": ["garden_cabbage", "garden_wheat", "garden_pumpkin"]},
 	"woodpile": {"_": ["woodpile"]}, "cart": {"_": ["cart"]}, "bench": {"_": ["bench"]}, "hay": {"_": ["hay"]}, "sign": {"_": ["sign"]}, "board": {"_": ["board"]},
-	"twisted": {"_": ["twisted0", "twisted1", "twisted2"]}, "grave": {"_": ["grave0", "grave1", "grave2", "grave3", "grave0", "grave1"]}, "crypt": {"_": ["crypt0"]},
+	"twisted": {"_": ["twisted0", "twisted1", "twisted2", "oga/ldead22", "oga/ldead33", "oga/ldead34", "oga/ldead26", "oga/ldead35", "oga/ldead38", "oga/ldead17"]}, "grave": {"_": ["grave0", "grave1", "grave2", "grave3", "grave0", "grave1"]}, "crypt": {"_": ["crypt0"]},
 	"stall": {"_": ["stall0", "stall1"]}, "well": {"_": ["well"]}, "barrel": {"_": ["barrel"]}, "crate": {"_": ["crates"]}, "lamp": {"_": ["lamppost"]},
 	"torch": {"_": ["torch_pl"]},
 	"hedge": {"_": ["pl/flowerhedge"]}, "flowerbed": {"_": ["pl/flowers"]}, "tallgrass": {"_": ["pl/tallgrass"]}, "stump": {"_": ["pl/stump"]},
@@ -378,6 +386,7 @@ func _ready() -> void:
 			material = _sway()
 		"tallgrass", "hedge", "giant", "tree", "twisted", "pine", "snowpine", "dead", "willow", "hollowtree", "palm", "sakura", "charred", "thorn", "bamboo", "bush":
 			material = _sway()
+			canopy = tex != null and tex.get_height() >= 80 and kind != "bush"
 			if kind == "hollowtree":
 				var gl := Game.light(Color(0.6, 0.45, 1.0), 0.5, 0.6)
 				gl.position = Vector2(0, -24)
@@ -524,8 +533,23 @@ func door_pos() -> Vector2:
 func _process(dt: float) -> void:
 	_upd(dt)
 
+var canopy := false        # a tall tree: goes see-through while Kael walks behind it
+var fade_a := 1.0
+static var player_ref: Node2D = null
+
 func _upd(dt: float) -> void:
 	t += dt
+	if canopy:
+		if player_ref == null or not is_instance_valid(player_ref):
+			var mr := get_tree().get_first_node_in_group("main")
+			if mr: player_ref = mr.get("player")
+		if player_ref:
+			var d := player_ref.global_position - global_position
+			var hw := tex.get_width() * 0.4
+			var behind := d.y < -2.0 and d.y > -tex.get_height() * 0.95 and absf(d.x) < hw
+			fade_a = move_toward(fade_a, 0.45 if behind else 1.0, dt * 3.0)
+			if not is_equal_approx(modulate.a, fade_a):
+				modulate.a = fade_a
 	if not kb_lt.is_empty() or kb_glow:
 		var nn := Game.night()
 		var pk := _kb_pulse()

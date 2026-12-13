@@ -17,7 +17,7 @@ func _process(dt: float) -> void:
 	if i < zs.size():
 		if t < 2.05:
 			var z: String = zs[i]
-			if main.villages.has(z):
+			if main.villages.has(z) and OS.get_environment("WILD") == "":
 				main.player.global_position = Vector2(main.villages[z].c) + Vector2(float(OS.get_environment("DX")) if OS.get_environment("DX") != "" else -140.0, 130)
 			else:
 				var c: Vector2i = main.zone_center(z)

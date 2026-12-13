@@ -70,6 +70,8 @@ func _ready() -> void:
 	Music.play_theme("title")
 	if "--titleshot" in OS.get_cmdline_user_args():
 		add_child(load("res://tests/title_shot.gd").new())
+	if "--credshot" in OS.get_cmdline_user_args():
+		add_child(load("res://tests/credshot.gd").new())
 
 func _particles() -> void:
 	var mk := func(pos: Vector2, ext: Vector2, amount: int, life: float, dir: Vector2, v0: float, v1: float, grav: Vector2, cols: Array, s0: float, s1: float) -> CPUParticles2D:
@@ -294,10 +296,10 @@ func _draw_ui() -> void:
 		_txt(f_mono, hdr, hp, 15, Color(0.85, 0.62, 0.32, 0.9 * a))
 		ui.draw_line(hp + Vector2(0, 8), hp + Vector2(220, 8), Color(0.8, 0.55, 0.25, 0.5 * a), 1.0)
 	if mode == "cred":
-		var lines := ["Kingdom of Blood  —  The Twelve Wounds", "", "Design, story & direction", "     the Kingdom of Blood team", "Engine  ·  Godot 4", "Voices & music  ·  original game assets", "", "Thank you for playing."]
+		var lines := ["Kingdom of Blood  —  The Twelve Wounds", "", "Design, story & direction", "     the Kingdom of Blood team", "Engine  ·  Godot 4", "Voices & music  ·  original game assets", "Trees & houses  ·  OpenGameArt: LPC (bluecarrot16, Sharm, HughSpectrum),", "   Stendhal (kiheru), Yar, AntumDeluge, pixeltroid, Sevarihk, Jetrel, Roots, C.Nilsson", "   CC-BY / CC-BY-SA  ·  full list in CREDITS-OGA.txt", "", "Thank you for playing."]
 		for i in lines.size():
-			_txt(f_reg, lines[i], _item_pos(0) + Vector2(0, i * 30), 19, Color(0.86, 0.8, 0.68, a))
-		var bp := _item_pos(0) + Vector2(0, lines.size() * 30 + 30)
+			_txt(f_reg, lines[i], _item_pos(0) + Vector2(0, i * 25), 17 if lines[i].begins_with("   ") else 19, Color(0.86, 0.8, 0.68, a))
+		var bp := _item_pos(0) + Vector2(0, lines.size() * 25 + 30)
 		ui.draw_colored_polygon(_diamond(bp + Vector2(-23, -9)), Color(0.85, 0.62, 0.3, a))
 		_txt(f_bold, "Back", bp, 28, Color(0.97, 0.92, 0.8, a))
 		ui.draw_line(bp + Vector2(0, 10), bp + Vector2(f_bold.get_string_size("Back", HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x, 10), Color(0.85, 0.62, 0.3, a), 2.0)
