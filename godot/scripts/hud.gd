@@ -64,9 +64,6 @@ func _input(e: InputEvent) -> void:
 			Sfx.play("ui")
 			get_viewport().set_input_as_handled()
 			return
-	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_H and not blocking():
-		side_menu = not side_menu
-		Sfx.play("ui")
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and side_menu and not blocking() and not talking and not died:
 		var mi := _menu_at(get_viewport().get_mouse_position())
 		if mi >= 0:
@@ -98,7 +95,11 @@ func _ready() -> void:
 	mini = Control.new()
 	mini.position = Vector2(MM.position)
 	mini.size = MM.size
-	mini.clip_contents = true
+	var cm := ShaderMaterial.new()
+	cm.shader = preload("res://shaders/circle.gdshader")
+	cm.set_shader_parameter("center", MM.size / 2.0)
+	cm.set_shader_parameter("radius", MM.size.x / 2.0)
+	mini.material = cm
 	mini.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mini.draw.connect(_draw_mini)
 	add_child(mini)
@@ -555,7 +556,7 @@ func _draw_card() -> void:
 		bars.draw_polyline(PackedVector2Array([Vector2(250, 150), Vector2(470, 150), Vector2(470, 260), Vector2(232, 260), Vector2(250, 150)]), ink, 3.0)
 
 ## Minimap: N cycles WORLD (the whole kingdom) -> REGION -> LOCAL.
-const MM := Rect2(402, 7, 72, 58)
+const MM := Rect2(404, 8, 66, 66)
 var mini_zoom := 0
 var mini_span := 2600.0       # world px across the minimap (smoothly animated)
 var mini_target := 2600.0
@@ -1160,7 +1161,7 @@ func _draw_crosshair() -> void:
 # ================================================================ dark-gothic HUD (portrait, bars, quest,
 # minimap frame, hotbar, system log, side menu) - drawn at the 480x270 pixel grid
 var kael_face: Texture2D
-var side_menu := true
+var side_menu := false     # the side menu panel is switched off (not wanted)
 var menu_click_f := -10
 var info := ""          # "" | "char" | "skills" | "quests"
 var log_lines: Array = []   # [text, time added]
@@ -1294,25 +1295,28 @@ func _draw_quest() -> void:
 		_txt(("" if i == 0 else "  ") + ls[i], Vector2(10, 68 + i * 9), CREAM)
 
 func _draw_minimap_frame() -> void:
-	var r := MM
-	bars.draw_rect(r.grow(1), Color(0, 0, 0, 0.9), false, 1.0)
-	bars.draw_rect(r.grow(2), GOLD_D, false, 1.0)
-	bars.draw_rect(r.grow(3), Color(0.1, 0.07, 0.05, 0.95), false, 1.0)
-	bars.draw_rect(r.grow(4), GOLD, false, 1.0)
-	for c in [r.position - Vector2(4, 4), Vector2(r.end.x + 3, r.position.y - 4), Vector2(r.position.x - 4, r.end.y + 3), r.end + Vector2(3, 3)]:
-		_diamond_at(c + Vector2(0.5, 0.5), 3.0, GOLD)
-		_diamond_at(c + Vector2(0.5, 0.5), 1.0, Color(0.2, 0.05, 0.05))
-	var mc := r.get_center()
-	for d in [["N", Vector2(mc.x, r.position.y - 4)], ["S", Vector2(mc.x, r.end.y + 4)], ["W", Vector2(r.position.x - 4, mc.y)], ["E", Vector2(r.end.x + 4, mc.y)]]:
-		var c2: Vector2 = d[1]
+	var mc := MM.get_center()
+	var mr := MM.size.x / 2.0
+	# a gold ring with a dark band, studs on the diagonals and lettered compass tabs
+	bars.draw_arc(mc, mr + 1.0, 0, TAU, 64, Color(0, 0, 0, 0.95), 2.0)
+	bars.draw_arc(mc, mr + 2.5, 0, TAU, 64, GOLD_D, 1.0)
+	bars.draw_arc(mc, mr + 4.0, 0, TAU, 64, Color(0.08, 0.05, 0.04, 0.95), 2.0)
+	bars.draw_arc(mc, mr + 5.5, 0, TAU, 64, GOLD, 1.0)
+	for i in 4:
+		var a := PI / 4.0 + i * PI / 2.0
+		var p := (mc + Vector2.from_angle(a) * (mr + 4.0)).round()
+		_diamond_at(p, 2.5, GOLD)
+		_diamond_at(p, 1.0, Color(0.3, 0.06, 0.06))
+	for d in [["N", -PI / 2.0], ["E", 0.0], ["S", PI / 2.0], ["W", PI]]:
+		var c2 := (mc + Vector2.from_angle(d[1]) * (mr + 4.0)).round()
 		bars.draw_rect(Rect2(c2 - Vector2(4, 4), Vector2(9, 9)), Color(0.05, 0.035, 0.04))
-		bars.draw_rect(Rect2(c2 - Vector2(4, 4), Vector2(9, 9)), GOLD_D, false, 1.0)
+		bars.draw_rect(Rect2(c2 - Vector2(4, 4), Vector2(9, 9)), GOLD, false, 1.0)
 		_ctxt(d[0], c2.x + 0.5, c2.y + 3, Color("f0d890"))
 	# location plate
 	if main:
 		var zn: String = main.zone_title()
 		var pw := maxf(52.0, _w(zn) + 12.0)
-		var plate := Rect2(mc.x - pw / 2.0, r.end.y + 9, pw, 11)
+		var plate := Rect2(mc.x - pw / 2.0, MM.end.y + 9, pw, 11)
 		_orn(plate, 1.0)
 		_ctxt(zn, mc.x, plate.end.y - 3, CREAM)
 		var ck := Game.clock() + "  ·  Day %d" % Game.day
@@ -1493,7 +1497,6 @@ func _menu_icon(id: String, p: Vector2, col: Color) -> void:
 
 func _draw_side_menu() -> void:
 	if not side_menu:
-		_txt("H", Vector2(468, 100), Color(0.7, 0.6, 0.45, 0.6))
 		return
 	var hov := _menu_at(get_viewport().get_mouse_position()) if not blocking() else -1
 	for i in MENU_ITEMS.size():

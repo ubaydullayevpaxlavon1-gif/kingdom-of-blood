@@ -398,15 +398,15 @@ func _ui_draw() -> void:
 			uic.draw_rect(Rect2(x + 2, y - 1, 44.0 * Game.exposure / 100.0, 2), Color(0.9, 0.2, 0.2) if low else col)
 		if lost > 0.35:
 			# the fog eats the minimap
-			var mm := Rect2(402, 7, 72, 58)
+			var mm := Rect2(404, 8, 66, 66)
 			var rr := RandomNumberGenerator.new()
 			rr.seed = int(t * 12.0)
 			for i in int(160 * lost):
-				var q := mm.position + Vector2(rr.randf() * 70.0, rr.randf() * 56.0)
-				if true:
+				var q := mm.position + Vector2(rr.randf() * 66.0, rr.randf() * 66.0)
+				if q.distance_to(mm.get_center()) < 32.0:
 					uic.draw_rect(Rect2(q, Vector2(2, 2)), Color(0.55, 0.6, 0.58, 0.8 * lost))
 			if lost > 0.6:
-				uic.draw_string(fs, Vector2(428, 40), "LOST", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.8, 0.8, 0.75, 0.6))
+				uic.draw_string(fs, Vector2(428, 44), "LOST", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.8, 0.8, 0.75, 0.6))
 	if jr_open:
 		var have: Array = PAGES.keys().filter(func(p): return Game.pages.has(p))
 		uic.draw_rect(Rect2(0, 0, 480, 270), Color(0, 0, 0, 0.75))
