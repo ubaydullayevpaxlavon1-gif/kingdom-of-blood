@@ -2,8 +2,8 @@ extends Control
 ## AAA-style inventory: tabbed item grid, paper-doll with equipment slots, live stats, and a detail
 ## pane with comparisons. Keyboard (W/A/S/D, Q/E tabs, Enter/Space use, I/Esc close) and mouse.
 
-const TABS := ["WEAPONS", "RINGS", "ITEMS", "MATERIALS", "KEY ITEMS"]
-const TAB_CAT := ["weapon", "ring", "item", "mat", "key"]
+const TABS := ["WEAPONS", "RINGS", "ITEMS", "MATERIALS", "KEY ITEMS", "TIPS"]
+const TAB_CAT := ["weapon", "ring", "item", "mat", "key", "tips"]
 const COLS := 6
 const ROWS := 5
 const SLOT := 26.0
@@ -44,6 +44,11 @@ func entries() -> Array:
 			if w in Game.weapons:
 				out.append(w)
 		return out
+	if cat == "tips":
+		for k in Game.hints:
+			if Game.hints[k] is Array:
+				out.append(k)
+		return out
 	if cat == "key":
 		out.append("estus")
 	for id in Game.ITEMS:
@@ -57,6 +62,8 @@ func _say(s: String) -> void:
 
 func _activate(id: String) -> void:
 	var cat: String = TAB_CAT[tab]
+	if cat == "tips":
+		return
 	match cat:
 		"weapon":
 			if Game.weapon != id:
@@ -90,6 +97,8 @@ func _activate(id: String) -> void:
 			Sfx.play("deny")
 
 func _set_quick(id: String) -> void:
+	if TAB_CAT[tab] == "tips":
+		return
 	if TAB_CAT[tab] == "item":
 		Game.quick = id
 		Sfx.play("lock")
@@ -100,7 +109,7 @@ func _input(e: InputEvent) -> void:
 		return
 	if e is InputEventMouseMotion or e is InputEventMouseButton:
 		var p: Vector2 = get_global_mouse_position()
-		mouse_cell = _cell_at(p)
+		mouse_cell = _cell_at(p) if TAB_CAT[tab] != "tips" else _tip_at(p)
 		if mouse_cell >= 0 and mouse_cell < entries().size() and mouse_cell != sel and e is InputEventMouseMotion:
 			sel = mouse_cell
 		if e is InputEventMouseButton and e.pressed:
@@ -133,9 +142,11 @@ func _input(e: InputEvent) -> void:
 		KEY_D, KEY_RIGHT:
 			if n > 0: sel = (sel + 1) % n; Sfx.play("ui")
 		KEY_W, KEY_UP:
-			if sel - COLS >= 0: sel -= COLS; Sfx.play("ui")
+			var st := 1 if TAB_CAT[tab] == "tips" else COLS
+			if sel - st >= 0: sel -= st; Sfx.play("ui")
 		KEY_S, KEY_DOWN:
-			if sel + COLS < n: sel += COLS; Sfx.play("ui")
+			var st2 := 1 if TAB_CAT[tab] == "tips" else COLS
+			if sel + st2 < n: sel += st2; Sfx.play("ui")
 		KEY_ENTER, KEY_SPACE, KEY_KP_ENTER:
 			if n > 0: _activate(entries()[sel])
 		KEY_R:
@@ -158,7 +169,16 @@ func _process(dt: float) -> void:
 
 # ---------------------------------------------------------------- layout helpers
 func _tab_rect(i: int) -> Rect2:
-	return Rect2(158 + i * 60, 30, 58, 14)
+	return Rect2(158 + i * 51, 30, 50, 14)
+
+func _tip_rect(i: int) -> Rect2:
+	return Rect2(GX, GY + i * 13, 120, 12)
+
+func _tip_at(p: Vector2) -> int:
+	for i in entries().size():
+		if _tip_rect(i).has_point(p):
+			return i
+	return -1
 
 func _cell_rect(i: int) -> Rect2:
 	return Rect2(GX + (i % COLS) * (SLOT + 2), GY + (i / COLS) * (SLOT + 2), SLOT, SLOT)
@@ -240,7 +260,7 @@ func _draw() -> void:
 	draw_line(Vector2(14, 28), Vector2(466, 28), Color(0.5, 0.36, 0.18, a), 1.0)
 	# tabs
 	_txt("Q", Vector2(148, 41), Color(0.55, 0.45, 0.35))
-	_txt("E", Vector2(461, 41), Color(0.55, 0.45, 0.35))
+	_txt("E", Vector2(467, 41), Color(0.55, 0.45, 0.35))
 	for i in TABS.size():
 		var r := _tab_rect(i)
 		var on := i == tab
@@ -250,8 +270,11 @@ func _draw() -> void:
 		var tl: String = TABS[i]
 		_txt(tl, Vector2(r.position.x + r.size.x / 2.0 - _w(tl) / 2.0, r.position.y + 10), Color("f3e6c0") if on else Color("8a7a6a"))
 	_draw_doll()
-	_draw_grid()
-	_draw_detail()
+	if TAB_CAT[tab] == "tips":
+		_draw_tips()
+	else:
+		_draw_grid()
+		_draw_detail()
 	# footer
 	var help := "WASD move  ·  Q/E tab  ·  ENTER use/equip  ·  R quick slot  ·  I close  ·  mouse"
 	_txt(help, Vector2(240 - _w(help) / 2.0, 258), Color(0.5, 0.42, 0.34))
@@ -269,7 +292,7 @@ func _draw_doll() -> void:
 	for i in 6:
 		draw_circle(Vector2(83, 100), 46.0 - i * 7.0, Color(0.5, 0.25, 0.12, 0.05))
 	draw_rect(Rect2(40, 136, 86, 2), Color(0, 0, 0, 0.4))
-	HeroArt.draw(self, Vector2(83, 132), 2.4, {"face": Vector2.DOWN, "zone": "town", "t": t})
+	HeroArt.draw(self, Vector2(83, 132), 2.4, {"face": Vector2.DOWN, "zone": "town", "t": t, "body": true, "blade": false})
 	draw_set_transform(Vector2(83, 132) + Vector2(9, -12) * 2.4, 1.15, Vector2(1.8, 1.8))
 	WeaponArt.draw(self, Game.weapon, 0.0)
 	draw_set_transform(Vector2.ZERO)
@@ -395,3 +418,30 @@ func _draw_detail() -> void:
 		"mat": act = "Reinforce at bonfires" if id != "ashen" else "Offer it at a bonfire"
 	if act != "":
 		_txt(act, Vector2(r.position.x + 6, r.end.y - 8), Color(0.95, 0.8, 0.5))
+
+
+## TIPS: every tutorial note Kael has come across, kept here instead of popping up on screen
+func _draw_tips() -> void:
+	var ids := entries()
+	var lr := Rect2(GX - 2, GY - 2, 124, 196)
+	draw_rect(lr, Color(0.06, 0.04, 0.05, 0.9))
+	var dr := Rect2(GX + 128, GY - 2, 466 - GX - 128, 196)
+	draw_rect(dr, Color(0.06, 0.04, 0.05, 0.9))
+	if ids.is_empty():
+		_txt("No tips yet.", Vector2(GX + 4, GY + 10), Color(0.6, 0.52, 0.42))
+		return
+	for i in ids.size():
+		var r := _tip_rect(i)
+		if r.end.y > lr.end.y:
+			break
+		var on := i == sel
+		if on:
+			draw_rect(r, Color(0.45, 0.26, 0.1, 0.55))
+			draw_rect(Rect2(r.position.x, r.position.y, 2, r.size.y), Color(1.0, 0.8, 0.4))
+		var tt: String = String(Game.hints[ids[i]][0]).capitalize()
+		_txt(tt, Vector2(r.position.x + 5, r.position.y + 9), Color("f3e6c0") if on else Color(0.72, 0.64, 0.52))
+	var h: Array = Game.hints[ids[clampi(sel, 0, ids.size() - 1)]]
+	_txt(String(h[0]).to_upper(), Vector2(dr.position.x + 8, dr.position.y + 16), Color(0.95, 0.78, 0.45), Game.font_h, 14)
+	var ls := _wrap(String(h[1]), dr.size.x - 16)
+	for i in ls.size():
+		_txt(ls[i], Vector2(dr.position.x + 8, dr.position.y + 34 + i * 11), Color("e9dcbd"))

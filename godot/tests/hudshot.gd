@@ -14,6 +14,8 @@ func _process(dt: float) -> void:
 	if t > 2.0 and OS.get_environment("LOG") != "":
 		for m in ["You received 150 Souls.", "Health Potion x1", "Quest Updated!"]:
 			if main.hud.log_lines.size() < 3: main.hud.toast(m)
+	if t > 3.2 and OS.get_environment("INV") != "" and not main.hud.inv_ui.visible:
+		main.hud.open_inv(); main.hud.inv_ui.tab = 5
 	if t > 4.0:
 		get_viewport().get_texture().get_image().save_png("/tmp/hud.png")
 		get_tree().quit()

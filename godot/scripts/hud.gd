@@ -643,17 +643,19 @@ func subtitle(who: String, txt: String, secs := 3.6) -> void:
 	sub_t = secs
 
 func lore(title: String, txt: String) -> void:
-	lore_title = title
-	lore_txt = txt
-	lore_t = 9.0
+	# region legends no longer cover the screen: they are filed under INVENTORY > TIPS
+	var key := "lore_" + title
+	if Game.hints.has(key):
+		return
+	Game.hints[key] = [title, txt]
+	log_add("Legend: %s  (Inventory > Tips)" % title.capitalize())
 
 func hint(key: String, title: String, txt: String) -> void:
 	if Game.hints.has(key):
 		return
-	Game.hints[key] = true
-	hint_title = title
-	hint_txt = txt
-	hint_t = 8.0
+	# no pop-up card any more: the tip is filed under INVENTORY > TIPS, with one short line in the log
+	Game.hints[key] = [title, txt]
+	log_add("New tip: %s  (Inventory > Tips)" % title.capitalize())
 
 func toast(s: String) -> void:
 	log_add(s)
