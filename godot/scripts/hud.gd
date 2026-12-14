@@ -1246,7 +1246,10 @@ func _draw_status() -> void:
 	# portrait
 	var pr := Rect2(4, 4, 36, 38)
 	_orn(pr, 1.0, Color(0.09, 0.03, 0.04, 1.0))
-	if kael_face:
+	if int(Game.flags.get("prologue", 0)) == 1 and portraits.has("pl_king"):
+		var kt: Texture2D = portraits["pl_king"]      # the prologue is played as King Stefan XV
+		bars.draw_texture_rect(kt, Rect2(pr.position + Vector2(3, 3), Vector2(30, 30)), false)
+	elif kael_face:
 		bars.draw_texture_rect(kael_face, Rect2(pr.position + Vector2(2, 2), Vector2(32, 34)), false)
 	var hk := Game.hp / Game.mhp
 	if hk < 0.3:

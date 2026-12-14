@@ -46,6 +46,8 @@ func ready_for(key: String, secs: float) -> bool:
 
 ## Hero line (non-positional). chance: probability to actually speak.
 func say_hero(id: String, chance := 1.0, cd := 6.0) -> String:
+	if int(Game.flags.get("prologue", 0)) == 1:
+		return ""      # the prologue is played as the king, not Kael
 	if randf() > chance or hero.playing or not ready_for("h", cd):
 		return ""
 	var s := _stream("res://assets/audio/bark/%s.mp3" % id)

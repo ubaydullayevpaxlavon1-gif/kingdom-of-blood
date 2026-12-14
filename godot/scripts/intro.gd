@@ -14,9 +14,27 @@ const STEPS := [
 	["kq7", [["k_battle", 0.0]], {}],
 	["kq8", [["k_cost", 0.0]], {}],
 	["kq9", [["k_council", 0.0]], {}],
-	["kq10", [["k_hero", 0.0]], {}],
-	["kq11", [["k_hero", 0.0]], {}],
+	["kq10", [["o_ride", 0.0]], {}],
+	["kq11", [["o_olland", 0.0]], {}],
 	["ttl", [["k_title", 0.0]], {"title": 1}]]
+
+## The tavern in Ölland: the king finds Kael (played in-world, as an overlay, when the king reaches the door).
+const OLLAND := [
+	["ol1", [["o_door", 0.0]], {}],
+	["ol2", [["o_hall", 0.0]], {}],
+	["ol3", [["o_kael", 0.0]], {}],
+	["ol4", [["o_kael2", 0.0]], {}],
+	["ol5", [["o_hood", 0.0]], {"sting": 1}],
+	["ol6", [["o_king", 0.0]], {"por": "pr_king"}],
+	["ol7", [["o_hood", 0.0]], {"por": "pr_kael"}],
+	["ol8", [["o_king", 0.0]], {"por": "pr_king"}],
+	["ol9", [["o_hood", 0.0]], {"por": "pr_kael"}],
+	["ol10", [["o_hall", 0.0]], {}]]
+
+var steps: Array = STEPS
+var overlay := false
+signal finished
+var por_tex := {}
 
 var cpic := {}
 var texs := {}
@@ -59,6 +77,8 @@ func _ready() -> void:
 	top.draw.connect(_draw_top.bind(top))
 	add_child(top)
 	set_meta("top", top)
+	if overlay:
+		process_mode = Node.PROCESS_MODE_ALWAYS
 	Music.play_theme("hollow")
 	_next()
 
@@ -70,10 +90,10 @@ func _tex(id: String) -> Texture2D:
 
 func _next() -> void:
 	step += 1
-	if step >= STEPS.size():
+	if step >= steps.size():
 		_leave()
 		return
-	var S: Array = STEPS[step]
+	var S: Array = steps[step]
 	st = 0.0
 	bell_done = false
 	var id: String = S[0]
@@ -135,7 +155,11 @@ func _place(spr: Sprite2D, id: String, k: float) -> void:
 	var m: ShaderMaterial = spr.material
 	var filt = C[5]
 	m.set_shader_parameter("night", 0.55 if str(filt) == "night" else 0.0)
-	m.set_shader_parameter("bright", 0.36 if str(filt).begins_with("brightness") else 1.0)
+	var br := 0.5 if str(filt).begins_with("brightness") else 1.0
+	if str(C[6]) in ["candle", "embers"]:
+		br *= 1.0 + 0.035 * sin(t * 13.0) + 0.025 * sin(t * 31.0 + 1.3)     # living firelight
+	m.set_shader_parameter("bright", br)
+	spr.position += Vector2(roundf(sin(t * 0.7) * 1.0), roundf(sin(t * 0.53 + 2.0) * 1.0))   # a breathing, hand-held camera
 
 var shot_t := 0.0
 func _process(dt: float) -> void:
@@ -146,7 +170,7 @@ func _process(dt: float) -> void:
 			shot_t = 0.0
 			get_viewport().get_texture().get_image().save_png("/tmp/in_%d.png" % step)
 			print("INTRO SHOT ", step)
-			if step >= STEPS.size() - 1:
+			if step >= steps.size() - 1:
 				get_tree().quit()
 				return
 			_next()
@@ -154,8 +178,8 @@ func _process(dt: float) -> void:
 	cur_t += dt
 	prev_t += dt
 	xfade = minf(1.0, xfade + dt * 0.8)
-	if step < STEPS.size() and step >= 0:
-		var S: Array = STEPS[step]
+	if step < steps.size() and step >= 0:
+		var S: Array = steps[step]
 		for a in S[1]:
 			if st >= a[1] and (a[1] > 0.0) and cur != a[0] and st - dt < a[1]:
 				_show(a[0])
@@ -173,6 +197,10 @@ func _process(dt: float) -> void:
 	if leaving >= 0.0:
 		leaving += dt
 		fade = maxf(0.0, 1.0 - leaving / 1.2)
+		if leaving > 1.3 and overlay:
+			finished.emit()
+			queue_free()
+			return
 		if leaving > 1.3:
 			Game.intro_pending = true
 			get_tree().change_scene_to_file("res://loading.tscn")
@@ -224,10 +252,22 @@ func _draw_top(c: Node2D) -> void:
 			"fog": c.draw_circle(p.p, p.s, Color(0.8, 0.82, 0.9, 0.035 * fade))
 			"embers": c.draw_rect(Rect2(p.p.round(), Vector2(1, 1) * (2.0 if int(p.l * 7) % 5 == 0 else 1.0)), Color(1, 0.5 + 0.3 * sin(p.l * 9), 0.15, 0.85 * fade))
 			"storm": c.draw_line(p.p.round(), (p.p - p.v * 0.02).round(), Color(0.7, 0.75, 0.9, 0.35 * fade), 1.0)
-	# letterbox
-	c.draw_rect(Rect2(0, 0, 480, 22), Color.BLACK)
-	c.draw_rect(Rect2(0, 248, 480, 22), Color.BLACK)
-	var S: Array = STEPS[clampi(step, 0, STEPS.size() - 1)]
+	# vignette
+	for i in 6:
+		var a := 0.07 * (6 - i) / 6.0 * fade + 0.04
+		c.draw_rect(Rect2(0, 0, 480, 270), Color(0, 0, 0, 0), false)
+		c.draw_rect(Rect2(i * 6, i * 4, 480 - i * 12, 270 - i * 8), Color(0, 0, 0, a), false, 6.0)
+	# letterbox (slides in when a scene opens over the game)
+	var lb := 22.0 * (clampf(t / 0.9, 0.0, 1.0) if overlay else 1.0)
+	c.draw_rect(Rect2(0, 0, 480, lb), Color.BLACK)
+	c.draw_rect(Rect2(0, 270 - lb, 480, lb), Color.BLACK)
+	var S: Array = steps[clampi(step, 0, steps.size() - 1)]
+	if S[2].has("sting"):
+		var k3 := maxf(0.0, 1.0 - st / 0.5)
+		c.draw_rect(Rect2(0, 0, 480, 270), Color(0.9, 0.1, 0.05, 0.18 * k3))
+	if S[2].has("por") and sub[1] != "":
+		_draw_dialog(c, S[2].por, fade)
+		return
 	if S[2].has("title"):
 		var k := clampf((st - 0.6) / 1.6, 0.0, 1.0) * fade
 		var ttl := "KINGDOM OF BLOOD"
@@ -241,19 +281,25 @@ func _draw_top(c: Node2D) -> void:
 		var w2 := Game.font_h.get_string_size(s2, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
 		c.draw_string(Game.font_h, Vector2(240 - w2 / 2.0, 152), s2, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.9, 0.78, 0.5, k2))
 		c.draw_rect(Rect2(240 - w2 / 2.0, 158, w2 * k2, 1), Color(0.6, 0.15, 0.1, k2))
-	# subtitle
+	# subtitle (over a soft dark band so it reads on any painting)
 	if sub[1] != "":
+		for i in 16:
+			c.draw_rect(Rect2(0, 270 - lb - 48 + i * 3, 480, 3), Color(0, 0, 0, 0.04 * i * fade))
 		var a := clampf(st * 2.0, 0.0, 1.0) * fade
 		var who: String = sub[0]
 		var lines := _wrap(String(sub[1]), 400.0)
 		var y := 254.0 - 10.0 * lines.size() + (0.0 if who == "" else -2.0)
 		if who != "":
 			c.draw_string(Game.font_s, Vector2(240 - _w(who) / 2.0, y - 4), who.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.85, 0.3, 0.22, a))
+		var n := int(st * 48.0)
+		var used := 0
 		for i in lines.size():
 			var ln: String = lines[i]
 			var x := 240 - _w(ln) / 2.0
-			c.draw_string(Game.font_s, Vector2(x + 1, y + 7 + i * 10), ln, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0, 0, 0, a))
-			c.draw_string(Game.font_s, Vector2(x, y + 6 + i * 10), ln, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.94, 0.88, 0.74, a))
+			var vis := ln.substr(0, clampi(n - used, 0, ln.length()))
+			used += ln.length() + 1
+			c.draw_string(Game.font_s, Vector2(x + 1, y + 7 + i * 10), vis, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0, 0, 0, a))
+			c.draw_string(Game.font_s, Vector2(x, y + 6 + i * 10), vis, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.94, 0.88, 0.74, a))
 	var hint := "SPACE  next      ESC  skip"
 	c.draw_string(Game.font_s, Vector2(474 - _w(hint), 15), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.5, 0.45, 0.4, 0.6 * fade))
 
@@ -273,3 +319,43 @@ func _wrap(s: String, w: float) -> Array:
 	if line != "":
 		out.append(line)
 	return out
+
+
+## A character speaking: an ornate box with a painted portrait and name plate, text typed out.
+func _draw_dialog(c: Node2D, por: String, fade: float) -> void:
+	if not por_tex.has(por):
+		por_tex[por] = load("res://assets/cine/%s.jpg" % por) if ResourceLoader.exists("res://assets/cine/%s.jpg" % por) else null
+	var a := clampf(st * 3.0, 0.0, 1.0) * fade
+	var box := Rect2(96, 196, 350, 50)
+	var gold := Color(0.78, 0.56, 0.26, a)
+	c.draw_rect(box, Color(0.05, 0.03, 0.03, 0.88 * a))
+	c.draw_rect(box, gold, false, 1.0)
+	c.draw_rect(box.grow(-2), Color(0.35, 0.2, 0.1, a * 0.8), false, 1.0)
+	for p in [box.position, Vector2(box.end.x - 4, box.position.y), Vector2(box.position.x, box.end.y - 4), box.end - Vector2(4, 4)]:
+		c.draw_rect(Rect2(p, Vector2(4, 4)), gold)
+	# portrait
+	var pr := Rect2(36, 182, 56, 64)
+	c.draw_rect(pr.grow(2), Color(0.05, 0.03, 0.03, a))
+	var tx: Texture2D = por_tex[por]
+	if tx:
+		c.draw_texture_rect(tx, pr, false, Color(1, 1, 1, a))
+	c.draw_rect(pr.grow(1), gold, false, 1.0)
+	# name plate
+	var who: String = sub[0]
+	var nw := _w(who) + 16.0
+	var np := Rect2(box.position.x + 6, box.position.y - 9, nw, 12)
+	c.draw_rect(np, Color(0.12, 0.05, 0.04, a))
+	c.draw_rect(np, gold, false, 1.0)
+	c.draw_string(Game.font_s, Vector2(np.position.x + 8, np.position.y + 9), who, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.95, 0.82, 0.55, a))
+	# typed text
+	var full := String(sub[1])
+	var n := int(st * 42.0)
+	var lines := _wrap(full, box.size.x - 20.0)
+	var used := 0
+	for i in lines.size():
+		var ln: String = lines[i]
+		var vis := ln.substr(0, clampi(n - used, 0, ln.length()))
+		used += ln.length() + 1
+		c.draw_string(Game.font_s, Vector2(box.position.x + 10, box.position.y + 15 + i * 10), vis, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.94, 0.88, 0.74, a))
+	if n >= full.length() and int(t * 2.0) % 2 == 0:
+		c.draw_rect(Rect2(box.end.x - 10, box.end.y - 8, 4, 3), gold)

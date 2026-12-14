@@ -1,1 +1,296 @@
-{"vxl":{"h_come":"Come on!","h_isthat":"Is that all you've got?","h_die":"Die!","h_father":"For my father.","h_nottoday":"Not today.","h_slow":"Too slow.","h_bleed":"Ugh... I'm bleeding.","h_potion":"I need a potion.","h_stronger":"I'm getting stronger.","h_rest":"Rest now, beast.","h_falls":"Another one falls.","h_back":"Stay back!","h_over":"It's over.","h_watch":"Something's watching me.","m1":"Stay safe out there, traveler.","m2":"The roads are not what they were.","m3":"Mind the wolves past the fields.","m4":"Another tax collector came by. Took the last of our grain.","m5":"You look like you have seen a war.","m6":"Keep your blade close.","m7":"Bad harvest this year.","m8":"Timber for the winter.","m9":"Tracks everywhere. Big ones.","m10":"The fish have been strange lately.","m11":"Hot work, deep in the rock.","m12":"Fine wares, fair prices!","m13":"Did you hear the howling?","m14":"Bread is twice the price now.","m15":"They say a hero walks among us.","m16":"Fine weather today.","m17":"Help! Monsters!","m18":"Run for your lives!","f1":"Bless you, stranger.","f2":"Have you seen the sky at night? Red as blood.","f3":"I heard screaming from the woods last night.","f4":"My grandmother said the King was kind, once.","f5":"Dust, always dust.","f6":"Light a candle for the dead.","f7":"They took him to the hollow.","f8":"Aye. Bar your door tonight.","f9":"Thieves, the lot of them.","f10":"Heroes are only in songs.","f11":"Too fine. Something is wrong.","f12":"Gods save us!","f13":"Help!","f14":"Peace be upon you.","e1":"In my day the rivers ran clear.","e2":"My bones ache. A storm is coming.","e3":"The curse took my son. Do not let it take you.","e4":"Sit, rest a while. You will need it.","c1":"Are you a knight?!","c2":"Can I hold your sword?","c3":"Mama says not to talk to strangers!","c4":"I found a frog!","c5":"Mama!","g1":"Move along, citizen.","g2":"No trouble here, understood?","g3":"Long live the crown.","g4":"Report any cultists to the watch.","n1":"Hmph. Commoners.","n2":"Do you know who I am?","n3":"Out of my way, peasant.","b_butcher_i":"Fresh meat walks into my kitchen.","b_butcher_d":"My knife slips.","b_warden_i":"The forest does not forgive trespassers.","b_warden_d":"At last, the trees can sleep.","b_warlord_i":"The sands foretold your death, child.","b_warlord_d":"The prophecy was a lie.","b_ice_i":"I served the king. I will serve him still.","b_ice_d":"Tell my king I held the line.","b_demon_i":"Kneel, and burn with grace.","b_demon_d":"The fire grows cold.","b_golem_i":"The flock must not stray.","b_golem_d":"Return the stones to the earth.","b_hollowking_i":"Behind this veil is the face of your father.","b_hollowking_d":"Now you know what hides in the dark.","b_tidecaller_i":"The tide answers only to me.","b_tidecaller_d":"The sea takes back its voice.","b_drownedking_i":"Join my court beneath the waves.","b_drownedking_d":"The water is so very cold.","b_regent_i":"Your father was weak. You are weaker.","b_regent_d":"The crown was never mine to keep.","b_mirewitch_i":"Come closer, pretty bones.","b_mirewitch_d":"My mire will remember you.","b_bloodherald_i":"Bow before the Queen of Ashes.","b_bloodherald_d":"From ashes I came, to ashes I go."},"cst":{"n1":{"w":"","en":"A thousand years ago, Valdoria was the mightiest of kingdoms. Twelve lands... one crown. But King Aldric could not accept death. When sickness took his only daughter, he swore to defeat it."},"n2":{"w":"","en":"Beneath the earth, his mages found an ancient power: the First Heart, the source of all life. It could give life... but in return it took memories, fears, and the heaviest of secrets."},"n3":{"w":"","en":"The king broke twelve ancient seals. The ritual went wrong. The sun turned black, castles sank beneath the earth, and Valdoria was torn into twelve wounds."},"n4":{"w":"","en":"At the heart of every wound stands a guardian who took part in the ritual. They are no longer human."},"n5":{"w":"","en":"Greenvale. Thirteen minutes past three. Every light dies at once. A bell tolls from the well... and by morning, the old graveyard lies open."},"k1":{"w":"Kael","en":"Father's ring... \"When the twelfth bell tolls, you too will remember.\""},"k2":{"w":"Kael","en":"What were you hiding from me, father?"},"e1":{"w":"Elder Maren","en":"Kael... that ring belonged to your father. The bell has begun to toll again. Find the seal beneath the old chapel, before the twelfth bell."},"l_forest":{"w":"Blackwood Forest","en":"Blackwood. The king's mages tested the Heart's power here. Now the trees keep the memories of the dead... and whisper them in voices you know."},"l_high":{"w":"Ironfang Highlands","en":"The Ironfang Highlands. Time is broken here. Villages live the same day again and again, and the people in the fields no longer answer."},"l_snow":{"w":"Frostmourne","en":"Frostmourne. The king's soldiers built a fortress here to guard the First Heart. After the ritual, winter never ended. The shapes of men still stand inside the ice."},"l_desert":{"w":"Sunscar Desert","en":"The Sunscar Desert. Beneath these sands lie the king's hidden laboratories, where the Heart's power was first put to the test. The storms still carry the voices of lost cities."},"l_lava":{"w":"Ashen Reach","en":"The Ashen Reach. Here the army tried to forge the First Heart into a weapon. The mountains split open, and the land burned to ash."},"l_swamp":{"w":"Mire of Whispers","en":"The Mire of Whispers. The kingdom's great hospital once stood here. Its memories sank into the water. Look too long, and you will see another life of your own."},"l_sunken":{"w":"The Sunken Kingdom","en":"The Sunken Kingdom. An old capital, drowned by the ritual. The king's true plans are written somewhere in these ruins."},"l_capital":{"w":"Valdoria Capital","en":"Valdoria. Beneath the Red Keep, the ritual began. The king did not do it for his daughter alone. He meant to save all mankind from death... and that choice destroyed the world."},"b_warden":{"w":"The Hollow Stag","en":"The Hollow Stag. Once the kingdom's greatest hunter. He stayed to protect the forest... and the forest took his memory and his body."},"b_golem":{"w":"The Pale Shepherd","en":"The Pale Shepherd. Once the kingdom's finest healer. To keep people from death, he now locks them inside time."},"b_ice":{"w":"The Hollow Knight","en":"The Hollow Knight. The king's most loyal commander. He still guards the seal, keeping an oath to a king he can barely remember."},"b_warlord":{"w":"The Sand Prophet","en":"The Sand Prophet. The king's archmage. He led the ritual, foresaw its price... and still refuses to admit his mistake."},"b_demon":{"w":"The Ashen King","en":"The Ashen King. The king's own brother, commander of his army. He stood against the ritual, and was consumed by it."},"b_mirewitch":{"w":"The Drowned Mother","en":"The Drowned Mother. She gave her own memories to the Heart to save her patients. Now she believes she is mother to all the lost."},"b_drownedking":{"w":"The Nameless Judge","en":"The Nameless Judge. He swore to judge all who joined the ritual. Now he accuses every living soul of betraying the king."},"b_bloodherald":{"w":"The Queen of Ashes","en":"The Queen of Ashes. The king's wife. She opposed the ritual, yet helped him at the last moment. She is still waiting for him to return."},"ttl":{"w":"","en":""},"w0":{"w":"","en":"The Great Kingdom of Men"},"m1":{"w":"Elder Maren","en":"Kael! You should not be out here, child. The dead did not sleep last night."},"m2":{"w":"Kael","en":"This ring was my father's, Maren. How did it get here?"},"m3":{"w":"Elder Maren","en":"Not here. Come to me in the village square... and stay away from the well."},"t1":{"w":"Torv the Smith","en":"Your father came to my forge the night he vanished. He said the well leads somewhere no man should go. Take good steel with you, lad."},"kq1":{"w":"","en":"The Great Kingdom of Men: a boundless land where the mighty race of men has lived since the first age."},"kq2":{"w":"","en":"For long years it bled. Wars between the noble houses, feuds and the endless struggle for power. The once-great realm seemed never to regain its former glory."},"kq3":{"w":"","en":"Everything changed when King Stefan the Fifteenth came to the throne. He ended the old feuds, united the scattered lands, and gave the people back their hope."},"kq4":{"w":"","en":"Slowly the kingdom began to heal, and its people lived once more in peace and harmony."},"kq5":{"w":"","en":"But the peace did not last. From the depths of the Underworld, a new threat arose."},"kq6":{"w":"","en":"Its armies broke through the ancient border wards, poured into the Upper World and seized land after land. The kingdom was surrounded, and its borders became endless battlefields."},"kq7":{"w":"","en":"Two months later, the Underworld host fell upon one of the villages of men. The enemy outnumbered them, yet the king's soldiers did not fall back. Through their courage, men won the day."},"kq8":{"w":"","en":"But the victory came at a terrible price. The royal army was all but destroyed."},"kq9":{"w":"King Stefan XV","en":"One more attack, and the kingdom falls. Find me a warrior, counsellor. One who can be the crown's support in these dark days."},"kq10":{"w":"","en":"A knight who would help the king set his realm in order, ride beyond the safe lands, halt the spreading evil and take back the lands that were lost."},"kq11":{"w":"","en":"And so began the tale of the hero who would change the fate of the Great Kingdom."}}}
+{
+ "vxl": {
+  "h_come": "Come on!",
+  "h_isthat": "Is that all you've got?",
+  "h_die": "Die!",
+  "h_father": "For my father.",
+  "h_nottoday": "Not today.",
+  "h_slow": "Too slow.",
+  "h_bleed": "Ugh... I'm bleeding.",
+  "h_potion": "I need a potion.",
+  "h_stronger": "I'm getting stronger.",
+  "h_rest": "Rest now, beast.",
+  "h_falls": "Another one falls.",
+  "h_back": "Stay back!",
+  "h_over": "It's over.",
+  "h_watch": "Something's watching me.",
+  "m1": "Stay safe out there, traveler.",
+  "m2": "The roads are not what they were.",
+  "m3": "Mind the wolves past the fields.",
+  "m4": "Another tax collector came by. Took the last of our grain.",
+  "m5": "You look like you have seen a war.",
+  "m6": "Keep your blade close.",
+  "m7": "Bad harvest this year.",
+  "m8": "Timber for the winter.",
+  "m9": "Tracks everywhere. Big ones.",
+  "m10": "The fish have been strange lately.",
+  "m11": "Hot work, deep in the rock.",
+  "m12": "Fine wares, fair prices!",
+  "m13": "Did you hear the howling?",
+  "m14": "Bread is twice the price now.",
+  "m15": "They say a hero walks among us.",
+  "m16": "Fine weather today.",
+  "m17": "Help! Monsters!",
+  "m18": "Run for your lives!",
+  "f1": "Bless you, stranger.",
+  "f2": "Have you seen the sky at night? Red as blood.",
+  "f3": "I heard screaming from the woods last night.",
+  "f4": "My grandmother said the King was kind, once.",
+  "f5": "Dust, always dust.",
+  "f6": "Light a candle for the dead.",
+  "f7": "They took him to the hollow.",
+  "f8": "Aye. Bar your door tonight.",
+  "f9": "Thieves, the lot of them.",
+  "f10": "Heroes are only in songs.",
+  "f11": "Too fine. Something is wrong.",
+  "f12": "Gods save us!",
+  "f13": "Help!",
+  "f14": "Peace be upon you.",
+  "e1": "In my day the rivers ran clear.",
+  "e2": "My bones ache. A storm is coming.",
+  "e3": "The curse took my son. Do not let it take you.",
+  "e4": "Sit, rest a while. You will need it.",
+  "c1": "Are you a knight?!",
+  "c2": "Can I hold your sword?",
+  "c3": "Mama says not to talk to strangers!",
+  "c4": "I found a frog!",
+  "c5": "Mama!",
+  "g1": "Move along, citizen.",
+  "g2": "No trouble here, understood?",
+  "g3": "Long live the crown.",
+  "g4": "Report any cultists to the watch.",
+  "n1": "Hmph. Commoners.",
+  "n2": "Do you know who I am?",
+  "n3": "Out of my way, peasant.",
+  "b_butcher_i": "Fresh meat walks into my kitchen.",
+  "b_butcher_d": "My knife slips.",
+  "b_warden_i": "The forest does not forgive trespassers.",
+  "b_warden_d": "At last, the trees can sleep.",
+  "b_warlord_i": "The sands foretold your death, child.",
+  "b_warlord_d": "The prophecy was a lie.",
+  "b_ice_i": "I served the king. I will serve him still.",
+  "b_ice_d": "Tell my king I held the line.",
+  "b_demon_i": "Kneel, and burn with grace.",
+  "b_demon_d": "The fire grows cold.",
+  "b_golem_i": "The flock must not stray.",
+  "b_golem_d": "Return the stones to the earth.",
+  "b_hollowking_i": "Behind this veil is the face of your father.",
+  "b_hollowking_d": "Now you know what hides in the dark.",
+  "b_tidecaller_i": "The tide answers only to me.",
+  "b_tidecaller_d": "The sea takes back its voice.",
+  "b_drownedking_i": "Join my court beneath the waves.",
+  "b_drownedking_d": "The water is so very cold.",
+  "b_regent_i": "Your father was weak. You are weaker.",
+  "b_regent_d": "The crown was never mine to keep.",
+  "b_mirewitch_i": "Come closer, pretty bones.",
+  "b_mirewitch_d": "My mire will remember you.",
+  "b_bloodherald_i": "Bow before the Queen of Ashes.",
+  "b_bloodherald_d": "From ashes I came, to ashes I go."
+ },
+ "cst": {
+  "n1": {
+   "w": "",
+   "en": "A thousand years ago, Valdoria was the mightiest of kingdoms. Twelve lands... one crown. But King Aldric could not accept death. When sickness took his only daughter, he swore to defeat it."
+  },
+  "n2": {
+   "w": "",
+   "en": "Beneath the earth, his mages found an ancient power: the First Heart, the source of all life. It could give life... but in return it took memories, fears, and the heaviest of secrets."
+  },
+  "n3": {
+   "w": "",
+   "en": "The king broke twelve ancient seals. The ritual went wrong. The sun turned black, castles sank beneath the earth, and Valdoria was torn into twelve wounds."
+  },
+  "n4": {
+   "w": "",
+   "en": "At the heart of every wound stands a guardian who took part in the ritual. They are no longer human."
+  },
+  "n5": {
+   "w": "",
+   "en": "Greenvale. Thirteen minutes past three. Every light dies at once. A bell tolls from the well... and by morning, the old graveyard lies open."
+  },
+  "k1": {
+   "w": "Kael",
+   "en": "Father's ring... \"When the twelfth bell tolls, you too will remember.\""
+  },
+  "k2": {
+   "w": "Kael",
+   "en": "What were you hiding from me, father?"
+  },
+  "e1": {
+   "w": "Elder Maren",
+   "en": "Kael... that ring belonged to your father. The bell has begun to toll again. Find the seal beneath the old chapel, before the twelfth bell."
+  },
+  "l_forest": {
+   "w": "Blackwood Forest",
+   "en": "Blackwood. The king's mages tested the Heart's power here. Now the trees keep the memories of the dead... and whisper them in voices you know."
+  },
+  "l_high": {
+   "w": "Ironfang Highlands",
+   "en": "The Ironfang Highlands. Time is broken here. Villages live the same day again and again, and the people in the fields no longer answer."
+  },
+  "l_snow": {
+   "w": "Frostmourne",
+   "en": "Frostmourne. The king's soldiers built a fortress here to guard the First Heart. After the ritual, winter never ended. The shapes of men still stand inside the ice."
+  },
+  "l_desert": {
+   "w": "Sunscar Desert",
+   "en": "The Sunscar Desert. Beneath these sands lie the king's hidden laboratories, where the Heart's power was first put to the test. The storms still carry the voices of lost cities."
+  },
+  "l_lava": {
+   "w": "Ashen Reach",
+   "en": "The Ashen Reach. Here the army tried to forge the First Heart into a weapon. The mountains split open, and the land burned to ash."
+  },
+  "l_swamp": {
+   "w": "Mire of Whispers",
+   "en": "The Mire of Whispers. The kingdom's great hospital once stood here. Its memories sank into the water. Look too long, and you will see another life of your own."
+  },
+  "l_sunken": {
+   "w": "The Sunken Kingdom",
+   "en": "The Sunken Kingdom. An old capital, drowned by the ritual. The king's true plans are written somewhere in these ruins."
+  },
+  "l_capital": {
+   "w": "Valdoria Capital",
+   "en": "Valdoria. Beneath the Red Keep, the ritual began. The king did not do it for his daughter alone. He meant to save all mankind from death... and that choice destroyed the world."
+  },
+  "b_warden": {
+   "w": "The Hollow Stag",
+   "en": "The Hollow Stag. Once the kingdom's greatest hunter. He stayed to protect the forest... and the forest took his memory and his body."
+  },
+  "b_golem": {
+   "w": "The Pale Shepherd",
+   "en": "The Pale Shepherd. Once the kingdom's finest healer. To keep people from death, he now locks them inside time."
+  },
+  "b_ice": {
+   "w": "The Hollow Knight",
+   "en": "The Hollow Knight. The king's most loyal commander. He still guards the seal, keeping an oath to a king he can barely remember."
+  },
+  "b_warlord": {
+   "w": "The Sand Prophet",
+   "en": "The Sand Prophet. The king's archmage. He led the ritual, foresaw its price... and still refuses to admit his mistake."
+  },
+  "b_demon": {
+   "w": "The Ashen King",
+   "en": "The Ashen King. The king's own brother, commander of his army. He stood against the ritual, and was consumed by it."
+  },
+  "b_mirewitch": {
+   "w": "The Drowned Mother",
+   "en": "The Drowned Mother. She gave her own memories to the Heart to save her patients. Now she believes she is mother to all the lost."
+  },
+  "b_drownedking": {
+   "w": "The Nameless Judge",
+   "en": "The Nameless Judge. He swore to judge all who joined the ritual. Now he accuses every living soul of betraying the king."
+  },
+  "b_bloodherald": {
+   "w": "The Queen of Ashes",
+   "en": "The Queen of Ashes. The king's wife. She opposed the ritual, yet helped him at the last moment. She is still waiting for him to return."
+  },
+  "ttl": {
+   "w": "",
+   "en": ""
+  },
+  "w0": {
+   "w": "",
+   "en": "The Great Kingdom of Men"
+  },
+  "m1": {
+   "w": "Elder Maren",
+   "en": "Kael! You should not be out here, child. The dead did not sleep last night."
+  },
+  "m2": {
+   "w": "Kael",
+   "en": "This ring was my father's, Maren. How did it get here?"
+  },
+  "m3": {
+   "w": "Elder Maren",
+   "en": "Not here. Come to me in the village square... and stay away from the well."
+  },
+  "t1": {
+   "w": "Torv the Smith",
+   "en": "Your father came to my forge the night he vanished. He said the well leads somewhere no man should go. Take good steel with you, lad."
+  },
+  "kq1": {
+   "w": "",
+   "en": "The Great Kingdom of Men: a boundless land where the mighty race of men has lived since the first age."
+  },
+  "kq2": {
+   "w": "",
+   "en": "For long years it bled. Wars between the noble houses, feuds and the endless struggle for power. The once-great realm seemed never to regain its former glory."
+  },
+  "kq3": {
+   "w": "",
+   "en": "Everything changed when King Stefan the Fifteenth came to the throne. He ended the old feuds, united the scattered lands, and gave the people back their hope."
+  },
+  "kq4": {
+   "w": "",
+   "en": "Slowly the kingdom began to heal, and its people lived once more in peace and harmony."
+  },
+  "kq5": {
+   "w": "",
+   "en": "But the peace did not last. From the depths of the Underworld, a new threat arose."
+  },
+  "kq6": {
+   "w": "",
+   "en": "Its armies broke through the ancient border wards, poured into the Upper World and seized land after land. The kingdom was surrounded, and its borders became endless battlefields."
+  },
+  "kq7": {
+   "w": "",
+   "en": "Two months later, the Underworld host fell upon one of the villages of men. The enemy outnumbered them, yet the king's soldiers did not fall back. Through their courage, men won the day."
+  },
+  "kq8": {
+   "w": "",
+   "en": "But the victory came at a terrible price. The royal army was all but destroyed."
+  },
+  "kq9": {
+   "w": "King Stefan XV",
+   "en": "One more attack, and the kingdom falls. Saddle the horses. I will find this warrior myself."
+  },
+  "kq10": {
+   "w": "",
+   "en": "Rumour spoke of a warrior at the very edge of the realm, in the frontier town of Ölland. And so the king rode out at the head of his last guard."
+  },
+  "kq11": {
+   "w": "",
+   "en": "And so began the tale of the hero who would change the fate of the Great Kingdom."
+  },
+  "ol1": {
+   "w": "",
+   "en": "At the far edge of the kingdom lay the little town of Ölland. Here, rumour said, lived the one the king was looking for."
+  },
+  "ol2": {
+   "w": "",
+   "en": "The king stepped into the tavern and looked around. Most of the guests were busy with their own affairs, and no one paid the stranger much mind."
+  },
+  "ol3": {
+   "w": "",
+   "en": "But soon his gaze fell on the darkest corner, beside the hearth. A stranger sat there, lazily turning a battered tin mug in his hand."
+  },
+  "ol4": {
+   "w": "",
+   "en": "A deep hood hid his face; an old sword rested beside him. He barely moved, yet a hidden danger could be felt in him, as if he knew more than anyone in this town."
+  },
+  "ol5": {
+   "w": "",
+   "en": "This was Kael. A warrior in black, born of an ancient line of killers. His name was known far beyond Ölland, though he never once sought glory."
+  },
+  "ol6": {
+   "w": "King Stefan XV",
+   "en": "You are Kael? They say you know more than anyone in these lands."
+  },
+  "ol7": {
+   "w": "Kael",
+   "en": "Depends on what you need, old man. If it's gold, you came for nothing. But if it's a cause... speak."
+  },
+  "ol8": {
+   "w": "King Stefan XV",
+   "en": "The Underworld is at our borders, and my army lies in the ground. I need a sword that does not break."
+  },
+  "ol9": {
+   "w": "Kael",
+   "en": "Every sword breaks, Majesty. But I'll walk your road. I'm listening."
+  },
+  "ol10": {
+   "w": "",
+   "en": "The long search had ended at last. Perhaps this very man would become the last hope of the Great Kingdom of Men."
+  }
+ }
+}

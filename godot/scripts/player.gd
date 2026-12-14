@@ -1304,6 +1304,9 @@ func _draw() -> void:
 	if swimming and not dead:
 		_draw_swim()
 		return
+	if int(Game.flags.get("prologue", 0)) == 1:
+		_draw_king()
+		return
 	var fs := 1.0 if face.x >= 0.0 else -1.0
 	# dodge afterimages
 	for g in ghosts:
@@ -1497,3 +1500,45 @@ func _crescent(c: Vector2, a0: float, a1: float, R: float, w: float, col: Color)
 func _zone() -> String:
 	return "forest" if main and (main.zone == "forest" or main.zone == "clearing") else "town"
 
+
+
+## Book I prologue: the player rides as King Stefan XV (PixelLab sprite, 3 views + mirrored west).
+var king_tex := {}
+func _draw_king() -> void:
+	if king_tex.is_empty():
+		for d in ["s", "e", "n"]:
+			king_tex[d] = load("res://assets/folk/pl_king_%s.png" % d)
+	var v := "s"
+	var fl := false
+	if absf(face.x) > absf(face.y) * 0.8:
+		v = "e"
+		fl = face.x < 0.0
+	elif face.y < 0.0:
+		v = "n"
+	var tex: Texture2D = king_tex[v]
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.35))
+	draw_circle(Vector2.ZERO, 8.0, Color(0, 0, 0, 0.35))
+	var bob := 0.0
+	var sq := 1.0
+	if moving:
+		bob = -absf(sin(t * 11.0)) * 1.5
+		sq = 1.0 + 0.04 * sin(t * 22.0)
+	elif not dead:
+		sq = 1.0 + 0.015 * sin(t * 2.3)
+	var mod := Color(1, 0.55, 0.55) if flash > 0.0 else Color.WHITE
+	if dead:
+		draw_set_transform(Vector2(0, -4), 1.45, Vector2(1, 1))
+		draw_texture(tex, Vector2(-18, -18), mod)
+		draw_set_transform(Vector2.ZERO)
+		return
+	draw_set_transform(Vector2(0, bob), 0.0, Vector2(-1.0 if fl else 1.0, sq))
+	draw_texture(tex, Vector2(-18, -35), mod)
+	draw_set_transform(Vector2.ZERO)
+	# the royal sword: a bright arc while he strikes
+	if swing > 0.0:
+		var pr := 1.0 - swing / swing_len
+		var a0 := face.angle() - 1.2
+		var a := a0 + 2.4 * clampf(pr * 1.6, 0.0, 1.0)
+		var c := Vector2(0, -14)
+		draw_line(c, c + Vector2.from_angle(a) * 20.0, Color(0.85, 0.88, 0.95), 2.0)
+		draw_arc(c, 18.0, a0, a, 10, Color(1, 0.95, 0.8, 0.5 * (1.0 - pr)), 2.0)

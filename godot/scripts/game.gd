@@ -257,6 +257,10 @@ func _ready() -> void:
 	font_big = load("res://assets/fonts/px_h9b.fnt")
 	font_serif = load("res://assets/fonts/libre-baskerville-latin-400-normal.woff")
 	font_serif_b = load("res://assets/fonts/libre-baskerville-latin-700-normal.woff")
+	# glyphs the pixel fonts lack (Ö in Ölland...) come from the serif face
+	for f in [font_s, font_m, font_h, font_big]:
+		if f:
+			f.fallbacks = [font_serif_b]
 	theme = Theme.new()
 	theme.default_font = font_s
 	theme.default_font_size = 8
@@ -283,7 +287,7 @@ func reset() -> void:
 	vig = 1; endu = 1; strn = 1; estus_max = 3; bonfire = ""; lit = {}; stain = {}; deaths = 0; chests = {}; lore_seen = {}; hints = {}; weapons = ["sword"]; weapon = "sword"; shards_bought = 0; mine_best = 0
 	inv = {"herb": 3, "bread": 2, "lantern": 1}; rings = ["", ""]; quick = "herb"; wlv = {}; buff_dmg = 0.0; buff_def = 0.0
 	discovered = {}; blessings = {"hp": 0, "st": 0, "dmg": 0}; shrines_used = {}; markers = []; waypoint = -1; dungeons_cleared = {}
-	curse = 0.0; pages = {}; flags = {}; exposure = 100.0
+	curse = 0.0; pages = {}; flags = {"prologue": 1}; exposure = 100.0
 
 func xp_next() -> int:
 	# souls needed for the next level (bought at a bonfire)
@@ -327,6 +331,9 @@ func set_quest(q: int) -> void:
 const CHAIN := ["", "butcher", "", "mirewitch", "hollowking", "demon", "regent"]
 
 func quest_text() -> Array:
+	match int(flags.get("prologue", 0)):
+		1: return ["THE KING'S SEARCH", "Find the warrior Kael in the tavern of Ölland"]
+		2: return ["THE OATH", "Ride to Stormhold and speak with King Stefan"]
 	match quest:
 		0: return ["THE TWELFTH BELL", "Speak to Elder Maren in Greenvale"]
 		1: return ["THE BUTCHER", "Hunt the Butcher in the Blackwood"]

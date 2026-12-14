@@ -7,7 +7,7 @@ const MW := 4800
 const MH := 2700
 const SF := 10.0   # world scale vs. the original 480x270 map (100x the area)
 const WORLD_FILE := "res://world/world.dat"
-const WORLD_VER := 5
+const WORLD_VER := 6
 const WORLD := Vector2(MW * T, MH * T)
 const ZN := ["town", "forest", "snow", "high", "swamp", "hollow", "desert", "japan", "lava", "sunken", "blood", "capital"]
 const ZTITLE := {"town": "GREENVALE", "forest": "BLACKWOOD FOREST", "snow": "FROSTMOURNE EXPANSE", "high": "IRONFANG HIGHLANDS",
@@ -249,6 +249,8 @@ func _ready() -> void:
 		var a2 = load("res://tests/auto2.gd").new()
 		a2.main = self
 		add_child(a2)
+	if int(Game.flags.get("prologue", 0)) in [1, 2]:
+		_prologue_setup()
 	if Game.intro_pending:
 		Game.intro_pending = false
 		_world_intro()
@@ -498,6 +500,40 @@ func _villages_and_roads() -> void:
 			hamlets.append([hc, z])
 			fire_spots.append(["h_%d" % hamlets.size(), _hamlet_name(z, hamlets.size()), Vector2(hc) * T + Vector2(8, 8) + Vector2(0, 30), z])
 			made += 1
+	_olland()
+
+## Ölland: the settlement of the Kingdom of Men that lies farthest from Stormhold - the very edge of the realm.
+## Its tavern is where the king finds Kael (Book I prologue).
+func _olland() -> void:
+	if castle_t == Vector2i.ZERO:
+		return
+	var best := Vector2i.ZERO
+	var bd := -1.0
+	var kind := ""
+	var idx := -1
+	for i in towns.size():
+		if towns[i][1] == "town" and Vector2(towns[i][0]).distance_to(Vector2(castle_t)) > bd:
+			bd = Vector2(towns[i][0]).distance_to(Vector2(castle_t)); best = towns[i][0]; kind = "t"; idx = i
+	for i in hamlets.size():
+		if hamlets[i][1] == "town" and Vector2(hamlets[i][0]).distance_to(Vector2(castle_t)) > bd:
+			bd = Vector2(hamlets[i][0]).distance_to(Vector2(castle_t)); best = hamlets[i][0]; kind = "h"; idx = i
+	if idx < 0:
+		return
+	var c: Vector2 = Vector2(best) * T + Vector2(8, 8)
+	if kind == "t":
+		towns[idx][2] = "Ölland"
+	for f in fire_spots:
+		if (kind == "t" and f[0] == "t_%d" % (idx + 1)) or (kind == "h" and f[0] == "h_%d" % (idx + 1)):
+			f[1] = "Ölland"
+	# the tavern: the house closest to the square
+	var th: Node = null
+	var hd := 1e9
+	for h in houses:
+		if is_instance_valid(h) and h.global_position.distance_to(c) < hd:
+			hd = h.global_position.distance_to(c); th = h
+	if th == null:
+		return
+	villages["town"]["olland"] = {"c": c, "door": th.door_pos(), "hp": th.global_position, "w": th.w, "h": th.h}
 
 var hamlets: Array = []
 const HN_A := ["Ash", "Brook", "Crow", "Dun", "Elm", "Fen", "Grey", "Hollow", "Iron", "Kings", "Lark", "Mill", "North", "Oak", "Pine", "Raven", "Stone", "Thorn", "Wolf", "Yew"]
@@ -782,6 +818,9 @@ func _near_royal() -> Node:
 
 func _talk_royal(r: Node) -> void:
 	var nm: String = r.npc_name
+	if nm == "King Stefan XV" and _pg() == 2 and r != tavern_king:
+		_oath()
+		return
 	r.fs = 1.0 if player.global_position.x >= r.global_position.x else -1.0
 	if COURT_TALK.has(nm):
 		hud.dialogue(COURT_TALK[nm])
@@ -791,6 +830,155 @@ func _talk_royal(r: Node) -> void:
 			"The Marshal drills us till dark. Not that it helped at the village...", "They say the knight Kael rides for the king now.",
 			"Stormhold has never fallen. Never."]
 		hud.dialogue([[nm, say[absi(hash(str(r.get_instance_id()) + str(Time.get_ticks_msec() / 4000))) % say.size()], pk]])
+
+# ---------------------------------------------------------------- Book I prologue: the King's Search
+## 1: you play King Stefan XV riding with his guard to Ölland  ->  tavern scene  ->
+## 2: you are Kael, ride to Stormhold and swear to the king  ->  3: the story goes on (Elder Maren...).
+## While 1 and 2 last, the road ends at the borders of the Kingdom of Men.
+var escort: Array = []
+var tavern: Node2D = null
+var tavern_king: Node = null
+var pro_ok := Vector2.ZERO
+var pro_warn := 0.0
+var cine_on := false
+const ESCORT := [Vector2(-18, 16), Vector2(18, 16), Vector2(-26, 34), Vector2(26, 34)]
+
+func _pg() -> int:
+	return int(Game.flags.get("prologue", 0))
+
+func _prologue_setup() -> void:
+	if villages.town.has("olland") and tavern == null:
+		tavern = preload("res://scripts/tavern_sign.gd").new()
+		tavern.position = villages.town.olland.door
+		tavern.house_w = float(villages.town.olland.w)
+		ents.add_child(tavern)
+	if _pg() == 1:
+		if royals.size() > 0:
+			royals[0].visible = false        # the king is out on the road: you are him
+		var vl: Array = []
+		for i in ESCORT.size():
+			var e := preload("res://scripts/villager.gd").new()
+			e.setup({"model": "guard", "wpn": "none", "s": 1.0}, player.global_position + ESCORT[i], player.global_position + ESCORT[i])
+			e.npc_name = "Royal Guard"
+			e.speed = 70.0
+			e.group = vl
+			vl.append(e)
+			ents.add_child(e)
+			escort.append(e)
+	pro_ok = player.global_position
+
+func _prologue_start() -> void:
+	if villages.town.has("castle"):
+		player.global_position = villages.town.castle + Castle.GATE + Vector2(0, 60)
+		player.face = Vector2.DOWN
+		for i in escort.size():
+			escort[i].global_position = player.global_position + ESCORT[i]
+	pro_ok = player.global_position
+	hud.zone_banner("THE KING'S SEARCH", "Ride to Ölland, at the edge of the kingdom")
+	get_tree().create_timer(4.0).timeout.connect(func():
+		if is_instance_valid(hud):
+			hud.dialogue([["Royal Guard", "The horses are ready, Majesty. Ölland lies at the very edge of the kingdom - far to the frontier.", "pl_guard"],
+				["King Stefan XV", "Then we ride. If this Kael is half of what they say, he is worth the road.", "pl_king"]]))
+
+func _prologue_tick(dt: float) -> void:
+	var pg := _pg()
+	if pg != 1 and pg != 2:
+		return
+	if cine_on or not is_instance_valid(player):
+		return
+	# the escort rides in formation behind the king
+	if pg == 1:
+		var back: Vector2 = -player.face.normalized() if player.face.length() > 0.1 else Vector2.UP
+		var side := Vector2(-back.y, back.x)
+		for i in escort.size():
+			var e: Node2D = escort[i]
+			if not is_instance_valid(e):
+				continue
+			var off: Vector2 = ESCORT[i]
+			var want: Vector2 = player.global_position + side * off.x + back * off.y
+			if e.global_position.distance_to(want) > 230.0:
+				e.global_position = want
+			e.home = want
+			e.target = want
+			e.wait = 0.0
+			e.speed = 95.0 if e.global_position.distance_to(want) > 24.0 else 45.0
+	# the borders of the kingdom
+	pro_warn = maxf(0.0, pro_warn - dt)
+	if inside == null and mine == null:
+		if zone_at(player.global_position) != "town":
+			player.global_position = pro_ok
+			player.velocity = Vector2.ZERO
+			if pro_warn <= 0.0:
+				pro_warn = 3.0
+				hud.toast("THE BORDER · " + ("Your road lies within the kingdom, Majesty." if pg == 1 else "First, Stormhold: the king awaits your oath."))
+		else:
+			pro_ok = player.global_position
+	# the tavern door
+	if pg == 1 and tavern and player.global_position.distance_to(tavern.position) < 22.0:
+		_olland_scene()
+
+func _olland_scene() -> void:
+	cine_on = true
+	player.velocity = Vector2.ZERO
+	player.process_mode = Node.PROCESS_MODE_DISABLED
+	hud.visible = false
+	hud.process_mode = Node.PROCESS_MODE_DISABLED
+	var layer := CanvasLayer.new()
+	layer.layer = 60
+	add_child(layer)
+	var c = preload("res://scripts/intro.gd").new()
+	c.steps = c.OLLAND
+	c.overlay = true
+	c.finished.connect(func():
+		layer.queue_free()
+		_olland_done())
+	layer.add_child(c)
+
+func _olland_done() -> void:
+	cine_on = false
+	Game.flags["prologue"] = 2
+	for e in escort:
+		if is_instance_valid(e):
+			e.queue_free()
+	escort.clear()
+	var door: Vector2 = tavern.position
+	player.global_position = door + Vector2(0, 20)
+	player.face = Vector2.DOWN
+	player.process_mode = Node.PROCESS_MODE_INHERIT
+	player.queue_redraw()
+	hud.visible = true
+	hud.process_mode = Node.PROCESS_MODE_INHERIT
+	pro_ok = player.global_position
+	# the king waits outside a moment before riding ahead
+	tavern_king = preload("res://scripts/villager.gd").new()
+	tavern_king.setup({"model": "king", "wpn": "none", "s": 1.0}, door + Vector2(30, 26), door + Vector2(30, 26))
+	tavern_king.npc_name = "King Stefan XV"
+	tavern_king.speed = 0.0
+	tavern_king.group = [tavern_king]
+	ents.add_child(tavern_king)
+	if royals.size() > 0:
+		royals[0].visible = true
+	Music.play_theme(zone_at(player.global_position))
+	hud.zone_banner("ÖLLAND", "Kael · the Black Warrior")
+	Game.quest_changed.emit()
+	get_tree().create_timer(2.2).timeout.connect(func():
+		hud.dialogue([["King Stefan XV", "I ride ahead to Stormhold tonight. Follow me there, Kael, and swear your sword before my court.", "pl_king"],
+			["Kael", "Keep the gate open, old man. I'll be there.", "hero"]], func():
+				if is_instance_valid(tavern_king):
+					var tw := create_tween()
+					tw.tween_property(tavern_king, "modulate:a", 0.0, 1.5)
+					tw.tween_callback(tavern_king.queue_free)))
+
+## Kael kneels before King Stefan at Stormhold: the prologue ends, the realm opens.
+func _oath() -> void:
+	hud.dialogue([["King Stefan XV", "You came. Good. My court doubted a sword for hire would cross the whole kingdom for an old king.", "pl_king"],
+		["Kael", "I'm not for hire. Tell me where the rot begins.", "hero"],
+		["King Stefan XV", "Then kneel, Kael of Ölland, and rise as the Crown's own knight. Speak with Elder Maren in Greenvale - she has watched the Underworld longer than any of us.", "pl_king"],
+		["Lord Marshal Varic", "The border roads are yours now, knight. Go.", "pl_general"]], func():
+			Game.flags["prologue"] = 3
+			Game.set_quest(0)
+			hud.zone_banner("KNIGHT OF THE CROWN", "The roads of the world lie open")
+			Sfx.play("bell"))
 
 # ---------------------------------------------------------------- set dressing
 func _place(kind: String, pos: Vector2, s: int, z: String) -> Node:
@@ -2177,6 +2365,11 @@ func zone_title() -> String:
 	return ZTITLE.get(zone, "")
 
 func quest_target() -> Vector2:
+	var pg := int(Game.flags.get("prologue", 0))
+	if pg == 1 and villages.town.has("olland"):
+		return villages.town.olland.door
+	if pg == 2 and villages.town.has("castle"):
+		return villages.town.castle + Castle.THRONE + Vector2(0, 30)
 	var q := Game.quest
 	if q == 0 or q == 2:
 		return elder.global_position
@@ -2211,6 +2404,7 @@ func boss_killed(kind: String) -> void:
 		hud.zone_banner("THE CURSE IS BROKEN", "Valdoria is free")
 
 func _process(dt: float) -> void:
+	_prologue_tick(dt)
 	var real_dt := dt / maxf(0.05, Engine.time_scale)
 	shake_amt = maxf(0.0, shake_amt - real_dt * 20.0)
 	hurt_k = maxf(0.0, hurt_k - real_dt * 2.5)
@@ -2493,6 +2687,9 @@ func _process(dt: float) -> void:
 var intro_walk := false
 
 func _world_intro() -> void:
+	if int(Game.flags.get("prologue", 0)) == 1:
+		_prologue_start()
+		return
 	# Book One opens on the kingdom itself; the old 'father's ring' scene with the elder is retired
 	hud.zone_banner("GREENVALE", Voice.line("w0")[1])
 	return
@@ -3482,7 +3679,10 @@ func _extras() -> void:
 	for tw in towns:
 		pois.append([Vector2(tw[0]) * T, tw[2], "town"])
 	for i in hamlets.size():
-		pois.append([Vector2(hamlets[i][0]) * T, _hamlet_name(hamlets[i][1], i + 1), "hamlet"])
+		var hn := _hamlet_name(hamlets[i][1], i + 1)
+		if villages.town.has("olland") and Vector2(hamlets[i][0]).distance_to(villages.town.olland.c / T) < 3.0:
+			hn = "Ölland"
+		pois.append([Vector2(hamlets[i][0]) * T, hn, "hamlet"])
 	for z in lairs:
 		pois.append([lairs[z], LAIR_FIRE[z], "lair"])
 	for m in mines:

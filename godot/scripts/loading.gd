@@ -22,16 +22,16 @@ var order: Array = []
 # kind "full": [kind, image, focus(uv), zoom-from, zoom-to, lore]
 # kind "panels": [kind, [[image, focus, card_boss_or_empty, name, epithet], ...], lore]
 const SHOTS := [
-	["full", "s1", Vector2(0.62, 0.42), 1.0, 0.82, "Twelve bells once rang over Valdoria. Now only one remains."],
-	["panels", [["s3", Vector2(0.5, 0.5), "", "", ""], ["s2", Vector2(0.5, 0.45), "hollowking", "THE HOLLOW KING", "He who drank the Heart"], ["s9", Vector2(0.45, 0.5), "", "", ""]],
-		"The ritual broke the sun. The kingdom broke with it."],
-	["full", "s2", Vector2(0.55, 0.38), 0.95, 0.78, "Beneath the capital, the Heart still beats - and it is hungry."],
-	["panels", [["s5", Vector2(0.4, 0.5), "", "", ""], ["s3", Vector2(0.3, 0.7), "mirewitch", "THE MIRE WITCH", "Mother of the drowned"], ["menu_bg", Vector2(0.7, 0.45), "", "", ""]],
-		"Every wound in the land has a keeper. Every keeper, a price."],
-	["full", "s9", Vector2(0.42, 0.45), 1.0, 0.8, "Kael of Greenvale. The last bell-keeper's son."],
-	["panels", [["s2", Vector2(0.2, 0.6), "butcher", "THE BUTCHER", "Hook and cleaver"], ["s3", Vector2(0.75, 0.3), "demon", "THE ASHEN KING", "Crowned in cinders"], ["s1", Vector2(0.8, 0.4), "regent", "THE BLOOD KING", "The throne remembers"]],
+	["full", "k_land", Vector2(0.62, 0.42), 1.0, 0.82, "The Great Kingdom of Men. Four crowns rule this world - and they hate one another."],
+	["panels", [["k_deep", Vector2(0.5, 0.5), "", "", ""], ["k_breach", Vector2(0.5, 0.45), "hollowking", "THE HOLLOW KING", "Herald of the Underworld"], ["u1", Vector2(0.45, 0.5), "", "", ""]],
+		"The Underworld broke the ancient wards. Every border became a battlefield."],
+	["full", "u2", Vector2(0.5, 0.4), 0.95, 0.8, "King Stefan XV ended the feuds of the noble houses. Now he must save what he built."],
+	["panels", [["o_hall", Vector2(0.4, 0.5), "", "", ""], ["o_kael", Vector2(0.7, 0.4), "", "", ""], ["o_hood", Vector2(0.5, 0.4), "", "", ""]],
+		"In a tavern at the very edge of the realm sits a man in black. They call him Kael."],
+	["full", "o_ride", Vector2(0.66, 0.5), 1.0, 0.8, "Forest, sand and snow: the other kingdoms fear the dark - and despise the kingdom of men."],
+	["panels", [["k_cost", Vector2(0.4, 0.6), "butcher", "THE BUTCHER", "Hook and cleaver"], ["k_strife", Vector2(0.6, 0.4), "demon", "THE ASHEN KING", "Crowned in cinders"], ["k_council", Vector2(0.5, 0.4), "regent", "THE BLOOD KING", "The throne remembers"]],
 		"Rest at the bonfires. Die, and the dead rise with you."],
-	["full", "s5", Vector2(0.5, 0.42), 0.92, 0.78, "A king who wept for his queen, and bargained for her breath."],
+	["full", "o_olland", Vector2(0.5, 0.45), 0.95, 0.8, "Ölland, the last town before the wilds. Its lanterns still burn."],
 ]
 
 class Cards extends Node2D:
@@ -45,8 +45,11 @@ func _ready() -> void:
 	w.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	w.content_scale_size = Vector2i(1920, 1080)
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	for k in ["s1", "s2", "s3", "s5", "s9"]:
-		tex[k] = load("res://assets/cine/%s.jpg" % k)
+	for k in ["k_land", "k_deep", "k_breach", "u1", "u2", "o_hall", "o_kael", "o_hood", "o_ride", "k_cost", "k_strife", "k_council", "o_olland"]:
+		if ResourceLoader.exists("res://assets/cine/%s.jpg" % k):
+			tex[k] = load("res://assets/cine/%s.jpg" % k)
+		else:
+			tex[k] = load("res://assets/cine/u1.jpg")
 	tex["menu_bg"] = load("res://assets/art/menu_bg.png")
 	tex["crest"] = load("res://assets/art/crest.png")
 	for b in ["hollowking", "mirewitch", "butcher", "demon", "regent"]:
