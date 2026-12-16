@@ -12,7 +12,10 @@ uniform vec2 player = vec2(-9999.0);   // tall grass bends away from the player'
 uniform float grass = 1.0;
 uniform float wet = 0.0;              // Crimson Hollow: rain-slick cobbles
 uniform float night_k = 0.0;          // blood-moon glints on water at night
-uniform vec3 amb = vec3(1.0);         // current CanvasModulate colour: glowing lava divides it out so it burns at night
+uniform vec3 amb = vec3(1.0);
+uniform float s_aut = 0.0;            // seasons: autumn / winter snow / spring, only in the temperate lands
+uniform float s_snow = 0.0;
+uniform float s_spr = 0.0;         // current CanvasModulate colour: glowing lava divides it out so it burns at night
              // tall-grass volume (0 = off, for weak GPUs)
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -387,6 +390,42 @@ void fragment() {
 			vec4 tg = tall_grass(px, SCREEN_UV * vec2(480.0, 270.0), zone);
 			if (tg.a > 0.0) c = tg.rgb;
 			else if (is_grassy(id)) c *= 0.92;   // the earth between the blades sits in their shade
+		}
+		// ---- seasons (temperate zones only)
+		bool temper = zone == 0 || zone == 1 || zone == 3 || zone == 4 || zone == 7 || zone == 11;
+		if (temper && !is_water(id) && (s_aut + s_snow + s_spr) > 0.001) {
+			float lum = dot(c, vec3(0.3, 0.59, 0.11));
+			if (s_aut > 0.0) {
+				if (is_grassy(id)) c = mix(c, vec3(1.0, 0.72, 0.36) * lum * 1.75, s_aut * 0.62);
+				// fallen leaves: little orange, red and gold flecks, thicker under the woods
+				float lf = hash(floor(px / 2.0) + 3.7);
+				if (lf > 0.955 - (zone == 1 ? 0.04 : 0.0)) {
+					float hv = hash(floor(px / 2.0) + 9.1);
+					vec3 leafc = hv < 0.4 ? vec3(0.86, 0.42, 0.12) : (hv < 0.7 ? vec3(0.66, 0.18, 0.1) : vec3(0.88, 0.7, 0.22));
+					c = mix(c, leafc, s_aut * 0.9);
+				}
+			}
+			if (s_spr > 0.0 && is_grassy(id)) {
+				c = mix(c, c * vec3(0.92, 1.2, 0.86) + vec3(0.0, 0.025, 0.0), s_spr);
+				// wildflowers everywhere: pink, white, yellow and blue dots in clumps
+				float clump = vnoise(px * 0.04 + 11.0);
+				float fl = hash(floor(px / 2.0) + 17.3);
+				if (fl > 0.985 - clump * 0.05) {
+					float hv = hash(floor(px / 2.0) + 4.4);
+					vec3 fc = hv < 0.3 ? vec3(1.0, 0.62, 0.8) : (hv < 0.55 ? vec3(1.0, 0.97, 0.9) : (hv < 0.8 ? vec3(1.0, 0.88, 0.3) : vec3(0.55, 0.7, 1.0)));
+					c = mix(c, fc, s_spr);
+				}
+			}
+			if (s_snow > 0.0) {
+				// drifts: deep snow on the meadows, trodden slush on the roads
+				float cov = vnoise(px * 0.025) * 0.55 + vnoise(px * 0.11) * 0.3 + vnoise(px * 0.5) * 0.15;
+				cov = smoothstep(0.62 - s_snow * 0.62, 0.78 - s_snow * 0.5, cov);
+				if (is_path(id)) cov *= 0.55;
+				vec3 snowc = vec3(0.86, 0.9, 0.98) * (0.9 + 0.1 * vnoise(px * 0.3));
+				snowc = mix(snowc, snowc * vec3(0.78, 0.84, 0.98), 0.5 * vnoise(px * 0.07 + 5.0));   // cold blue hollows
+				if (hash(floor(px) + floor(TIME * 0.7)) > 0.997) snowc += vec3(0.25);              // glitter
+				c = mix(c, snowc, cov * smoothstep(0.0, 0.6, s_snow));
+			}
 		}
 		// ---- level edges outside the cliff faces
 		if (!is_water(id)) {

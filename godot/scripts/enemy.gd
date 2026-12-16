@@ -112,7 +112,7 @@ class Bolt extends Node2D:
 		draw_circle(Vector2.ZERO, 1.2, Color.WHITE)
 
 func height() -> float:
-	if ai_tex: return float(ai_tex.get_height()) - 2.0
+	if ai_tex: return (float(ai_tex.get_height()) - 2.0) * float(Pd.get("big", 1.0))
 	return float(tex.get_height()) if tex else mob_h
 
 var Pd: Dictionary = {}
@@ -145,10 +145,10 @@ const BOSS_LINES := {
 ## Monsters drawn from AI-generated pixel art (ElevenLabs / Seedream renders cut by tools/ai_sprites.py)
 const AI8 := {"skel": "skel", "orc": "orc", "goblin": "goblin", "knight": "knight", "troll": "troll", "ghoul": "ghoul", "witch": "witch", "imp": "imp",
 	"wolf": "wolf", "boar": "boar", "bear": "bear", "polarbear": "polarbear", "spider": "spider", "wraith": "wraith", "banshee": "banshee",
-	"fiend": "fiend", "inquisitor": "inquisitor"}
+	"fiend": "fiend", "inquisitor": "inquisitor", "broodmother": "spider"}
 ## puppet gait per body: [hip (0..1 from the top), stride, lift, bob]; ghosts have no legs and drift
 const AI8P := {"wolf": [0.58, 2.2, 1.6, 0.8], "boar": [0.62, 1.8, 1.2, 0.7], "bear": [0.6, 2.0, 1.4, 1.0], "polarbear": [0.6, 2.0, 1.4, 1.0],
-	"spider": [0.45, 1.6, 1.0, 0.4], "wraith": [1.0, 0.0, 0.0, 0.0], "banshee": [1.0, 0.0, 0.0, 0.0]}
+	"spider": [0.45, 1.6, 1.0, 0.4], "broodmother": [0.45, 1.8, 1.2, 0.5], "wraith": [1.0, 0.0, 0.0, 0.0], "banshee": [1.0, 0.0, 0.0, 0.0]}
 var ai_tex: Texture2D = null
 const HUMAN8 := ["bandit", "rogue", "thug", "pirate", "drowned"]   # plain humans: drawn with the 8-bit villager sheets
 const MOBS := {
@@ -172,6 +172,7 @@ const MOBS := {
 	"bear": ["Bear", 120, 46, 17, 0.65, 45, 20, {"rig": "quad", "L": 26, "H": 17, "body": "6a4024", "dark": "3a2010", "light": "8a5a32", "belly": "5a3418", "head": "bear", "hump": 1, "lw": 4.5, "muzzle": "a87b46"}],
 	"polarbear": ["Ice Bear", 140, 44, 19, 0.65, 52, 22, {"rig": "quad", "L": 28, "H": 18, "body": "d3e0e8", "dark": "8aa0b0", "light": "f4f8fb", "belly": "b8c8d4", "head": "bear", "hump": 1, "lw": 4.8, "muzzle": "eaf3f7", "paw": "5a6a78", "eye": "0e161d"}],
 	"spider": ["Grave Spider", 26, 76, 6, 0.28, 14, 10, {"rig": "spider", "body": "3a2e3a", "dark": "1e161e", "mark": "a02a2a"}],
+	"broodmother": ["Night Broodmother", 220, 70, 16, 0.42, 90, 22, {"rig": "spider", "body": "2a1e2e", "dark": "120a14", "mark": "c02a3a", "big": 2.2}],
 	"wraith": ["Wraith", 42, 52, 10, 0.5, 28, 26, {"rig": "wraith", "body": "4a5262", "eye": "cfe6ff", "wisp": "8f9ab4"}],
 	"banshee": ["Banshee", 50, 56, 12, 0.5, 32, 28, {"rig": "wraith", "body": "7a72a4", "eye": "ffffff", "wisp": "b8aee0", "hair": "d8d0f0"}]}
 # which creatures haunt each biome
@@ -210,6 +211,8 @@ func setup(k: String, pos: Vector2, zone := "forest", lv := 1) -> void:
 		quad = Pd.get("rig", "hum") != "hum"
 		reach = 22.0 if mob_h > 25 else 17.0
 		rad = 7.0 if mob_h > 25 else 5.5
+		if Pd.has("big"):
+			reach = 30.0; rad = 11.0; aggro_r = 170.0
 		if kind in ["wraith", "banshee"]: ghost = true
 	else:
 		var rng := RandomNumberGenerator.new()
@@ -267,6 +270,11 @@ func _ready() -> void:
 	col.position = Vector2(0, -2)
 	add_child(col)
 	t = randf() * 10.0
+	if kind == "broodmother":
+		# eight red eyes that glow in the dark woods
+		var eye := Game.light(Color(1.0, 0.15, 0.1), 0.9, 0.55)
+		eye.position = Vector2(0, -14)
+		add_child(eye)
 
 func _physics_process(dt: float) -> void:
 	t += dt
@@ -764,10 +772,16 @@ func _draw() -> void:
 				ai_tex = load("res://assets/sprites/ai/%s.png" % AI8[kind])
 			var gp: Array = AI8P.get(kind, [0.62, 1.6, 1.3, 1.0])
 			var drift := sin(t * 2.0) * 2.0 - 3.0 if kind in ["wraith", "banshee"] else 0.0
-			draw_set_transform_matrix(bx * Transform2D(0.0, Vector2(0, round(drift))))
+			var bg := float(Pd.get("big", 1.0))
+			draw_set_transform_matrix(bx * Transform2D(0.0, Vector2(bg, bg), 0.0, Vector2(0, round(drift))))
 			Puppet.draw(self, ai_tex, _merge(A, {"ph": ph + float(A.get("ph", 0.0)), "mv": (velocity.length() > 8.0 and not dead) or A.has("mv"), "stride": gp[1], "lift": gp[2], "hip": gp[0],
 				"bob": gp[3], "br": round(sin(t * 2.2) * 0.6), "lean": lean, "mod": mod, "head": 0.25}))
 			_draw_anim_fx(A)
+			if kind == "broodmother" and not dead:
+				var ey := -height() * 0.55
+				for ei in 4:
+					var ex := -4.5 + ei * 3.0
+					draw_rect(Rect2(Vector2(ex * fs, ey + (1.0 if ei in [0, 3] else 0.0)), Vector2(1.5, 1.5)), Color(1.0, 0.2, 0.15))
 		elif MOBS.has(kind) and not (Game.hero8 and kind in HUMAN8):
 			VillArt.creature(self, AA, kind, Pd, 1.0, flash > 0.0, bx)
 		elif Game.hero8 and not quad:

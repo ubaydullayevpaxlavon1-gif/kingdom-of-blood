@@ -251,6 +251,8 @@ func _ready() -> void:
 		add_child(a2)
 	if int(Game.flags.get("prologue", 0)) in [1, 2]:
 		_prologue_setup()
+	_lamplighter_setup()
+	_rift_setup()
 	if Game.intro_pending:
 		Game.intro_pending = false
 		_world_intro()
@@ -979,6 +981,192 @@ func _oath() -> void:
 			Game.set_quest(0)
 			hud.zone_banner("KNIGHT OF THE CROWN", "The roads of the world lie open")
 			Sfx.play("bell"))
+
+# ---------------------------------------------------------------- SEASONS (NOSTRA-style: same map, new render)
+## Each season lasts SEASON_DAYS in-game days: summer -> autumn -> winter -> spring. The trees, roofs, grass and
+## ground of the temperate lands are re-tinted by their shaders; winter brings snow on every upward edge and
+## gentle snowfall, autumn falling leaves, spring blossoms. Nothing on the map is repainted.
+const SEASON_DAYS := 3.0
+const SEASONS := ["Summer", "Autumn", "Winter", "Spring"]
+var sea := Vector3.ZERO      # x = autumn, y = snow, z = spring (0..1, eased)
+var sea_force := -1.0        # tests / debug: a fixed season position 0..4
+
+func season_pos() -> float:
+	if sea_force >= 0.0:
+		return sea_force
+	return fmod(((Game.day - 1) + Game.tod) / SEASON_DAYS, 4.0)
+
+func season_name() -> String:
+	return SEASONS[int(season_pos()) % 4]
+
+func _season_update(dt: float) -> void:
+	var p := season_pos()
+	var f := fmod(p, 1.0)
+	var i := int(p) % 4
+	# the first sixth of a season blends in from the previous one
+	var k := smoothstep(0.0, 0.17, f)
+	var w := [0.0, 0.0, 0.0, 0.0]
+	w[i] = k
+	w[(i + 3) % 4] = 1.0 - k
+	var want := Vector3(w[1], w[2], w[3])
+	sea = sea.lerp(want, minf(1.0, dt * 0.8)) if sea_force < 0.0 else want
+	var temp := zone in ["town", "forest", "high", "swamp", "japan", "capital"] and inside == null and mine == null
+	if floor_mat:
+		floor_mat.set_shader_parameter("s_aut", sea.x)
+		floor_mat.set_shader_parameter("s_snow", sea.y)
+		floor_mat.set_shader_parameter("s_spr", sea.z)
+	var PR = preload("res://scripts/props.gd")
+	for m in [PR.sway_mat, PR.sway_mat2, PR.house_mat]:
+		if m:
+			m.set_shader_parameter("s_aut", sea.x)
+			m.set_shader_parameter("s_snow", sea.y)
+			m.set_shader_parameter("s_spr", sea.z)
+			if not (m.get_shader_parameter("stiles") is Vector2 and m.get_shader_parameter("stiles") != Vector2.ZERO) and floor_mat:
+				m.set_shader_parameter("smap", floor_mat.get_shader_parameter("mat_map"))
+				m.set_shader_parameter("stiles", Vector2(MW, MH))
+	var TG = preload("res://scripts/tall_grass.gd")
+	if TG.mat:
+		TG.mat.set_shader_parameter("s_aut", sea.x if temp else 0.0)
+		TG.mat.set_shader_parameter("s_snow", sea.y if temp else 0.0)
+		TG.mat.set_shader_parameter("s_spr", sea.z if temp else 0.0)
+	# water mirrors: the post pass needs the world material map once
+	var pm: ShaderMaterial = post.material
+	if not (pm.get_shader_parameter("wtiles") is Vector2 and pm.get_shader_parameter("wtiles") != Vector2.ZERO) and floor_mat:
+		pm.set_shader_parameter("wmap", floor_mat.get_shader_parameter("mat_map"))
+		pm.set_shader_parameter("wtiles", Vector2(MW, MH))
+	pm.set_shader_parameter("refl", 0.0 if (inside or mine) else 1.0 - sea.y * 0.7)   # frozen-ish winter water mirrors less
+
+# ---------------------------------------------------------------- living world (NOSTRA ideas)
+## Old Tobin, the lamplighter of Greenvale: at dusk he walks his round with a lantern and the lamps
+## of the square light up one by one behind him. At dawn they go dark again.
+var tobin: Node = null
+var tobin_route: Array = []
+var tobin_i := 0
+var tobin_ff := 0.0
+func _lamplighter_setup() -> void:
+	if not villages.has("town"):
+		return
+	var c: Vector2 = villages.town.c
+	for sp in specs:
+		if sp[0] == "p" and sp[1] == "lamp" and (sp[2] as Vector2).distance_to(c) < 650.0:
+			tobin_route.append(sp[2])
+	if tobin_route.is_empty():
+		return
+	tobin_route.sort_custom(func(a, b): return (a - c).angle() < (b - c).angle())
+	var PR = preload("res://scripts/props.gd")
+	for p in tobin_route:
+		PR.lamp_ctl[Vector2i((p as Vector2).round())] = true
+	tobin = preload("res://scripts/villager.gd").new()
+	tobin.setup(VillArt.look(rng, "idler", {}, "town"), tobin_route[0] + Vector2(0, 14), tobin_route[0] + Vector2(0, 14))
+	tobin.npc_name = "Old Tobin"
+	tobin.speed = 30.0
+	tobin.group = [tobin]
+	ents.add_child(tobin)
+	var ll := Game.light(Color(1.0, 0.75, 0.4), 0.0, 0.7)
+	ll.position = Vector2(7, -14)
+	ll.name = "Lantern"
+	tobin.add_child(ll)
+
+func _lamplighter_tick(dt: float) -> void:
+	if tobin == null or not is_instance_valid(tobin):
+		return
+	var PR = preload("res://scripts/props.gd")
+	var tod := Game.tod
+	var evening := tod > 0.72 or tod < 0.24
+	var lt: PointLight2D = tobin.get_node_or_null("Lantern")
+	if lt:
+		lt.energy = Game.night() * 0.9 * (0.9 + 0.1 * sin(Time.get_ticks_msec() * 0.01))
+	if not evening:
+		if tobin_i != 0 or not PR.lamp_lit.is_empty():
+			tobin_i = 0
+			PR.lamp_lit.clear()
+		return
+	if tobin_i >= tobin_route.size():
+		return
+	var goal: Vector2 = tobin_route[tobin_i] + Vector2(0, 8)
+	var far: bool = tobin.global_position.distance_to(player.global_position) > 420.0
+	if far:
+		# nobody is watching: his round goes on all the same
+		tobin_ff += dt
+		if tobin_ff > 2.5:
+			tobin_ff = 0.0
+			tobin.global_position = goal
+	tobin.home = goal
+	tobin.target = goal
+	tobin.wait = 0.0
+	if tobin.global_position.distance_to(goal) < 9.0:
+		PR.lamp_lit[Vector2i((tobin_route[tobin_i] as Vector2).round())] = 1.0
+		if not far:
+			sparks(tobin_route[tobin_i] + Vector2(0, -27), 6)
+		tobin_i += 1
+
+## The Night Broodmother: a giant spider that only hunts Blackwood after dark and is gone by dawn.
+var brood: Node = null
+var brood_cd := 40.0
+func _brood_tick(dt: float) -> void:
+	var n := Game.night()
+	if is_instance_valid(brood):
+		if n < 0.2 and not brood.dead:
+			brood.queue_free()       # dawn: back into the deep woods
+			brood = null
+		return
+	if zone != "forest" or inside or mine or cine_on:
+		return
+	brood_cd -= dt
+	if n < 0.6 or brood_cd > 0.0:
+		return
+	brood_cd = 160.0
+	for k in 12:
+		var p: Vector2 = player.global_position + Vector2.from_angle(randf() * TAU) * randf_range(230.0, 300.0)
+		var tp := Vector2i(p / T)
+		if tp.x < 1 or tp.y < 1 or tp.x >= MW - 1 or tp.y >= MH - 1: continue
+		if blocked[tp.y * MW + tp.x] == 2 or mat[tp.y * MW + tp.x] >= 17: continue
+		if zone_at(p) != "forest": continue
+		var e := preload("res://scripts/enemy.gd").new()
+		e.setup("broodmother", p, "forest", ZLV["forest"] + 2)
+		ents.add_child(e)
+		brood = e
+		hud.toast("Something huge skitters in the dark between the trees...")
+		Sfx.play("heavy")
+		return
+
+## The Rift Colossus waits at a torn clearing deep in Blackwood (spawned when you come near).
+var colossus: Node = null
+var rift_pos := Vector2.ZERO
+func _rift_setup() -> void:
+	if not villages.has("forest"):
+		return
+	var c: Vector2 = villages.forest.c
+	for r in range(40, 120, 4):
+		for a in 16:
+			var tp := Vector2i((c / T + Vector2.from_angle(TAU * a / 16.0 + 0.4) * r).floor())
+			if tp.x < 6 or tp.y < 6 or tp.x >= MW - 6 or tp.y >= MH - 6: continue
+			var ok := true
+			for y in range(-4, 5):
+				for x in range(-5, 6):
+					var k := (tp.y + y) * MW + tp.x + x
+					if blocked[k] == 2 or mat[k] >= 17 or ZN[zmap[k]] != "forest":
+						ok = false
+			if ok:
+				rift_pos = Vector2(tp) * T + Vector2(8, 8)
+				pois.append([rift_pos, "The Rift", "rift"])
+				var dec := preload("res://scripts/rift_site.gd").new()
+				dec.position = rift_pos
+				ents.add_child(dec)
+				return
+
+func _rift_tick() -> void:
+	if rift_pos == Vector2.ZERO or Game.bosses.has("colossus") or inside or mine:
+		return
+	var d := player.global_position.distance_to(rift_pos)
+	if colossus == null or not is_instance_valid(colossus):
+		if d < 420.0:
+			colossus = preload("res://scripts/world_boss.gd").new()
+			colossus.setup_wb(rift_pos)
+			ents.add_child(colossus)
+	elif d > 900.0 and not colossus.dead:
+		colossus.queue_free()
+		colossus = null
 
 # ---------------------------------------------------------------- set dressing
 func _place(kind: String, pos: Vector2, s: int, z: String) -> Node:
@@ -2405,6 +2593,11 @@ func boss_killed(kind: String) -> void:
 
 func _process(dt: float) -> void:
 	_prologue_tick(dt)
+	_season_update(dt)
+	if is_instance_valid(player) and not cine_on:
+		_lamplighter_tick(dt)
+		_brood_tick(dt)
+		_rift_tick()
 	var real_dt := dt / maxf(0.05, Engine.time_scale)
 	shake_amt = maxf(0.0, shake_amt - real_dt * 20.0)
 	hurt_k = maxf(0.0, hurt_k - real_dt * 2.5)
@@ -2784,7 +2977,13 @@ func _wx_update(dt: float) -> void:
 	elif z == "desert": precip = "dust"
 	elif z in ["lava", "hollow"]: precip = ""
 	elif z == "blood": precip = "ash"
-	var amb: Dictionary = {"forest": {"redleaves": 0.7, "leaves": 0.15}, "swamp": {"redleaves": 0.15}, "town": {"redleaves": 0.08}, "japan": {"petals": 0.7}, "lava": {"embers": 0.8, "ash": 0.6}, "blood": {"embers": 0.4, "ash": 0.3}}.get(z, {})
+	var amb: Dictionary = {"forest": {"redleaves": 0.7, "leaves": 0.15}, "swamp": {"redleaves": 0.15}, "town": {"redleaves": 0.08}, "japan": {"petals": 0.7}, "lava": {"embers": 0.8, "ash": 0.6}, "blood": {"embers": 0.4, "ash": 0.3}}.get(z, {}).duplicate()
+	if z in ["town", "forest", "high", "swamp", "japan", "capital"]:
+		if sea.y > 0.4:
+			precip = "snow"                                   # winter: rain falls as snow
+			amb["snow"] = maxf(amb.get("snow", 0.0), 0.3 * sea.y)   # and a few flakes drift down even on calm days
+		amb["redleaves"] = maxf(amb.get("redleaves", 0.0), 0.55 * sea.x)
+		amb["petals"] = maxf(amb.get("petals", 0.0), 0.4 * sea.z)
 	for k in weather:
 		if k == "flies":
 			continue

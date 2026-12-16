@@ -14,6 +14,14 @@ var t := 0.0
 var flick := 1.0
 var style := "town"
 static var sway_mat: ShaderMaterial
+## lamps the lamplighter tends (Greenvale): dark until he has passed by in the evening
+static var lamp_ctl := {}
+static var lamp_lit := {}
+func lamp_k() -> float:
+	var key := Vector2i(position.round())
+	if not lamp_ctl.has(key):
+		return 1.0
+	return float(lamp_lit.get(key, 0.0))
 static var TEX := {}
 var tex: Texture2D = null
 var flip := false
@@ -566,7 +574,7 @@ func _upd(dt: float) -> void:
 		flick = 0.9 + 0.08 * sin(t * 6.0) * sin(t * 3.7 + 1.0)
 		lights[0].energy = (1.0 + n * 0.8) * flick
 	elif kind == "lamp":
-		lights[0].energy = n * 1.1 * (0.95 + 0.05 * sin(t * 9.0 + seed_v)) * (0.55 if style in ["snow", "high"] else 1.0)
+		lights[0].energy = n * lamp_k() * 1.1 * (0.95 + 0.05 * sin(t * 9.0 + seed_v)) * (0.55 if style in ["snow", "high"] else 1.0)
 	elif kind == "torch":
 		flick = 0.88 + 0.1 * sin(t * 5.0 + seed_v) * sin(t * 2.9)
 		lights[0].energy = (0.7 + n * 0.8) * flick * (0.45 if style in ["snow", "high"] else 1.0)   # snow already throws light back
@@ -973,7 +981,7 @@ func _lamp() -> void:
 	draw_rect(Rect2(-1, -24, 2, 24), Color("2a2a2e"))
 	draw_rect(Rect2(-3, -2, 6, 2), Color("2a2a2e"))
 	draw_rect(Rect2(-3, -28, 6, 5), Color("2a2a2e"))
-	var n := Game.night()
+	var n := Game.night() * lamp_k()
 	draw_rect(Rect2(-2, -27, 4, 3), Color("3a3020").lerp(Color("ffe08a"), n))
 	draw_rect(Rect2(-4, -29, 8, 1), Color("1a1a1e"))
 

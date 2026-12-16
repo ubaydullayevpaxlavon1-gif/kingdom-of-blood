@@ -42,6 +42,15 @@ uniform float overcast = 0.0;
 uniform vec2 cam_o = vec2(0.0);       // canvas origin: lets screen effects stay pinned to the world
 uniform float cshadow = 0.0;           // drifting cloud shadows on a sunny day         // cloud cover: flatter, greyer, dimmer light             // low sun: warm god-rays slanting through the canopy (dawn / golden hour)
 uniform vec3 ray_col = vec3(1.0, 0.62, 0.28);
+// water mirrors the world (NOSTRA): trees, roofs and everyone on the bank, flipped and rippling
+uniform sampler2D wmap : filter_nearest;
+uniform vec2 wtiles = vec2(0.0);
+uniform float refl = 0.0;
+bool wat(vec2 w) {
+	vec2 t = floor(w / 16.0);
+	if (t.x < 0.0 || t.y < 0.0 || t.x >= wtiles.x || t.y >= wtiles.y) return false;
+	return int(texelFetch(wmap, ivec2(t), 0).r * 255.0 + 0.5) >= 17;
+}
 uniform float persp = 0.93;           // camera tilt: near ground (screen bottom) magnified; 1 = flat            // tilt-shift depth of field + aerial haze: the world reads as a deep diorama
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -84,6 +93,26 @@ void fragment() {
 		col.r = sharp(uv + dc * ca).r;
 		col.g = sharp(uv).g;
 		col.b = sharp(uv - dc * ca).b;
+	}
+	if (refl > 0.0 && wtiles.x > 0.0) {
+		vec2 w = floor(sp - cam_o);
+		if (wat(w)) {
+			float d = -1.0;
+			for (int i = 1; i <= 26; i++) {
+				if (!wat(w - vec2(0.0, float(i) * 2.0))) { d = float(i) * 2.0; break; }
+			}
+			if (d > 0.0) {
+				float y0 = floor((w.y - d) / 16.0) * 16.0 + 16.0;     // the waterline (tile edge above)
+				float dd = w.y - y0;
+				float rip = floor(sin(sp.y * 0.8 + TIME * 3.2) * sin(sp.y * 0.13 - TIME * 1.3) * 1.6 + 0.5);
+				vec2 rs = vec2(sp.x + rip, sp.y - 2.0 * dd - 1.0);
+				if (rs.y > 1.0 && dd >= 0.0) {
+					vec3 r = texture(screen_tex, rs / vec2(480.0, 270.0)).rgb;
+					float k = refl * 0.55 * (1.0 - smoothstep(6.0, 56.0, dd)) * smoothstep(0.0, 3.0, dd);
+					col = mix(col, r * vec3(0.72, 0.84, 0.98) + vec3(0.0, 0.01, 0.03), k);
+				}
+			}
+		}
 	}
 	// bloom: bright pixels (lamps, windows, fire, sunlit water) bleed a soft glow
 	vec2 px = 1.0 / vec2(480.0, 270.0);

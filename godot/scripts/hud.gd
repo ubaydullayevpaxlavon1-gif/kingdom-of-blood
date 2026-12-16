@@ -454,7 +454,7 @@ func _draw_world_map(pl: Node2D) -> void:
 		var nm: String = main.ZTITLE[z]
 		_txt(nm, Vector2(c.x - _w(nm) / 2.0, c.y - 5), Color(0.95, 0.88, 0.7, 0.9))
 	# discovered places: towns, hamlets, shrines, mines
-	var kc := {"town": Color("f0d890"), "hamlet": Color("c8b08a"), "shrine": Color("8ac8ff"), "mine": Color("a89080"), "village": Color("e9dcbd"), "lair": Color("c0202a"), "dungeon": Color("c88aff"), "city": Color("6af0d0")}
+	var kc := {"town": Color("f0d890"), "hamlet": Color("c8b08a"), "shrine": Color("8ac8ff"), "mine": Color("a89080"), "village": Color("e9dcbd"), "lair": Color("c0202a"), "dungeon": Color("c88aff"), "city": Color("6af0d0"), "rift": Color("b070ff")}
 	var nd := 0
 	for p in main.pois:
 		var key: String = "%s@%d,%d" % [p[1], int(p[0].x), int(p[0].y)]
@@ -1328,6 +1328,8 @@ func _draw_minimap_frame() -> void:
 		_orn(plate, 1.0)
 		_ctxt(zn, mc.x, plate.end.y - 3, CREAM)
 		var ck := Game.clock() + "  ·  Day %d" % Game.day
+		if main.has_method("season_name"):
+			ck += "  ·  " + main.season_name()
 		_ctxt(ck, mc.x, plate.end.y + 8, Color(0.66, 0.6, 0.5))
 
 func _slot_frame(r: Rect2, hot := false) -> void:
