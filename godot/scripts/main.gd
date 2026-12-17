@@ -1069,7 +1069,7 @@ func _knights_setup() -> void:
 			var spot := Vector2.ZERO
 			for tries in 30:
 				var a := TAU * float(i) / float(n) + rng.randf() * 0.8
-				var p: Vector2 = st[0] + Vector2(cos(a), sin(a) * 0.7) * rng.randf_range(40.0, 80.0)
+				var p: Vector2 = st[0] + Vector2(cos(a), sin(a) * 0.7) * rng.randf_range(95.0, 140.0)
 				if _open_px(p):
 					spot = p
 					break
@@ -1405,9 +1405,9 @@ var cemeteries: Array = []
 ## the bonfire in the middle, two market stalls facing each other, benches by the fire, lamps on the corners,
 ## the merchant's stall closing the south side and the cart and hay parked off to the east.
 ## Rearranges the baked props (old saves too) before they are indexed and spawned.
-const PLAZA := {"well": [Vector2(0, -46)], "stall": [Vector2(-92, 4), Vector2(92, 4)], "bench": [Vector2(-38, 22), Vector2(38, 22)],
-	"board": [Vector2(-62, -62)], "cart": [Vector2(156, 22)], "hay": [Vector2(176, 30), Vector2(172, 40)], "sign": [Vector2(-168, 30)],
-	"banner": [Vector2(-60, -74), Vector2(60, -74)], "lantern": [Vector2(-28, -58), Vector2(28, -58)], "torch": [Vector2(-28, -58), Vector2(28, -58)],
+const PLAZA := {"well": [Vector2(0, -84)], "stall": [Vector2(-118, -46), Vector2(118, -46)], "bench": [Vector2(-58, 22), Vector2(58, 22)],
+	"board": [Vector2(-128, 52)], "cart": [Vector2(156, 22)], "hay": [Vector2(176, 30), Vector2(172, 40)], "sign": [Vector2(-168, 30)],
+	"banner": [Vector2(-34, -104), Vector2(34, -104)], "lantern": [Vector2(-34, -66), Vector2(34, -66)], "torch": [Vector2(-34, -66), Vector2(34, -66)],
 	"lamp": [Vector2(-132, -64), Vector2(132, -64), Vector2(-132, 88), Vector2(132, 88)]}
 func _arrange_plazas() -> void:
 	var centers: Array = []
@@ -1445,13 +1445,13 @@ func _arrange_plazas() -> void:
 			used[key] = n + 1
 		for m in merchant_specs:
 			if (m[0] as Vector2).distance_to(c) < 220.0:
-				m[0] = c + Vector2(0, 84 if not ce[1] else 110)
+				m[0] = c + Vector2(128, 56) * (1.3 if ce[1] else 1.0)
 		for f in fire_spots:
 			if (f[2] as Vector2).distance_to(c) < 80.0:
 				f[2] = c + Vector2(0, 8)
 		# widen the cobbles into a real square
 		var ct: Vector2i = ce[2]
-		var R := 12.5 if ce[1] else 9.5
+		var R := 14.0 if ce[1] else 11.0
 		for y in range(-int(R), int(R) + 1):
 			for x in range(-int(R), int(R) + 1):
 				if x * x + (y - 1) * (y - 1) * 1.3 > R * R:
@@ -1586,6 +1586,18 @@ func _kob_put(kind: String, p: Vector2, z: String, sd: int, hw: float, hh: float
 			blocked[ty * MW + tx] = 3
 	return true
 
+## A fixed, tidy place on a market square (laid out by hand, not scattered).
+func _kob_slot(kind: String, c: Vector2, off: Vector2, z: String, sd: int) -> void:
+	var p := (c + off).round()
+	var tp := Vector2i(p / T)
+	if tp.x < 3 or tp.y < 3 or tp.x >= MW - 3 or tp.y >= MH - 3:
+		return
+	var k := tp.y * MW + tp.x
+	if face[k] != 0 or mat[k] >= 17 or blocked[k] == 2 or blocked[k] == 4:
+		return
+	_kob_spec(kind, p, z, sd)
+	blocked[k] = 3
+
 func _kob_near(kind: String, c: Vector2, z: String, sd: int, hw: float, hh: float, r0: float, r1: float, road := false, tries := 30) -> Vector2:
 	var r := RandomNumberGenerator.new()
 	r.seed = sd
@@ -1640,30 +1652,36 @@ func _kob_dress() -> void:
 		hi += 1
 		match z:
 			"town":
-				# Crimson Hollow: the well flies the royal banner, crimson lanterns strung over the square,
-				# the chapel bell tower above the roofs, the smith's forge glowing at the edge of the market
+				# Crimson Hollow: the well flies the royal banner, crimson lanterns stand round the hearth,
+				# strings of lanterns frame the south way in; the bell tower and the forge stand back by the houses
 				if big:
-					_kob_put("bannerpole", c + Vector2(28, -40), z, sd, 4, 1, true)
-					_kob_near("belltower", c + Vector2(0, -40), z, sd + 1, 22, 12, 150, 250)
-					for j in 2: _kob_near("lanternline", c, z, sd + 10 + j * 7, 36, 2, 96, 150, true)
-					for j in 4: _kob_near("redlantern", c, z, sd + 20 + j * 7, 4, 1, 64, 140, true)
-					_kob_near("herbrack", c, z, sd + 50, 18, 2, 100, 170, true)
-					_kob_near("forge", c, z, sd + 60, 22, 6, 140, 230)
+					_kob_slot("bannerpole", c, Vector2(36, -100), z, sd)
+					_kob_near("belltower", c, z, sd + 1, 22, 12, 210, 300)
+					_kob_slot("lanternline", c, Vector2(-100, 108), z, sd + 10)
+					_kob_slot("lanternline", c, Vector2(100, 108), z, sd + 17)
+					_kob_slot("redlantern", c, Vector2(-70, -50), z, sd + 20)
+					_kob_slot("redlantern", c, Vector2(70, -50), z, sd + 27)
+					_kob_slot("herbrack", c, Vector2(-160, -30), z, sd + 50)
+					_kob_near("forge", c, z, sd + 60, 22, 6, 210, 300)
 				else:
 					_kob_near("redlantern", c, z, sd + 20, 4, 1, 26, 64, true)
 					if hi % 3 == 0: _kob_near("lanternline", c, z, sd + 30, 36, 2, 30, 70, true)
 					if hi % 4 == 0: _kob_near("herbrack", c, z, sd + 40, 18, 2, 30, 80, true)
 			"forest", "swamp":
-				_kob_near("redlantern", c, z, sd + 20, 4, 1, 26, 90 if big else 60, true)
 				if big:
-					_kob_near("lanternline", c, z, sd + 30, 36, 2, 90, 150, true)
-					_kob_near("redlantern", c, z, sd + 21, 4, 1, 60, 130, true)
+					_kob_slot("redlantern", c, Vector2(-70, -50), z, sd + 20)
+					_kob_slot("redlantern", c, Vector2(70, -50), z, sd + 21)
+					_kob_slot("lanternline", c, Vector2(-100, 108), z, sd + 30)
+					_kob_slot("lanternline", c, Vector2(100, 108), z, sd + 31)
+				else:
+					_kob_near("redlantern", c, z, sd + 20, 4, 1, 26, 60, true)
 			"desert":
 				# Scarlet Dunes: white domed houses under red silk, a bazaar, a caravan resting outside the walls
 				if big:
-					for j in 3: _kob_near("domehouse", c, z, sd + 10 + j * 9, 26, 22, 150, 250)
-					for j in 2: _kob_near("silkstall", c, z, sd + 40 + j * 9, 26, 6, 90, 150, true)
-					var tp := _kob_near("caravantent", c, z, sd + 60, 22, 8, 220, 320)
+					for j in 3: _kob_near("domehouse", c, z, sd + 10 + j * 9, 26, 22, 220, 320)
+					_kob_slot("silkstall", c, Vector2(-100, 108), z, sd + 40)
+					_kob_slot("silkstall", c, Vector2(100, 108), z, sd + 49)
+					var tp := _kob_near("caravantent", c, z, sd + 60, 22, 8, 260, 360)
 					if tp != Vector2.INF:
 						_kob_near("caravantent", tp, z, sd + 61, 22, 8, 50, 70)
 						_kob_near("camel", tp, z, sd + 62, 12, 4, 40, 80)
@@ -1673,11 +1691,13 @@ func _kob_dress() -> void:
 					if hi % 3 == 0: _kob_near("camel", c, z, sd + 62, 12, 4, 40, 90)
 			"snow":
 				# Frostfang Reach: longhouse villages hang their red shields out
-				_kob_near("shieldrack", c, z, sd + 10, 18, 2, 60 if big else 30, 150 if big else 70, true)
 				if big:
-					_kob_near("shieldrack", c, z, sd + 11, 18, 2, 60, 150, true)
-					_kob_put("frozenbanner", c + Vector2(-60, -74), z, sd + 12, 4, 1, true)
-					_kob_put("frozenbanner", c + Vector2(60, -74), z, sd + 13, 4, 1, true)
+					_kob_slot("shieldrack", c, Vector2(-160, -30), z, sd + 10)
+					_kob_slot("shieldrack", c, Vector2(160, -30), z, sd + 11)
+					_kob_slot("frozenbanner", c, Vector2(-36, -104), z, sd + 12)
+					_kob_slot("frozenbanner", c, Vector2(36, -104), z, sd + 13)
+				else:
+					_kob_near("shieldrack", c, z, sd + 10, 18, 2, 30, 70, true)
 	var r := RandomNumberGenerator.new()
 	r.seed = 424242
 	# ---- Bloodroot Wilds: overgrown shrines, mossy ruins, and the elven tree-village with rope bridges
@@ -1991,24 +2011,25 @@ func _detail_chunk(bk: Vector2i) -> Node2D:
 			var z: String = ZN[zmap[k]]
 			var D: Array = DETAILS[z]
 			var dens: float = D[0]
-			if b == 1:
-				dens = 0.05
+			var paved := b == 1 or mat[k] == 13     # roads and the cobbled squares stay swept
+			if paved:
+				dens = 0.04
 			elif b == 3:
 				dens = 0.15
 			var meadow := detail_noise.get_noise_2d(tx, ty)
-			if meadow > 0.35 and b == 0:
+			if meadow > 0.35 and b == 0 and not paved:
 				dens = minf(0.75, dens * 1.8)
 			# one sprite per tile and never touching a neighbour, so every tuft and flower reads on its own
-			var field := meadow > 0.2 and b == 0 and z in ["town", "forest", "japan", "capital", "swamp", "high"]
+			var field := meadow > 0.2 and b == 0 and not paved and z in ["town", "forest", "japan", "capital", "swamp", "high"]
 			if not field and (occ.has(k - 1) or occ.has(k - MW) or occ.has(k - MW - 1) or occ.has(k - MW + 1)):
 				continue
 			if r.randf() > dens:
 				continue
 			occ[k] = true
 			var name := _pick(D[1], r)
-			if b == 1 and not name.begins_with("pebbles") and name != "litter_dark" and name != "ash":
+			if paved and not name.begins_with("pebbles") and name != "litter_dark" and name != "ash":
 				name = "pebbles"
-			if meadow > 0.35 and b == 0 and z in ["town", "japan", "capital"] and r.randf() < 0.55:
+			if meadow > 0.35 and b == 0 and not paved and z in ["town", "japan", "capital"] and r.randf() < 0.55:
 				name = ["flowers_red", "flowers_yellow", "meadow_a", "flowers_white", "meadow_b", "flowers_blue", "lavender", "flowers_purple"][(tx / 7 + ty / 5) % 8] if z != "japan" else "flowers_pink"
 			ch.add(name, Vector2(tx * T + r.randf_range(5, 11), ty * T + r.randf_range(10, 15)), r.randf() < 0.5)
 	add_child(ch)
@@ -3895,6 +3916,8 @@ func _spawn_live() -> void:
 		_make_shrine(sh)
 	for dsp in dungeon_specs:
 		_make_door(dsp)
+	if not elder_spec.is_empty() and villages.has("town") and (elder_spec[1] as Vector2).distance_to(villages.town.c + Vector2(0, 8)) < 48.0:
+		elder_spec[1] = villages.town.c + Vector2(-40, 50)      # by the hearth, not in it
 	if not elder_spec.is_empty():
 		elder = preload("res://scripts/villager.gd").new()
 		elder.setup(elder_spec[0], elder_spec[1], elder_spec[2])

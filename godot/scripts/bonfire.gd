@@ -22,9 +22,17 @@ func setup(i: String, ttl: String, pos: Vector2, z: String) -> void:
 	zone = z
 	lit = Game.lit.has(id)
 
+var hearth: Node2D = null
+
 func _ready() -> void:
 	add_to_group("bonfire")
 	z_index = 0
+	if id.begins_with("v_") or id.begins_with("t_"):
+		# a village fire: set in a round hearth of flagstones in the middle of the square, flat on the ground
+		hearth = Node2D.new()
+		hearth.z_index = -5
+		hearth.draw.connect(_draw_hearth)
+		add_child(hearth)
 	var body := StaticBody2D.new()
 	var cs := CollisionShape2D.new()
 	var sh := CircleShape2D.new()
@@ -108,6 +116,8 @@ func _process(dt: float) -> void:
 	light.energy = lerpf(light.energy, target, minf(1.0, dt * 8.0))
 	light.texture_scale = 2.1 + flare * 1.4
 	queue_redraw()
+	if hearth and lit and int(t * 8.0) != int((t - dt) * 8.0):
+		hearth.queue_redraw()
 
 func _draw() -> void:
 	# shadow / scorched earth
@@ -144,6 +154,33 @@ func _draw() -> void:
 	# kindle flash ring
 	if flare > 0.0:
 		draw_arc(Vector2(0, -10), 10.0 + (1.0 - flare) * 30.0, 0, TAU, 32, Color(1.0, 0.8, 0.4, flare * 0.6), 1.0)
+
+func _draw_hearth() -> void:
+	var ci := hearth
+	ci.draw_set_transform(Vector2(0, -1), 0.0, Vector2(1, 0.5))
+	ci.draw_circle(Vector2.ZERO, 33.0, Color(0.05, 0.04, 0.04, 0.35))     # soft shadow at the rim
+	ci.draw_circle(Vector2.ZERO, 31.0, Color("38332e"))                   # mortar
+	var n := 18
+	for i in n:
+		var a0 := TAU * i / n + 0.03
+		var a1 := TAU * (i + 1) / n - 0.03
+		var r0 := 19.5
+		var r1 := 30.0 - float((i * 5) % 3) * 0.6
+		var pts := PackedVector2Array([Vector2.from_angle(a0) * r0, Vector2.from_angle(a0) * r1, Vector2.from_angle((a0 + a1) * 0.5) * (r1 + 0.6), Vector2.from_angle(a1) * r1, Vector2.from_angle(a1) * r0])
+		var c := Color("857d72").lerp(Color("6c665e"), float((i * 7) % 4) / 3.0)
+		if lit:
+			# the side facing the fire catches its light
+			c = c.lerp(Color(0.95, 0.6, 0.3), 0.12 + 0.05 * sin(t * 6.0 + i))
+		ci.draw_colored_polygon(pts, c)
+	ci.draw_circle(Vector2.ZERO, 19.0, Color("1c1714"))                   # ash bed
+	ci.draw_circle(Vector2.ZERO, 14.0, Color("26201b"))
+	if lit:
+		var g := 0.5 + 0.2 * sin(t * 3.0)
+		ci.draw_circle(Vector2.ZERO, 12.0, Color(0.9, 0.35, 0.1, 0.12 * g))
+		for k in 9:
+			var e := Vector2.from_angle(k * 2.4 + 0.7) * (5.0 + (k * 3) % 9)
+			ci.draw_rect(Rect2(e.round(), Vector2(1, 1)), Color(1.0, 0.5 + 0.3 * sin(t * 4.0 + k), 0.15, 0.7))
+	ci.draw_set_transform(Vector2.ZERO)
 
 func _stones(back: bool) -> void:
 	var n := 9

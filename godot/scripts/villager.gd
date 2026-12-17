@@ -408,7 +408,7 @@ func _next_spot() -> Vector2:
 		go_plaza = 0.75                                       # supper's done: everyone to the fire
 	if plaza != Vector2.ZERO and randf() < go_plaza:
 		var a := randf() * TAU
-		return plaza + Vector2(cos(a), sin(a) * 0.6) * randf_range(26.0, 58.0)
+		return plaza + Vector2(cos(a), sin(a) * 0.6) * randf_range(40.0, 72.0)
 	return home + Vector2(randf_range(-40, 40), randf_range(-14, 20))
 
 const CONVO := [
