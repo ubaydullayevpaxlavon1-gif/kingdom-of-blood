@@ -305,9 +305,10 @@ func _physics_process(dt: float) -> void:
 			queue_free()
 		queue_redraw()
 		return
-	var pl: Node2D = get_tree().get_first_node_in_group("player")
+	var ply: Node2D = get_tree().get_first_node_in_group("player")
+	var pl: Node2D = _target(ply, dt)
 	var d: Vector2 = pl.global_position - global_position
-	if not aggro and d.length() > 420.0:
+	if not aggro and d.length() > 420.0 and not raider:
 		return
 	var dist := d.length()
 	if not aggro and dist < aggro_r and not pl.dead:
@@ -323,6 +324,7 @@ func _physics_process(dt: float) -> void:
 			get_tree().get_first_node_in_group("main").boss_engaged(self)
 	if aggro and (dist > aggro_r * 2.2 or pl.dead):
 		aggro = false
+		npc_t = null
 	cd = maxf(0.0, cd - dt)
 	if stun > 0.0:
 		stun -= dt
@@ -387,12 +389,12 @@ func _physics_process(dt: float) -> void:
 			if randf() < 0.4:
 				strafe = -strafe
 		# quick foes hop back from an incoming swing
-		if kind in ["rogue", "zealot", "imp", "goblin"] and evade_cd <= 0.0 and pl.swing > 0.0 and dist < 34.0 and randf() < 0.35:
+		if kind in ["rogue", "zealot", "imp", "goblin"] and evade_cd <= 0.0 and float(pl.get("swing")) > 0.0 and dist < 34.0 and randf() < 0.35:
 			evade_cd = 2.2
 			evade_t = 0.3
 			kb = -dn * 230.0
 			stun = 0.18
-		var can := is_boss or (cd <= 0.0 and _token())
+		var can := is_boss or (cd <= 0.0 and (pl != ply or _token()))
 		if retreat_t > 0.0:
 			mv = -dn * speed * 0.9
 		elif arch == "caster":
@@ -433,7 +435,7 @@ func _physics_process(dt: float) -> void:
 	else:
 		var h := home - global_position
 		if h.length() > 6.0:
-			mv = h.normalized() * speed * 0.5
+			mv = h.normalized() * speed * (0.8 if raider else 0.5)
 			fs = 1.0 if h.x >= 0.0 else -1.0
 	velocity = mv + kb
 	kb *= 0.8
@@ -453,6 +455,38 @@ func _physics_process(dt: float) -> void:
 		queue_redraw()
 
 var pose_key := ""
+
+## Mobs are not only after Kael: townsfolk and knights close by are prey too. Whoever is nearest
+## draws them (Kael wins ties); bosses and casters keep their eyes on the hero.
+var npc_t: Node2D = null
+var npc_scan := 0.0
+var raider := false          # part of a raid on a settlement: marches on it even with nobody watching
+var npc_kill := false        # the blow being taken comes from a knight, not from Kael
+func _target(ply: Node2D, dt: float) -> Node2D:
+	if is_boss or arch == "caster" or summoned:
+		return ply
+	npc_scan -= dt
+	if npc_scan <= 0.0:
+		npc_scan = 0.35 + randf() * 0.25
+		var pd: float = ply.global_position.distance_to(global_position) if not ply.dead else INF
+		if npc_t != null and (not is_instance_valid(npc_t) or npc_t.dead or not npc_t.visible):
+			npc_t = null
+		var best: float = aggro_r * (1.6 if raider else 1.0)
+		if npc_t != null:
+			best = npc_t.global_position.distance_to(global_position) - 14.0   # stick with the prey unless another is clearly nearer
+		var pick: Node2D = npc_t
+		for n in get_tree().get_nodes_in_group("npc_t"):
+			if n == npc_t or n.dead or not n.visible or n.process_mode == Node.PROCESS_MODE_DISABLED:
+				continue
+			var dd: float = n.global_position.distance_to(global_position)
+			if dd < best:
+				best = dd
+				pick = n
+		npc_t = pick if pick != null and best < pd - 12.0 else null
+	if npc_t != null and is_instance_valid(npc_t) and not npc_t.dead and npc_t.visible:
+		return npc_t
+	npc_t = null
+	return ply
 
 func _attack(pl: Node2D, d: Vector2) -> void:
 	hits += 1
@@ -656,12 +690,17 @@ func take_hit(d: float, dir: Vector2, crit := false, pz := 1.0, dot := false) ->
 			main.pfx("spawn/poof", global_position)
 		remove_from_group("enemy")
 		col.set_deferred("disabled", true)
-		Game.kills += 1
-		if not is_boss:
+		var by_npc := npc_kill
+		if not by_npc:
+			Game.kills += 1
+		if not is_boss and not by_npc:
 			var hl := Voice.say_hero(["h_falls", "h_rest", "h_over", "h_stronger"][randi() % 4], 0.25, 9.0)
 			if hl != "": get_tree().get_first_node_in_group("hud").subtitle("Kael", hl)
+		if by_npc:
+			xp = xp / 2 if main.player.global_position.distance_to(global_position) < 260.0 else 0   # an assist
 		Game.add_xp(xp * (2 if main.blood_moon else 1))
-		Game.add_curse(4.0 if is_boss else (1.0 if not summoned else 0.25))
+		if not by_npc:
+			Game.add_curse(4.0 if is_boss else (1.0 if not summoned else 0.25))
 		if (moon_born or main.blood_moon) and not is_boss and randf() < (0.6 if elite != "" else 0.22):
 			main.loot.append({"k": "item", "id": "blood_crystal", "p": global_position + Vector2(-6, 4), "t": 0.0})
 		if elite != "":
@@ -671,7 +710,8 @@ func take_hit(d: float, dir: Vector2, crit := false, pz := 1.0, dot := false) ->
 				rid = "soul_l"
 			main.loot.append({"k": "item", "id": rid, "p": global_position + Vector2(8, 6), "t": 0.0})
 			main.hud.big_text(elite.to_upper(), "Champion felled", Color("f0c070"), 2.5, "felled")
-		main.popup(global_position + Vector2(0, -height() - 12), "+%d" % xp, false, Color(0.75, 0.92, 1.0))
+		if xp > 0:
+			main.popup(global_position + Vector2(0, -height() - 12), "+%d" % xp, false, Color(0.75, 0.92, 1.0))
 		main.drop_loot(global_position, is_boss)
 		if is_boss:
 			Game.bosses[kind] = true

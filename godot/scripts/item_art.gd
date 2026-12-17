@@ -12,6 +12,8 @@ static func _p(pts: Array, c: Color) -> void:
 	var a := PackedVector2Array()
 	for i in range(0, pts.size(), 2):
 		a.append(o + Vector2(pts[i], pts[i + 1]) * k)
+	if k < 0.2 or Geometry2D.triangulate_polygon(a).is_empty():
+		return     # shrunk to nothing (popping in or out): nothing to fill
 	ci.draw_colored_polygon(a, c)
 
 static func _ring(gem: Color, band: Color) -> void:

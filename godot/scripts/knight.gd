@@ -1,0 +1,249 @@
+extends "res://scripts/villager.gd"
+## A knight of one of the four human kingdoms. Walks his beat round the village, carries a torch after
+## dark, answers when the townsfolk cry for help, and cuts down the mobs that come for them (or for Kael).
+## Falls if the fight goes badly; another knight takes his post a while later.
+
+const KTINT := {"town": Color(1, 1, 1), "forest": Color(0.78, 1.0, 0.8), "desert": Color(1.0, 0.92, 0.72), "snow": Color(0.86, 0.94, 1.08)}
+const NAMES := ["Sir Aldric", "Sir Bram", "Sir Cedric", "Sir Doran", "Sir Edmund", "Dame Elsa", "Sir Garrick", "Sir Hollis",
+	"Dame Isolde", "Sir Jorah", "Sir Leofric", "Dame Mira", "Sir Osric", "Sir Roland", "Dame Sabine", "Sir Tybalt", "Sir Ulric", "Sir Wendel"]
+
+var zone := "town"
+var lv := 1
+var title_n := ""
+var state := "patrol"       # patrol · help · fight
+var foe: Node2D = null
+var help_pos := Vector2.ZERO
+var help_t := 0.0
+var scan_t := 0.0
+var atk_wind := 0.0
+var atk_cd := 0.0
+var strike_t := 0.0
+var block_t := 0.0
+var dmg := 12.0
+var torch: PointLight2D = null
+var post := Vector2.ZERO
+var kills_n := 0
+
+func setup_knight(z: String, level: int, pos: Vector2, ix: int) -> void:
+	zone = z
+	lv = level
+	setup({"model": "guard", "wpn": "sword", "s": 1.0}, pos, pos)
+	post = pos
+	title_n = NAMES[ix % NAMES.size()]
+	mhp = 90.0 + 26.0 * lv
+	hp = mhp
+	dmg = 9.0 + 4.5 * lv
+	speed = 22.0
+
+func _ready() -> void:
+	add_to_group("knight")
+	super._ready()
+	add_to_group("npc_t")
+	torch = Game.light(Color(1.0, 0.62, 0.3), 0.0, 0.6)
+	torch.position = Vector2(-6, -16)
+	add_child(torch)
+
+func _mk8() -> void:
+	super._mk8()
+	pl_tint = KTINT.get(zone, Color.WHITE)
+
+## Somebody shouted. Run if it is close enough to matter.
+func answer(p: Vector2) -> bool:
+	if dead or state == "fight":
+		return false
+	state = "help"
+	help_pos = p
+	help_t = 14.0
+	say(["I'm coming!", "Hold on!", "Stand back, I've got this!", "For the King!", "Get inside, now!"][randi() % 5])
+	bubble_t = 2.0
+	return true
+
+func _physics_process(dt: float) -> void:
+	t += dt
+	if dead:
+		die_t += dt
+		if die_t > 45.0:
+			_revive()
+		elif die_t < 0.6 and body8:
+			body8.queue_redraw()
+		return
+	var pl = get_tree().get_first_node_in_group("player")
+	if pl and pl.global_position.distance_squared_to(global_position) > 520.0 * 520.0 and state == "patrol":
+		return
+	for k in ["bubble_t", "turn_t", "startle_t", "flash", "strike_t", "block_t", "atk_cd", "greet_t"]:
+		set(k, maxf(0.0, get(k) - dt))
+	if torch:
+		torch.energy = Game.night() * 0.75
+	if fs != prev_fs:
+		turn_t = 0.12
+		prev_fs = fs
+	if state != "fight" and hp < mhp:
+		hp = minf(mhp, hp + dt * 2.0)
+	scan_t -= dt
+	if scan_t <= 0.0:
+		scan_t = 0.25
+		_scan()
+	var mv := Vector2.ZERO
+	var run := 58.0
+	force_work = -1
+	if state == "fight":
+		if foe == null or not is_instance_valid(foe) or foe.dead:
+			if foe != null and is_instance_valid(foe) and foe.dead:
+				kills_n += 1
+				say(["One less.", "Back to the pit with you.", "Anyone hurt?", "The village stands!", "Is that all?"][randi() % 5])
+			foe = null
+			atk_wind = 0.0
+			state = "help" if help_t > 0.0 else "patrol"
+		else:
+			var d: Vector2 = foe.global_position - global_position
+			var dist := d.length()
+			fs = 1.0 if d.x >= 0.0 else -1.0
+			if atk_wind > 0.0:
+				atk_wind -= dt
+				force_work = 1
+				if atk_wind <= 0.0:
+					_strike(d)
+			elif dist > 17.0 + float(foe.rad):
+				mv = d.normalized() * run
+			elif atk_cd <= 0.0:
+				atk_wind = 0.3
+				force_work = 1
+			if strike_t > 0.0:
+				force_work = 2
+	elif state == "help":
+		help_t -= dt
+		var d := help_pos - global_position
+		if d.length() > 26.0:
+			mv = d.normalized() * run
+		elif help_t <= 0.0 or d.length() <= 26.0 and help_t < 10.0:
+			state = "patrol"
+			target = post
+			wait = 2.0
+		if help_t <= 0.0:
+			state = "patrol"
+	else:
+		var d := target - global_position
+		if d.length() > 3.0 and wait <= 0.0:
+			mv = d.normalized() * speed
+		else:
+			wait -= dt
+			if wait <= 0.0 and d.length() <= 3.0:
+				wait = 2.5 + randf() * 5.0
+				var a := randf() * TAU
+				target = post + Vector2(cos(a), sin(a) * 0.7) * randf_range(10.0, 90.0)
+			if pl and not greeted and pl.global_position.distance_squared_to(global_position) < 36.0 * 36.0:
+				greeted = true
+				greet_t = 1.0
+				say(["Sir Kael.", "Well met, knight.", "Quiet watch so far.", "Eyes open, Kael. They come at dusk.", title_n + ", at your service."][randi() % 5])
+				bubble_t = 3.0
+	# don't stack on the other knights
+	for o in get_tree().get_nodes_in_group("knight"):
+		if o == self or o.dead:
+			continue
+		var dd: Vector2 = global_position - o.global_position
+		if dd.length() < 10.0:
+			mv += (dd.normalized() if dd.length() > 0.01 else Vector2.RIGHT.rotated(randf() * TAU)) * (10.0 - dd.length()) * 10.0
+	velocity = mv
+	var mn = get_tree().get_first_node_in_group("main")
+	if mn and mv.length() > 0.5 and mn.water_at(global_position + mv.normalized() * 8.0) > 0:
+		velocity = Vector2.ZERO
+		target = post
+	if mv.length() > 2.0:
+		if state != "fight":
+			fs = 1.0 if mv.x >= 0.0 else -1.0
+		wk += mv.length() * dt * 0.45
+	if velocity.length_squared() > 0.25:
+		move_and_slide()
+	_maybe_redraw()
+
+func _scan() -> void:
+	if state == "fight" and foe != null and is_instance_valid(foe) and not foe.dead and foe.global_position.distance_to(global_position) < 260.0:
+		return
+	var best := 165.0
+	var pick: Node2D = null
+	for e in get_tree().get_nodes_in_group("enemy"):
+		if e.dead or e.process_mode == Node.PROCESS_MODE_DISABLED:
+			continue
+		var dd: float = e.global_position.distance_to(global_position)
+		var near_help: bool = state == "help" and e.global_position.distance_to(help_pos) < 150.0
+		if (e.aggro or e.raider or dd < 70.0) and (dd < best or near_help and dd < 320.0):
+			best = minf(dd, best)
+			pick = e
+	if pick:
+		if state != "fight":
+			say(["Have at you!", "For the Kingdom!", "Monster! Face me!", "Steel, then!"][randi() % 4])
+			bubble_t = 1.6
+		foe = pick
+		state = "fight"
+
+func _strike(d: Vector2) -> void:
+	strike_t = 0.22
+	atk_cd = 0.75 + randf() * 0.45
+	Sfx.play("swing")
+	if foe == null or not is_instance_valid(foe) or foe.dead:
+		return
+	if d.length() < 26.0 + float(foe.rad):
+		foe.npc_kill = true
+		foe.take_hit(dmg * randf_range(0.85, 1.15), d.normalized(), randf() < 0.1, 1.0)
+		if is_instance_valid(foe):
+			foe.npc_kill = false
+
+## A mob's blow. Knights take it on the shield when they can.
+func take_hit(d: float, from: Vector2, attacker: Node = null, unblockable := false) -> void:
+	if dead:
+		return
+	var mn = get_tree().get_first_node_in_group("main")
+	var facing := signf(from.x - global_position.x) == fs
+	if not unblockable and facing and atk_wind <= 0.0 and randf() < 0.4:
+		d *= 0.15
+		block_t = 0.2
+		Sfx.play("block")
+		if mn:
+			mn.sparks(global_position + Vector2(fs * 6.0, -14), 6)
+	hp -= d
+	flash = 0.1
+	position += (global_position - from).normalized() * 3.0
+	if mn and d >= 1.0:
+		mn.blood(global_position + Vector2(0, -10), 3)
+		mn.popup(global_position + Vector2(0, -30), str(int(d)), false, Color(0.6, 0.75, 1.0))
+	if attacker != null and is_instance_valid(attacker) and attacker.is_in_group("enemy") and (state != "fight" or foe == null):
+		foe = attacker
+		state = "fight"
+	if hp <= 0.0:
+		_die(attacker)
+		if mn:
+			mn.hud.toast("%s has fallen." % title_n)
+	queue_redraw()
+
+func _revive() -> void:
+	# a new knight rides in to take the fallen one's post
+	dead = false
+	die_t = 0.0
+	hp = mhp
+	state = "patrol"
+	foe = null
+	global_position = post
+	target = post
+	add_to_group("npc_t")
+	add_to_group("villager")
+	for c in get_children():
+		if c is CollisionShape2D:
+			c.set_deferred("disabled", false)
+	queue_redraw()
+
+func _anim(mv: bool, work: int) -> Dictionary:
+	if dead:
+		return {"kneel": 0.4}
+	if atk_wind > 0.0:
+		return {"arms": 0.8, "lean": -0.08, "sq": 1.03}
+	if strike_t > 0.0:
+		return {"arms": -0.4, "lean": 0.16, "sq": 0.97}
+	if block_t > 0.0:
+		return {"arms": 0.3, "lean": -0.1, "shake": 1}
+	if mv:
+		return {"lean": 0.1 if state != "patrol" else 0.04}
+	return super._anim(mv, work)
+
+## Knights are drawn by the townsfolk code; the _draw of villager.gd paints the shadow, bar and speech.
+func _bedtime() -> bool:
+	return false

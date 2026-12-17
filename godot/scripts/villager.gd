@@ -28,6 +28,22 @@ var greet_t := 0.0        # a wave and a little bob of the head
 var turn_t := 0.0
 var prev_fs := 1.0
 var startle_t := 0.0      # jumps when a threat appears
+# ---- a life of their own: hit points, a day's routine, talk with the neighbours, calls for the guard
+var dead := false
+var die_t := 0.0
+var hp := 30.0
+var mhp := 30.0
+var swing := 0.0          # (mobs read this off whoever they fight)
+var flash := 0.0
+var force_work := -1
+var plaza := Vector2.INF  # the village fire: market by day, gathering place at dusk
+var talk_t := 0.0
+var talk_reply := ""
+var talk_face: Node2D = null
+var help_cd := 0.0
+var owl := false          # stays out by the fire after dark
+var stuck_t := 0.0
+var abed := false         # asleep indoors for the night
 
 const CHAT := ["The bells rang again last night...", "Lock your doors after dark.", "Have you seen the sky? Red as blood.", "My cousin went to the forest. He never came back.", "Bread costs twice what it did.", "They say the Butcher hunts in the east woods."]
 
@@ -52,6 +68,9 @@ func _ready() -> void:
 	add_child(cs)
 	collision_layer = 4
 	collision_mask = 1
+	owl = fmod(seed_v * 7.13, 1.0) < 0.18 and not kid
+	if npc_name == "" and not kid and not is_in_group("knight"):
+		add_to_group("npc_t")
 
 static var PLT: Dictionary = {}
 var pl_tex: Array = []      # PixelLab villager: [south, east, north]
@@ -110,18 +129,26 @@ func _draw_pl() -> void:
 	var sx := fs if view8 == 1 else 1.0
 	var work := 0
 	if sl > 0.0: work = 1 if int((t + seed_v) * 3.0) % 2 == 0 else 2
-	var xf := Transform2D(0.0, Vector2(sc * sx, sc), 0.0, base)
+	if force_work >= 0: work = force_work
+	var rot := 0.0
+	if dead:
+		rot = -PI * 0.5 * fs * minf(1.0, die_t * 3.0)     # falls to the ground
+		mv = false
+	var xf := Transform2D(rot, Vector2(sc * sx, sc), 0.0, base)
 	body8.draw_set_transform_matrix(xf)
 	var mod := pl_tint
+	if flash > 0.0: mod = Color(2.0, 1.4, 1.4)
+	if dead: mod.a = 1.0 - clampf((die_t - 16.0) / 3.0, 0.0, 1.0)
 	if fear > 0.0 and not mv: mod = mod.lerp(Color(1.2, 1.2, 1.2), 0.3 * float(int(t * 8.0) % 2))
 	var A := _anim(mv, work)
 	if A.has("dy"):
-		body8.draw_set_transform_matrix(Transform2D(0.0, Vector2(sc * sx, sc), 0.0, base + Vector2(0, roundf(A["dy"]))))
+		body8.draw_set_transform_matrix(Transform2D(rot, Vector2(sc * sx, sc), 0.0, base + Vector2(0, roundf(A["dy"]))))
 	A.merge({"ph": wk * 2.0, "mv": mv, "stride": 1.4 if fear <= 0.0 else 2.2, "lift": 1.2 if fear <= 0.0 else 2.0, "hip": 0.64, "bob": 0.8,
 		"br": round(sin((t + seed_v) * 2.0) * 0.5) if not mv else 0.0, "mod": mod, "head": 0.25})
 	Puppet.draw(body8, tex, A)
 	body8.draw_set_transform(Vector2.ZERO)
-	FolkArt.tool(body8, String(Pd.get("wpn", "none")), view8, work, Transform2D(0.0, Vector2(sc * sx, sc), 0.0, base + Vector2(0, -2)))
+	if not dead:
+		FolkArt.tool(body8, String(Pd.get("wpn", "none")), view8, work, Transform2D(0.0, Vector2(sc * sx, sc), 0.0, base + Vector2(0, -2)))
 
 ## Townsfolk body language: breathing, glancing about, stretching, talking with their hands, waving at
 ## Kael, starting at danger, cowering, fleeing bent double, turning round.
@@ -212,9 +239,31 @@ func _draw8() -> void:
 
 func _physics_process(dt: float) -> void:
 	t += dt
+	if dead:
+		die_t += dt
+		if die_t > 19.5:
+			group.erase(self)
+			queue_free()
+		elif int(die_t * 12.0) != int((die_t - dt) * 12.0) and die_t < 0.6:
+			queue_redraw()
+		if body8: body8.queue_redraw()
+		return
 	var pl = get_tree().get_first_node_in_group("player")
 	if pl and pl.global_position.distance_squared_to(global_position) > 450.0 * 450.0:
 		return
+	flash = maxf(0.0, flash - dt)
+	help_cd = maxf(0.0, help_cd - dt)
+	if hp < mhp and fear <= 0.0:
+		hp = minf(mhp, hp + dt * 0.5)
+	if talk_t > 0.0:
+		talk_t -= dt
+		if talk_t <= 0.0 and talk_reply != "":
+			say(talk_reply)
+			bubble_t = 3.2
+			talk_reply = ""
+	if is_instance_valid(talk_face) and velocity.length() < 2.0 and bubble_t > 0.0:
+		fs = 1.0 if talk_face.global_position.x >= global_position.x else -1.0
+		view8 = 1
 	bubble_t = maxf(0.0, bubble_t - dt)
 	greet_t = maxf(0.0, greet_t - dt)
 	turn_t = maxf(0.0, turn_t - dt)
@@ -227,6 +276,15 @@ func _physics_process(dt: float) -> void:
 		if hidden_t <= 0.0:
 			if _threat():
 				hidden_t = 4.0
+			elif npc_name == "" and _bedtime():
+				hidden_t = 5.0          # still night: asleep behind the shutters
+			elif abed:
+				abed = false
+				visible = true
+				position = door
+				target = home
+				wait = 0.0
+				say(["Another day...", "Morning.", "Up with the sun.", "*yawn*"][randi() % 4])
 			else:
 				visible = true
 				fear = 0.0
@@ -240,6 +298,14 @@ func _physics_process(dt: float) -> void:
 		threat_t = 0.3
 		threat_c = _threat()
 	if threat_c and npc_name == "":
+		if fear <= 0.0 and help_cd <= 0.0:
+			help_cd = 6.0
+			var mh = get_tree().get_first_node_in_group("main")
+			if mh and mh.has_method("call_help") and mh.call_help(global_position, self):
+				say(["Guards! Guards!", "Knights! Help us!", "To arms! Monsters!", "Sir knight, over here!"][randi() % 4])
+				bubble_t = 2.4
+				startle_t = 0.35
+				fear = 3.0
 		if fear <= 0.0:
 			var mb = get_tree().get_first_node_in_group("main")
 			if mb and mb.blood_moon:
@@ -252,10 +318,21 @@ func _physics_process(dt: float) -> void:
 			startle_t = 0.35
 		fear = 3.0
 	var mv := Vector2.ZERO
-	if fear > 0.0:
+	if fear <= 0.0 and npc_name == "" and _bedtime() and not abed:
+		# evening is over: home to bed
+		var dh := door - global_position
+		if dh.length() < 6.0 or (dh.length() < 48.0 and stuck_t > 0.8) or stuck_t > 4.0:
+			abed = true
+			visible = false
+			hidden_t = 5.0
+			return
+		mv = dh.normalized() * speed * 1.3
+		target = door
+		wait = 0.0
+	elif fear > 0.0:
 		fear -= dt
 		var d := door - global_position
-		if d.length() < 6.0:
+		if d.length() < 6.0 or (d.length() < 48.0 and stuck_t > 0.8) or stuck_t > 4.0:
 			visible = false
 			hidden_t = 6.0 + randf() * 4.0
 			return
@@ -268,7 +345,7 @@ func _physics_process(dt: float) -> void:
 			wait -= dt
 			if wait <= 0.0 and d.length() <= 3.0:
 				wait = 2.0 + randf() * 4.0
-				target = home + Vector2(randf_range(-40, 40), randf_range(-14, 20))
+				target = _next_spot()
 			if pl and not greeted and npc_name == "" and pl.global_position.distance_squared_to(global_position) < 34.0 * 34.0:
 				greeted = true
 				_greet()
@@ -293,8 +370,126 @@ func _physics_process(dt: float) -> void:
 	sl = 0.2 if Pd.get("work", false) and mv.length() < 2.0 and sin(t * 3.4 + seed_v) > 0.6 else 0.0
 	# standing still needs no collision solve
 	if velocity.length_squared() > 0.25:
+		var p0 := global_position
 		move_and_slide()
+		# walking into a wall (the door is round the side of the house): count it, slip in once close
+		if global_position.distance_to(p0) < mv.length() * dt * 0.35:
+			stuck_t += dt
+		else:
+			stuck_t = maxf(0.0, stuck_t - dt)
+	else:
+		stuck_t = 0.0
 	_maybe_redraw()
+
+## The day of a townsman: out of the house at dawn, at work or about the square by day, round the
+## village fire at dusk, then home to bed - only the night owls linger by the flames.
+func _bedtime() -> bool:
+	var tod := Game.tod
+	var mn = get_tree().get_first_node_in_group("main")
+	if mn and (mn.inside != null or mn.get("cine_on")):
+		return false
+	if kid:
+		return tod > 0.8 or tod < 0.25
+	if owl:
+		return tod > 0.97 or tod < 0.24
+	return tod > 0.86 or tod < 0.23
+
+func _next_spot() -> Vector2:
+	if npc_name != "":
+		return home + Vector2(randf_range(-40, 40), randf_range(-14, 20))
+	if plaza == Vector2.INF:
+		var mn = get_tree().get_first_node_in_group("main")
+		plaza = mn.plaza_near(home) if mn and mn.has_method("plaza_near") else Vector2.ZERO
+	var tod := Game.tod
+	var go_plaza := 0.0
+	if tod > 0.3 and tod < 0.68:
+		go_plaza = 0.15 if Pd.get("work", false) else 0.4     # errands, market, the well
+	elif tod >= 0.68:
+		go_plaza = 0.75                                       # supper's done: everyone to the fire
+	if plaza != Vector2.ZERO and randf() < go_plaza:
+		var a := randf() * TAU
+		return plaza + Vector2(cos(a), sin(a) * 0.6) * randf_range(26.0, 58.0)
+	return home + Vector2(randf_range(-40, 40), randf_range(-14, 20))
+
+const CONVO := [
+	["Did you hear the bells last night?", "Aye. Three times. Never a good sign."],
+	["The forest folk turned our traders back again.", "Let them rot behind their trees."],
+	["They say the desert king hoards water like gold.", "And the snow lords hoard everything else."],
+	["Is it true the King knighted a farm boy?", "Kael of Ölland. No farm boy - he fought at the border."],
+	["My boy wants to join the knights.", "Better a live farmer than a dead knight."],
+	["The knights chased off three of those things yesterday.", "Three. And how many more in the dark?"],
+	["Fresh bread at the baker's!", "At that price? I'll bake my own."],
+	["The east well tastes of iron.", "Iron, or blood?"],
+	["Japan's gone dark, the sailors say. Overrun.", "Hush. Don't speak of it after dusk."],
+	["Will the four kingdoms ever stand together?", "When the sun rises in the west."],
+	["Lovely evening.", "Enjoy it. They don't last."],
+	["Did the Marshal raise the levy again?", "Two sacks of grain a house. Robbery."],
+	["The fire's warm tonight.", "Warmer than the King's purse."],
+	["Watch the tree line - something moved.", "Probably a deer. Probably."]]
+
+## Strike up a word with a neighbour standing close by; otherwise mutter something to the street.
+func _chat() -> void:
+	for o in group:
+		if o == self or not is_instance_valid(o) or not o.visible or o.dead or o.fear > 0.0 or o.talk_t > 0.0 or o.bubble_t > 0.0:
+			continue
+		if o.velocity.length() > 2.0 or o.global_position.distance_to(global_position) > 44.0:
+			continue
+		var c: Array = CONVO[randi() % CONVO.size()]
+		say(c[0])
+		bubble_t = 3.0
+		talk_face = o
+		o.talk_face = self
+		o.talk_reply = c[1]
+		o.talk_t = 2.6
+		o.wait = maxf(o.wait, 6.0)
+		wait = maxf(wait, 6.0)
+		return
+	if randf() < 0.35:
+		say(CHAT[randi() % CHAT.size()])
+
+## A mob's blow. Folk have little to stand on: they shriek, run and call the guard.
+func take_hit(d: float, from: Vector2, attacker: Node = null, _unblockable := false) -> void:
+	if dead or not visible:
+		return
+	hp -= d
+	flash = 0.12
+	var mn = get_tree().get_first_node_in_group("main")
+	var dir := (global_position - from).normalized()
+	position += dir * 6.0
+	if mn:
+		mn.blood(global_position + Vector2(0, -10), 4)
+		mn.popup(global_position + Vector2(0, -28), str(int(d)), false, Color(0.95, 0.5, 0.4))
+	Sfx.play("hurt")
+	fear = 3.0
+	startle_t = 0.2
+	if mn and mn.has_method("call_help"):
+		mn.call_help(global_position, self)
+	if hp <= 0.0:
+		_die(attacker)
+	else:
+		say(["Aaagh!", "Help me!", "Mercy!", "It's got me!"][randi() % 4])
+	queue_redraw()
+
+func _die(_attacker: Node) -> void:
+	dead = true
+	hp = 0.0
+	die_t = 0.0
+	bubble_t = 0.0
+	velocity = Vector2.ZERO
+	remove_from_group("npc_t")
+	remove_from_group("villager")
+	for c in get_children():
+		if c is CollisionShape2D:
+			c.set_deferred("disabled", true)
+	var mn = get_tree().get_first_node_in_group("main")
+	if mn:
+		mn.blood(global_position, 10)
+		mn.popup(global_position + Vector2(0, -34), "SLAIN", true, Color(0.85, 0.2, 0.2))
+	Sfx.play("die")
+	for o in group:
+		if is_instance_valid(o) and o != self and not o.dead and o.global_position.distance_to(global_position) < 120.0:
+			o.say(["No! NO!", "They killed him!", "Murderers!", "Gods, no..."][randi() % 4])
+	queue_redraw()
 
 func _maybe_redraw() -> void:
 	# redraw only on screen and only when the pose actually changes (~12 fps animation)
@@ -302,7 +497,7 @@ func _maybe_redraw() -> void:
 	if not vr.grow(40).has_point(global_position):
 		return
 	var fast := greet_t > 0.0 or turn_t > 0.0 or startle_t > 0.0 or (fear > 0.0 and velocity.length() < 2.0)
-	var k := "%d|%d|%d|%d|%d|%d" % [int((t + seed_v) * (24.0 if fast else 8.0)), int(wk * 4.0), int(fs), int(sl * 10), int(bubble_t > 0.0), int(fear > 0.0)]
+	var k := "%d|%d|%d|%d|%d|%d|%d|%d" % [int((t + seed_v) * (24.0 if fast else 8.0)), int(wk * 4.0), int(fs), int(sl * 10), int(bubble_t > 0.0), int(fear > 0.0), force_work, int(flash > 0.0) + int(hp)]
 	if k != pose_key:
 		pose_key = k
 		queue_redraw()
@@ -359,6 +554,11 @@ func _draw() -> void:
 	else:
 		VillArt.draw(self, {"t": t + seed_v, "wk": wk, "mv": velocity.length() > 2.0, "sl": sl, "stun": fear > 0.0 and velocity.length() < 2.0}, Pd, fs, false, Transform2D(0.0, Vector2(0, 3 - hop)))
 	draw_set_transform(Vector2.ZERO)
+	if hp < mhp and not dead and hp > 0.0:
+		var bw := 14.0
+		var hy := -30.0 * float(Pd.get("s", 1.0))
+		draw_rect(Rect2(-bw / 2.0 - 1.0, hy - 1.0, bw + 2.0, 3.0), Color(0.05, 0.03, 0.03, 0.8))
+		draw_rect(Rect2(-bw / 2.0, hy, bw * hp / mhp, 1.0), Color(0.85, 0.2, 0.18) if not is_in_group("knight") else Color(0.45, 0.7, 1.0))
 	if bubble_t > 0.0 and bubble != "":
 		var f: Font = Game.font_s
 		var sz := 8

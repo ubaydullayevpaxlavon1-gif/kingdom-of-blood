@@ -253,6 +253,7 @@ func _ready() -> void:
 		_prologue_setup()
 	_lamplighter_setup()
 	_rift_setup()
+	_knights_setup()
 	if Game.intro_pending:
 		Game.intro_pending = false
 		_world_intro()
@@ -1037,6 +1038,151 @@ func _season_update(dt: float) -> void:
 	pm.set_shader_parameter("refl", 0.0 if (inside or mine) else 1.0 - sea.y * 0.7)   # frozen-ish winter water mirrors less
 
 # ---------------------------------------------------------------- living world (NOSTRA ideas)
+## ---------------------------------------------------------------- living settlements
+## Every village and town of the four human kingdoms keeps a few knights. Folk call them when the
+## mobs come, the knights answer and fight; now and then a raiding party falls on the place Kael is near.
+const KNIGHT_ZONES := ["town", "forest", "desert", "snow"]
+var settles: Array = []        # [centre, zone, name, knights[]]
+var knights: Array = []
+var raid_cd := 75.0
+var raid_mobs: Array = []
+var raid_at: Array = []
+
+func _open_px(p: Vector2) -> bool:
+	var tp := Vector2i(p / T)
+	if tp.x < 1 or tp.y < 1 or tp.x >= MW - 1 or tp.y >= MH - 1:
+		return false
+	return blocked[tp.y * MW + tp.x] <= 1 and mat[tp.y * MW + tp.x] < 17
+
+func _knights_setup() -> void:
+	for z in KNIGHT_ZONES:
+		if villages.has(z):
+			settles.append([villages[z].c + Vector2(0, 30), z, ZTITLE[z].capitalize(), []])
+	for tw in towns:
+		if tw[1] in KNIGHT_ZONES:
+			settles.append([Vector2(tw[0]) * T + Vector2(8, 38), tw[1], tw[2], []])
+	var KS = preload("res://scripts/knight.gd")
+	var ix := 0
+	for st in settles:
+		var n := 3 if st[2] == ZTITLE[st[1]].capitalize() else 2
+		for i in n:
+			var spot := Vector2.ZERO
+			for tries in 30:
+				var a := TAU * float(i) / float(n) + rng.randf() * 0.8
+				var p: Vector2 = st[0] + Vector2(cos(a), sin(a) * 0.7) * rng.randf_range(40.0, 80.0)
+				if _open_px(p):
+					spot = p
+					break
+			if spot == Vector2.ZERO:
+				continue
+			var k = KS.new()
+			k.setup_knight(st[1], ZLV[st[1]], spot, ix)
+			ix += 1
+			ents.add_child(k)
+			_register_static(k)
+			st[3].append(k)
+			knights.append(k)
+
+## The village fire nearest a house: where its folk meet.
+func plaza_near(p: Vector2) -> Vector2:
+	var best := 340.0
+	var r := Vector2.ZERO
+	for f in fire_spots:
+		var d: float = (f[2] as Vector2).distance_to(p)
+		if d < best:
+			best = d
+			r = f[2]
+	return r
+
+## A cry for help: the two nearest free knights within earshot come running.
+func call_help(p: Vector2, _who: Node = null) -> bool:
+	var c: Array = []
+	for k in knights:
+		if is_instance_valid(k) and not k.dead and k.state != "fight" and k.global_position.distance_to(p) < 480.0:
+			c.append(k)
+	c.sort_custom(func(a, b): return a.global_position.distance_squared_to(p) < b.global_position.distance_squared_to(p))
+	var any := false
+	for i in mini(2, c.size()):
+		if c[i].process_mode == Node.PROCESS_MODE_DISABLED:
+			c[i].process_mode = Node.PROCESS_MODE_INHERIT
+		any = c[i].answer(p) or any
+	for k in knights:
+		if is_instance_valid(k) and not k.dead and k.state == "fight" and k.global_position.distance_to(p) < 200.0:
+			any = true
+	return any
+
+func _raid_tick(dt: float) -> void:
+	if not raid_mobs.is_empty():
+		var alive: Array = []
+		for e in raid_mobs:
+			if is_instance_valid(e) and not e.dead:
+				alive.append(e)
+		raid_mobs = alive
+		if raid_mobs.is_empty():
+			if raid_at.size() > 0 and player.global_position.distance_to(raid_at[0]) < 450.0:
+				hud.toast("%s is safe. The raiders are dead." % raid_at[2])
+				Game.add_xp(25 * ZLV[raid_at[1]])
+			raid_at = []
+		elif raid_mobs[0].global_position.distance_to(player.global_position) > 1100.0:
+			for e in raid_mobs:
+				e.queue_free()       # Kael rode off: the raid is somebody else's story
+			raid_mobs = []
+			raid_at = []
+		return
+	if inside or mine or _pg() in [1, 2] or blood_moon:
+		return
+	raid_cd -= dt * (1.8 if Game.night() > 0.4 else 1.0)
+	if raid_cd > 0.0:
+		return
+	var st: Array = []
+	var bd := 420.0
+	for s in settles:
+		var d: float = (s[0] as Vector2).distance_to(player.global_position)
+		if d < bd:
+			bd = d
+			st = s
+	if st.is_empty():
+		raid_cd = 20.0
+		return
+	raid_cd = randf_range(150.0, 240.0)
+	raid_force(st)
+
+func raid_force(st: Array) -> void:
+	var pool: Array = preload("res://scripts/enemy.gd").BIOME_MOBS.get(st[1], ["cultist"])
+	var base := randf() * TAU
+	var c: Vector2 = st[0]
+	var made := 0
+	for i in 3 + randi() % 2:
+		for tries in 20:
+			var p: Vector2 = c + Vector2.from_angle(base + randf_range(-0.4, 0.4)) * randf_range(250.0, 300.0)
+			if not _open_px(p):
+				continue
+			var e := preload("res://scripts/enemy.gd").new()
+			e.setup(pool[randi() % pool.size()], p, st[1], ZLV[st[1]])
+			if e.is_boss:
+				e.free()
+				break
+			e.raider = true
+			e.home = c + Vector2(randf_range(-40, 40), randf_range(-24, 24))
+			ents.add_child(e)
+			raid_mobs.append(e)
+			made += 1
+			break
+	if made == 0:
+		return
+	raid_at = [c, st[1], st[2]]
+	hud.toast("Raiders fall upon %s! Its knights take up arms." % st[2])
+	var bell := AudioStreamPlayer.new()
+	bell.stream = load("res://assets/audio/sfx/bell_far_%d.ogg" % (1 + randi() % 2))
+	bell.volume_db = -4.0
+	add_child(bell)
+	bell.play()
+	bell.finished.connect(bell.queue_free)
+	for k in st[3]:
+		if is_instance_valid(k) and not k.dead:
+			k.process_mode = Node.PROCESS_MODE_INHERIT
+			k.answer(c)
+
 ## Old Tobin, the lamplighter of Greenvale: at dusk he walks his round with a lantern and the lamps
 ## of the square light up one by one behind him. At dawn they go dark again.
 var tobin: Node = null
@@ -2598,6 +2744,7 @@ func _process(dt: float) -> void:
 		_lamplighter_tick(dt)
 		_brood_tick(dt)
 		_rift_tick()
+		_raid_tick(dt)
 	var real_dt := dt / maxf(0.05, Engine.time_scale)
 	shake_amt = maxf(0.0, shake_amt - real_dt * 20.0)
 	hurt_k = maxf(0.0, hurt_k - real_dt * 2.5)
@@ -4392,7 +4539,7 @@ func _cull(dt: float) -> void:
 		# things grow upward from their feet, so keep more margin below the screen than above
 		var on_screen := absf(dv.x) < 340.0 and dv.y > -200.0 and dv.y < 400.0
 		var near := absf(dv.x) < 420.0 and dv.y > -300.0 and dv.y < 460.0
-		if c.is_in_group("enemy") and (c.aggro or c.is_boss):
+		if c.is_in_group("enemy") and (c.aggro or c.is_boss or c.raider):
 			near = near or (absf(dv.x) < 900.0 and absf(dv.y) < 700.0)
 		var pm := Node.PROCESS_MODE_INHERIT if near else Node.PROCESS_MODE_DISABLED
 		if c.process_mode != pm:
