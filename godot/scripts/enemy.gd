@@ -74,6 +74,63 @@ const BRUTES := ["thug", "orc", "troll", "bear", "polarbear", "fiend", "pirate",
 const GUARDS := ["knight"]
 const BOSS_CASTERS := ["mirewitch", "demon", "regent", "sylvaine"]
 
+## ---- signature moves: every kind of foe fights its own way, on top of the plain strike.
+## [move, min distance, max distance, cooldown]
+const SIG := {
+	"bandit": [["knives", 50, 140, 5.0]],
+	"thug": [["stomp", 0, 40, 6.0]],
+	"rogue": [["blink", 40, 160, 7.0]],
+	"witch": [["hexpool", 30, 150, 6.0]],
+	"orc": [["spin", 0, 50, 6.0]],
+	"goblin": [["dagger", 45, 130, 3.5]],
+	"knight": [["bash", 25, 90, 5.5]],
+	"troll": [["rock", 60, 170, 5.0], ["stomp", 0, 44, 7.0]],
+	"ghoul": [["leap", 50, 130, 5.0]],
+	"pirate": [["bomb", 55, 150, 6.0]],
+	"drowned": [["harpoon", 45, 140, 6.0]],
+	"imp": [["fireball", 40, 140, 3.5]],
+	"fiend": [["breath", 0, 60, 6.0], ["leap", 60, 140, 7.0]],
+	"inquisitor": [["smite", 40, 160, 6.0], ["breath", 0, 50, 7.0]],
+	"wolf": [["howl", 60, 200, 14.0]],
+	"boar": [["charge", 60, 160, 5.0]],
+	"bear": [["maul", 0, 40, 5.0]],
+	"polarbear": [["frostroar", 0, 60, 6.0], ["maul", 0, 40, 6.0]],
+	"spider": [["web", 40, 130, 5.0]],
+	"broodmother": [["web", 40, 150, 4.0], ["brood", 0, 200, 14.0]],
+	"wraith": [["blink", 40, 170, 6.0]],
+	"banshee": [["scream", 0, 70, 6.0]],
+	"cultist": [["sigil", 40, 150, 6.0]],
+	"zealot": [["frenzy", 0, 30, 5.0]],
+	"butcher": [["hook", 60, 180, 6.0], ["spin", 0, 60, 7.0], ["charge", 80, 200, 8.0]],
+	"mirewitch": [["bogpools", 30, 220, 7.0], ["fan", 40, 220, 5.0], ["blink", 40, 200, 9.0]],
+	"hollowking": [["bonespikes", 40, 200, 6.0], ["soulnova", 0, 80, 8.0], ["blink", 60, 220, 10.0]],
+	"demon": [["breath", 0, 70, 6.0], ["meteors", 40, 230, 9.0], ["flamering", 0, 90, 8.0], ["fan", 60, 230, 6.0]],
+	"regent": [["bloodlances", 40, 220, 6.0], ["bloodnova", 0, 90, 8.0], ["blink", 60, 230, 8.0], ["fan", 60, 220, 7.0]],
+	"sylvaine": [["roots", 40, 220, 6.0], ["spores", 30, 220, 8.0], ["fan", 50, 220, 6.0]],
+	"ozymar": [["vortex", 0, 200, 12.0], ["sandspears", 40, 220, 6.0], ["charge", 80, 210, 8.0]],
+	"halvard": [["bash", 30, 120, 5.0], ["icespikes", 40, 220, 6.0], ["frostnova", 0, 80, 8.0]]}
+const SIG_WIND := {"knives": 0.5, "stomp": 0.5, "blink": 0.35, "hexpool": 0.6, "spin": 0.55, "dagger": 0.4, "bash": 0.5, "rock": 0.75, "leap": 0.5, "bomb": 0.6,
+	"harpoon": 0.55, "fireball": 0.45, "breath": 0.6, "smite": 0.6, "howl": 0.8, "maul": 0.6, "frostroar": 0.6, "web": 0.45, "brood": 0.9, "scream": 0.6,
+	"sigil": 0.6, "frenzy": 0.3, "hook": 0.6, "bogpools": 0.8, "bonespikes": 0.6, "soulnova": 0.7, "meteors": 0.9, "flamering": 0.7, "bloodlances": 0.65,
+	"bloodnova": 0.7, "roots": 0.6, "spores": 0.8, "vortex": 0.8, "sandspears": 0.6, "icespikes": 0.6, "frostnova": 0.7}
+const RINGS := {"spin": 28.0, "stomp": 44.0, "scream": 75.0, "soulnova": 100.0, "flamering": 110.0, "bloodnova": 110.0, "frostnova": 100.0, "vortex": 190.0}
+const CONES := {"breath": 64.0, "frostroar": 60.0, "maul": 36.0}
+const SPOTS := {"leap": 24.0, "rock": 22.0, "bomb": 26.0}
+const LINES := {"bonespikes": [1, 0.0], "bloodlances": [3, 0.45], "roots": [1, 0.0], "sandspears": [2, 0.25], "icespikes": [1, 0.0], "harpoon": [1, 0.0], "hook": [1, 0.0]}
+var sig_cd := {}
+var act := ""            # a move still playing out after its wind-up: spin, leap, breath, blink, howl, vortex, maul2
+var act_t := 0.0
+var act_d := 0.0
+var act_p0 := Vector2.ZERO
+var act_p := Vector2.ZERO
+var act_tick := 0.0
+var act_done := false
+var wind0 := 0.0
+var combo_n := 0
+var buff_t := 0.0
+var reformed := false
+var bones_t := 0.0
+
 ## A glowing bolt of curse-fire: slow enough to roll through, blockable, never parried.
 class Bolt extends Node2D:
 	var dir := Vector2.RIGHT
@@ -270,6 +327,8 @@ func _ready() -> void:
 	col.position = Vector2(0, -2)
 	add_child(col)
 	t = randf() * 10.0
+	for m in SIG.get(kind, []):
+		sig_cd[m[0]] = t + randf_range(1.0, 3.5)
 	if kind == "broodmother":
 		# eight red eyes that glow in the dark woods
 		var eye := Game.light(Color(1.0, 0.15, 0.1), 0.9, 0.55)
@@ -299,6 +358,21 @@ func _physics_process(dt: float) -> void:
 				return
 	if poise_t <= 0.0:
 		poise = maxf(0.0, poise - dt * 2.0)
+	if buff_t > 0.0:
+		buff_t -= dt
+		if buff_t <= 0.0:
+			speed /= 1.35
+	if bones_t > 0.0 and not dead:
+		bones_t -= dt
+		if bones_t <= 0.0:
+			# the bones knit back together
+			hp = mhp * 0.45
+			spawn_t = 0.8
+			var mr := get_tree().get_first_node_in_group("main")
+			mr.popup(global_position + Vector2(0, -height() - 8), "RISES AGAIN", false, Color(0.9, 0.85, 0.7))
+			mr.dust(global_position, 6)
+		queue_redraw()
+		return
 	if dead:
 		die_t += dt
 		if die_t > 2.2 and not is_boss:
@@ -344,14 +418,24 @@ func _physics_process(dt: float) -> void:
 		_summon()
 	var mv := Vector2.ZERO
 	var dn := d.normalized() if dist > 0.1 else Vector2.RIGHT
-	if dash_t > 0.0:
+	if act != "":
+		mv = _act_step(dt, pl, d, dn)
+	elif dash_t > 0.0:
 		# a pounce or a charge in flight
 		dash_t -= dt
 		mv = dash_dir * dash_speed
 		fs = 1.0 if dash_dir.x >= 0.0 else -1.0
 		if not dash_hit and dist < reach + 5.0:
 			dash_hit = true
-			pl.take_hit(dmg * (1.3 if is_boss else 1.1), global_position, self)
+			if move == "bash":
+				# a shield in the face: no blocking that
+				pl.take_hit(dmg * (1.2 if is_boss else 1.0), global_position, self, true)
+				var mbs := get_tree().get_first_node_in_group("main")
+				mbs.pfx("impacts/shield-block", global_position + dash_dir * 10.0 + Vector2(0, -10), {"flip": dash_dir.x < 0.0, "tint": Color(0.75, 0.8, 0.9), "scale": 0.6})
+				mbs.shake(3.0)
+				Sfx.play("block")
+			else:
+				pl.take_hit(dmg * (1.3 if is_boss else 1.1), global_position, self)
 		if dash_t <= 0.0:
 			cd = 1.1 if is_boss else 1.3
 			cd0 = cd
@@ -379,7 +463,10 @@ func _physics_process(dt: float) -> void:
 					last_move = "cast"
 					_cast(pl, 7)
 				_:
-					_attack(pl, d)
+					if SIG_WIND.has(move):
+						_sig(pl, d)
+					else:
+						_attack(pl, d)
 	elif aggro:
 		fs = 1.0 if d.x >= 0.0 else -1.0
 		retreat_t = maxf(0.0, retreat_t - dt)
@@ -395,7 +482,12 @@ func _physics_process(dt: float) -> void:
 			kb = -dn * 230.0
 			stun = 0.18
 		var can := is_boss or (cd <= 0.0 and (pl != ply or _token()))
-		if retreat_t > 0.0:
+		var sg := ""
+		if cd <= 0.0 and can and SIG.has(kind) and randf() < dt * (1.4 if is_boss else 0.8):
+			sg = _pick_sig(dist)
+		if sg != "":
+			_start_sig(sg, pl, dn)
+		elif retreat_t > 0.0:
 			mv = -dn * speed * 0.9
 		elif arch == "caster":
 			if dist < 55.0:
@@ -417,11 +509,11 @@ func _physics_process(dt: float) -> void:
 			move = "lunge"
 			wind = 0.38
 			aim = dn
-		elif is_boss and cd <= 0.0 and dist > 75.0 and dist < 210.0 and randf() < dt * 0.9:
+		elif is_boss and not SIG.has(kind) and cd <= 0.0 and dist > 75.0 and dist < 210.0 and randf() < dt * 0.9:
 			move = "charge"
 			wind = 0.7
 			aim = dn
-		elif is_boss and kind in BOSS_CASTERS and cd <= 0.0 and dist < 230.0 and randf() < dt * 0.5:
+		elif is_boss and kind in BOSS_CASTERS and not SIG.has(kind) and cd <= 0.0 and dist < 230.0 and randf() < dt * 0.5:
 			move = "fan"
 			wind = 0.75
 			aim = dn
@@ -508,6 +600,14 @@ func _attack(pl: Node2D, d: Vector2) -> void:
 		Sfx.play("swing")
 		if d.length() < reach + 6.0:
 			pl.take_hit(dmg, global_position, self)
+		if combo_n > 0:
+			# a frenzy of stabs, one on the heels of the last
+			combo_n -= 1
+			move = "melee"
+			wind = 0.16
+			cd = 0.0
+			aim = d.normalized()
+			return
 		# brutes follow through with a second blow
 		if arch in ["brute", "guard"] and not chained and randf() < 0.45:
 			chained = true
@@ -564,6 +664,342 @@ func _summon() -> void:
 		e.aggro = true
 		main.dust(p, 10)
 
+func _pick_sig(dist: float) -> String:
+	var opts: Array = []
+	for m in SIG[kind]:
+		if dist >= float(m[1]) and dist <= float(m[2]) and t >= float(sig_cd.get(m[0], 0.0)):
+			opts.append(m)
+	if opts.is_empty():
+		return ""
+	var m: Array = opts[randi() % opts.size()]
+	sig_cd[m[0]] = t + float(m[3]) * (0.75 if enraged else 1.0) * randf_range(0.9, 1.25)
+	return m[0]
+
+func _start_sig(sg: String, pl: Node2D, dn: Vector2) -> void:
+	move = sg
+	aim = dn
+	act_p = pl.global_position
+	match sg:
+		"charge":
+			wind = 0.7
+		"fan":
+			wind = 0.75
+		"frenzy":
+			combo_n = 2
+			move = "melee"
+			wind = 0.3
+			slam = false
+		"leap":
+			var lv := act_p - global_position
+			if lv.length() > 140.0:
+				act_p = global_position + lv.normalized() * 140.0
+			wind = SIG_WIND[sg]
+		_:
+			wind = SIG_WIND[sg]
+	if enraged:
+		wind *= 0.8
+	wind0 = wind
+	if sg in ["howl", "scream", "frostroar"]:
+		Sfx.play("wraith")
+
+func _missile(style: String, dir: Vector2, spd: float, dm: float, eff := "", eff_t := 2.0, life := 1.6) -> void:
+	var m = preload("res://scripts/missile.gd").new()
+	m.style = style
+	m.dir = dir
+	m.spd = spd
+	m.dmg = dm
+	m.eff = eff
+	m.eff_t = eff_t
+	m.life = life
+	m.src = self
+	m.hgt = minf(height() * 0.55, 16.0)
+	var main := get_tree().get_first_node_in_group("main")
+	main.fx.add_child(m)
+	m.global_position = global_position + dir * 8.0
+
+func _arc(style: String, to: Vector2, dur: float, peak: float) -> void:
+	var m = preload("res://scripts/missile.gd").new()
+	m.style = style
+	m.arc = true
+	m.p0 = global_position + Vector2(fs * 6.0, 0)
+	m.p1 = to
+	m.dur = dur
+	m.peak = peak
+	m.src = self
+	get_tree().get_first_node_in_group("main").fx.add_child(m)
+
+func _haz(kind2: String, at: Vector2, o: Dictionary) -> Node2D:
+	var h = preload("res://scripts/hazard.gd").new()
+	h.kind = kind2
+	h.src = self
+	for k in o:
+		h.set(k, o[k])
+	get_tree().get_first_node_in_group("main").fx.add_child(h)
+	h.global_position = at
+	return h
+
+func _spikes(lines: int, spread: float, n: int, o: Dictionary) -> void:
+	for L in lines:
+		var dl := aim.rotated((L - (lines - 1) / 2.0) * spread)
+		for i in n:
+			var p := global_position + dl * (20.0 + i * 17.0)
+			var mw := get_tree().get_first_node_in_group("main")
+			if mw.water_at(p) > 0:
+				break
+			var oo := o.duplicate()
+			oo["delay"] = 0.28 + i * 0.07
+			_haz("spike", p, oo)
+
+## The wind-up is over: let the move go.
+func _sig(pl: Node2D, d: Vector2) -> void:
+	var main := get_tree().get_first_node_in_group("main")
+	var dn := d.normalized() if d.length() > 0.1 else Vector2(fs, 0)
+	cd = 1.2 if is_boss else 1.5
+	cd0 = cd
+	last_move = "melee"
+	hits += 1
+	var B := 1.0 if not is_boss else 1.0
+	match move:
+		"knives":
+			for i in 3:
+				_missile("knife", dn.rotated((i - 1) * 0.2), 175.0, dmg * 0.7)
+			Sfx.play("swing")
+		"dagger":
+			_missile("dagger", dn, 185.0, dmg * 0.9)
+			Sfx.play("swing")
+		"fireball":
+			_missile("fire", dn, 150.0, dmg * 0.85, "burn", 2.5)
+			Sfx.play("wraith")
+		"web":
+			var nw := 3 if kind == "broodmother" else 1
+			for i in nw:
+				_missile("web", dn.rotated((i - (nw - 1) / 2.0) * 0.3), 140.0, dmg * 0.4, "slow", 2.2)
+		"harpoon":
+			_missile("harpoon", dn, 220.0, dmg * 0.8, "", 0.0, 0.6)
+			Sfx.play("swing")
+		"hook":
+			_missile("hook", dn, 240.0, dmg * 0.9, "", 0.0, 0.75)
+			Sfx.play("swing")
+		"rock":
+			var dur := 0.85
+			_arc("rock", act_p, dur, 46.0)
+			_haz("circle", act_p, {"r": 22.0, "delay": dur, "dmg": dmg * 1.3, "col": Color(0.9, 0.45, 0.2)})
+			last_move = "slam"
+		"bomb":
+			var dur2 := 0.75
+			_arc("bomb", act_p, dur2, 34.0)
+			_haz("circle", act_p, {"r": 26.0, "delay": dur2 + 0.6, "dmg": dmg * 1.4, "col": Color(1.0, 0.5, 0.15), "eff": "burn", "eff_t": 1.5,
+				"fx": "fire/fireball", "fx_o": {"scale": 0.9, "z": 21}})
+		"smite":
+			_haz("circle", pl.global_position, {"r": 18.0, "delay": 0.75, "dmg": dmg * 1.3, "col": Color(1.0, 0.7, 0.3),
+				"fx": "holy/holy-pillar", "fx_o": {"scale": 0.32, "tint": Color(1.0, 0.6, 0.35), "z": 21}})
+			last_move = "cast"
+		"sigil":
+			_haz("circle", pl.global_position, {"r": 18.0, "delay": 0.8, "dmg": dmg * 1.1, "col": Color(0.85, 0.1, 0.15),
+				"fx": "shadow/shadow-flames", "fx_o": {"scale": 0.55, "tint": Color(1.0, 0.3, 0.3), "z": 21}})
+			last_move = "cast"
+		"hexpool":
+			_haz("pool", pl.global_position, {"r": 22.0, "delay": 0.7, "life": 3.5, "dmg": dmg, "eff": "poison", "eff_t": 2.5, "col": Color(0.45, 0.85, 0.25),
+				"fx": "shadow/hex-sigil", "fx_o": {"scale": 0.35, "tint": Color(0.6, 1.0, 0.4)}})
+			last_move = "cast"
+		"bogpools":
+			for i in 3:
+				var off := Vector2.ZERO if i == 0 else Vector2.from_angle(randf() * TAU) * randf_range(26.0, 46.0)
+				_haz("pool", pl.global_position + off, {"r": 24.0, "delay": 0.8 + i * 0.15, "life": 4.0, "dmg": dmg, "eff": "poison", "eff_t": 2.5,
+					"col": Color(0.4, 0.6, 0.2), "fx": "shadow/grasping-hands", "fx_o": {"scale": 0.35, "tint": Color(0.5, 0.9, 0.4)}})
+			last_move = "cast"
+		"spores":
+			for i in 4:
+				var off2 := Vector2.ZERO if i == 0 else Vector2.from_angle(randf() * TAU) * randf_range(20.0, 50.0)
+				_haz("circle", pl.global_position + off2, {"r": 18.0, "delay": 0.9 + i * 0.12, "dmg": dmg * 0.9, "eff": "poison", "eff_t": 2.0,
+					"col": Color(0.9, 0.4, 0.55), "fx": "spawn/poof", "fx_o": {"scale": 0.6, "tint": Color(0.85, 1.0, 0.5)}})
+			last_move = "cast"
+		"meteors":
+			for i in 7:
+				var off3 := Vector2.ZERO if i == 0 else Vector2.from_angle(randf() * TAU) * randf_range(20.0, 70.0)
+				_haz("circle", pl.global_position + off3, {"r": 20.0, "delay": 0.7 + i * 0.16, "dmg": dmg * 1.2, "eff": "burn", "eff_t": 2.0,
+					"col": Color(1.0, 0.35, 0.1), "fx": "fire/flame-pillar", "fx_o": {"scale": 0.3, "z": 21}})
+			main.popup(global_position + Vector2(0, -height() - 18), "ASHFALL", true, Color(1.0, 0.5, 0.2))
+			last_move = "cast"
+		"bonespikes":
+			_spikes(1, 0.0, 8, {"r": 11.0, "dmg": dmg, "col": Color(0.9, 0.85, 0.7), "fx": "ice/ice-spikes", "fx_o": {"scale": 0.22, "tint": Color(0.95, 0.9, 0.8), "z": 21}})
+			last_move = "slam"
+		"bloodlances":
+			_spikes(3, 0.45, 7, {"r": 11.0, "dmg": dmg, "col": Color(0.9, 0.1, 0.15), "fx": "ice/ice-spikes", "fx_o": {"scale": 0.22, "tint": Color(1.0, 0.25, 0.25), "z": 21}})
+			last_move = "slam"
+		"roots":
+			_spikes(1, 0.0, 8, {"r": 12.0, "dmg": dmg * 0.9, "eff": "root", "eff_t": 1.0, "col": Color(0.4, 0.75, 0.3), "fx": "shadow/grasping-hands", "fx_o": {"scale": 0.28, "tint": Color(0.55, 0.95, 0.4), "z": 21}})
+			last_move = "slam"
+		"sandspears":
+			_spikes(2, 0.25, 8, {"r": 11.0, "dmg": dmg, "col": Color(0.95, 0.75, 0.4), "fx": "ice/ice-spikes", "fx_o": {"scale": 0.22, "tint": Color(1.0, 0.85, 0.55), "z": 21}})
+			last_move = "slam"
+		"icespikes":
+			_spikes(1, 0.0, 9, {"r": 12.0, "dmg": dmg, "eff": "frost", "eff_t": 2.0, "col": Color(0.6, 0.85, 1.0), "fx": "ice/ice-spikes", "fx_o": {"scale": 0.24, "z": 21}})
+			last_move = "slam"
+		"stomp":
+			_haz("ring", global_position, {"rmax": 46.0 if kind != "troll" else 56.0, "spd": 170.0, "delay": 0.0, "dmg": dmg * 0.9, "col": Color(0.85, 0.65, 0.4),
+				"fx": "impacts/ground-slam", "fx_o": {"scale": 0.45, "z": 3}})
+			main.shake(4.0)
+			Sfx.play("slam")
+			last_move = "slam"
+		"scream":
+			_haz("ring", global_position, {"rmax": 75.0, "spd": 150.0, "delay": 0.0, "dmg": dmg * 0.9, "col": Color(0.75, 0.72, 1.0)})
+			Sfx.play("wraith")
+			last_move = "cast"
+		"soulnova", "flamering", "bloodnova", "frostnova":
+			var NV: Array = {"soulnova": [Color(0.7, 0.45, 1.0), "", "shadow/dark-explosion", Color(0.75, 0.5, 1.0), 0.5],
+				"flamering": [Color(1.0, 0.45, 0.15), "burn", "fire/fire-ring", Color.WHITE, 0.8],
+				"bloodnova": [Color(0.95, 0.1, 0.15), "", "shadow/dark-explosion", Color(1.0, 0.25, 0.25), 0.5],
+				"frostnova": [Color(0.6, 0.85, 1.0), "frost", "ice/frost-nova", Color.WHITE, 0.6]}[move]
+			_haz("ring", global_position, {"rmax": RINGS[move], "spd": 140.0, "delay": 0.0, "dmg": dmg * 1.0, "col": NV[0], "eff": NV[1], "eff_t": 2.0,
+				"fx": NV[2], "fx_o": {"scale": NV[4], "tint": NV[3], "z": 3}})
+			main.shake(5.0)
+			Sfx.play("slam")
+			last_move = "slam"
+		"bash":
+			dash_dir = aim
+			dash_hit = false
+			dash_t = 0.3
+			dash_speed = 280.0
+			Sfx.play("dodge")
+			return
+		"spin":
+			act = "spin"; act_t = 0.0; act_d = 0.9 if not is_boss else 1.3; act_tick = 0.0
+			main.pfx("melee/spin-slash", global_position + Vector2(0, -10), {"follow": self, "off": Vector2(0, -10), "life": act_d, "scale": 0.5 if not is_boss else 0.8})
+			Sfx.play("swing")
+		"leap":
+			act = "leap"; act_t = 0.0; act_d = 0.5 if not is_boss else 0.7; act_p0 = global_position; act_done = false
+			Sfx.play("dodge")
+		"breath", "frostroar":
+			act = "breath"; act_t = 0.0; act_d = 0.6 if move == "frostroar" else (0.8 if not is_boss else 1.2); act_tick = 0.0
+		"maul":
+			_swipe(pl, 38.0, 1.0, dmg * 1.4)
+			act = "maul2"; act_t = 0.0; act_d = 0.3
+			last_move = "slam"
+		"blink":
+			act = "blink"; act_t = 0.0; act_d = 0.5; act_done = false
+			main.pfx("spawn/poof", global_position, {"tint": Color(0.45, 0.4, 0.55), "scale": 0.5})
+		"howl":
+			act = "howl"; act_t = 0.0; act_d = 0.9
+			for e in get_tree().get_nodes_in_group("enemy"):
+				if e.kind == kind and not e.dead and e.global_position.distance_to(global_position) < 220.0:
+					e.aggro = true
+					if e.buff_t <= 0.0:
+						e.speed *= 1.35
+					e.buff_t = 7.0
+			main.popup(global_position + Vector2(0, -height() - 10), "THE PACK HOWLS", false, Color(1.0, 0.6, 0.4))
+		"brood":
+			for i in 2:
+				var e := preload("res://scripts/enemy.gd").new()
+				var p := global_position + Vector2.from_angle(TAU * i / 2.0 + 0.6) * 26.0
+				e.summoned = true
+				e.setup("spider", p, "forest", maxi(1, lvl - 1))
+				get_parent().add_child(e)
+				e.global_position = p
+				e.aggro = true
+				main.dust(p, 6)
+			main.popup(global_position + Vector2(0, -height() - 10), "SPIDERLINGS", false, Color(0.9, 0.4, 0.4))
+			last_move = "cast"
+		"vortex":
+			act = "vortex"; act_t = 0.0; act_d = 2.4
+			main.popup(global_position + Vector2(0, -height() - 16), "SANDSTORM", true, Color(1.0, 0.8, 0.45))
+			main.pfx("shadow/shadow-tendrils", global_position, {"life": 2.4, "scale": 0.9, "tint": Color(1.0, 0.82, 0.5), "z": 2})
+			last_move = "cast"
+
+## A raking blow in front (bear claws): everything in the arc is hit.
+func _swipe(pl: Node2D, r: float, half: float, dm: float) -> void:
+	var main := get_tree().get_first_node_in_group("main")
+	main.pfx("melee/claw-swipe", global_position + aim * 12.0 + Vector2(0, -10), {"flip": aim.x < 0.0, "scale": 0.8 if not is_boss else 1.1})
+	Sfx.play("swing")
+	var d: Vector2 = pl.global_position - global_position
+	if d.length() < r and absf(aim.angle_to(d)) < half + 0.3:
+		pl.take_hit(dm, global_position, self)
+
+## A move that keeps going after the wind-up.
+func _act_step(dt: float, pl: Node2D, d: Vector2, dn: Vector2) -> Vector2:
+	act_t += dt
+	var mv := Vector2.ZERO
+	var main := get_tree().get_first_node_in_group("main")
+	match act:
+		"spin":
+			# a whirl of steel walking him down
+			mv = dn * speed * 0.55
+			act_tick -= dt
+			if act_tick <= 0.0 and d.length() < 30.0 + (8.0 if is_boss else 0.0):
+				act_tick = 0.35
+				pl.take_hit(dmg * 0.7, global_position, self)
+			if int(act_t * 10.0) != int((act_t - dt) * 10.0):
+				fs = -fs
+		"leap":
+			var k := clampf(act_t / act_d, 0.0, 1.0)
+			global_position = act_p0.lerp(act_p, k)
+			fs = 1.0 if act_p.x >= act_p0.x else -1.0
+			if k >= 1.0 and not act_done:
+				act_done = true
+				_haz("circle", global_position, {"r": SPOTS["leap"] * (1.4 if is_boss else 1.0), "delay": 0.0, "dmg": dmg * 1.2, "col": Color(0.9, 0.3, 0.2)})
+				main.pfx("impacts/heavy-landing", global_position, {"scale": 0.6 if not is_boss else 0.9})
+				main.dust(global_position, 10)
+				main.shake(3.0)
+				Sfx.play("slam")
+				act_t = act_d + 10.0
+				cd = 1.3
+				cd0 = cd
+				last_move = "slam"
+		"breath":
+			# flame / frost poured out in a cone
+			fs = 1.0 if aim.x >= 0.0 else -1.0
+			act_tick -= dt
+			if act_tick <= 0.0:
+				act_tick = 0.15
+				var frost := kind == "polarbear"
+				var R: float = CONES["frostroar" if frost else "breath"] * (1.3 if is_boss else 1.0)
+				var tgs: Array = [pl]
+				for n in get_tree().get_nodes_in_group("npc_t"):
+					if n != pl and not n.dead and n.global_position.distance_to(global_position) < R:
+						tgs.append(n)
+				for tg in tgs:
+					var dd: Vector2 = tg.global_position - global_position
+					if dd.length() < R and absf(aim.angle_to(dd)) < 0.55:
+						tg.take_hit(dmg * 0.35, global_position, self)
+						if tg.has_method("afflict"):
+							tg.afflict("frost" if frost else "burn", 2.0, self)
+		"maul2":
+			if act_t >= act_d and not act_done:
+				act_done = true
+				_swipe(pl, 38.0, 1.0, dmg * 1.0)
+				act_t = act_d + 10.0
+		"blink":
+			if act_t >= 0.25 and not act_done:
+				act_done = true
+				# reappears at his back
+				var behind: Vector2 = pl.global_position - (pl.get("face") if pl.get("face") is Vector2 else Vector2(fs, 0)) * 22.0
+				if main.water_at(behind) > 0:
+					behind = pl.global_position + Vector2(randf_range(-20, 20), 14)
+				global_position = behind
+				main.pfx("spawn/poof", global_position, {"tint": Color(0.45, 0.4, 0.55), "scale": 0.5})
+			if act_t >= act_d:
+				act = ""
+				move = "melee"
+				aim = (pl.global_position - global_position).normalized()
+				wind = 0.24
+				wind0 = 0.24
+				cd = 0.0
+				return mv
+		"howl":
+			pass
+		"vortex":
+			# the sands pull everything in toward the king
+			if d.length() < 190.0 and pl.has_method("afflict"):
+				pl.afflict("drag", 0.12, self)
+			if act_t >= act_d:
+				_haz("ring", global_position, {"rmax": 52.0, "spd": 180.0, "delay": 0.0, "dmg": dmg * 1.3, "col": Color(1.0, 0.8, 0.45), "fx": "impacts/ground-slam", "fx_o": {"scale": 0.5, "tint": Color(1.0, 0.85, 0.6), "z": 3}})
+				main.shake(5.0)
+	if act_t >= act_d:
+		act = ""
+		cd = maxf(cd, 0.9 if not is_boss else 0.7)
+		cd0 = cd
+	return mv
+
 func bleed(s: float) -> void:
 	if dead:
 		return
@@ -581,6 +1017,8 @@ func expose() -> void:
 	stun = 0.5 if is_boss else 0.9
 	riposte = stun + 0.15
 	wind = 0.0
+	if act != "leap": act = ""
+	combo_n = 0
 	dash_t = 0.0
 	slam = false
 	flash = 0.1
@@ -590,6 +1028,8 @@ func parried() -> void:
 	stun = 1.0 if is_boss else 1.5
 	riposte = stun + 0.1
 	wind = 0.0
+	if act != "leap": act = ""
+	combo_n = 0
 	dash_t = 0.0
 	slam = false
 	cd = 1.6
@@ -613,7 +1053,7 @@ func reset_boss() -> void:
 	queue_redraw()
 
 func take_hit(d: float, dir: Vector2, crit := false, pz := 1.0, dot := false) -> void:
-	if dead:
+	if dead or bones_t > 0.0 or (act == "blink" and act_t > 0.15 and act_t < 0.4):
 		return
 	if dot:
 		hp -= d
@@ -650,6 +1090,9 @@ func take_hit(d: float, dir: Vector2, crit := false, pz := 1.0, dot := false) ->
 		stun = maxf(stun, 0.18 + (0.25 if pz >= 3.0 else 0.0))
 		wind = 0.0
 		dash_t = 0.0
+		combo_n = 0
+		if act in ["spin", "breath", "howl", "maul2"]:
+			act = ""
 	elif pz > 0.0 and riposte <= 0.0:
 		# boss poise: enough punishment in a short window breaks its stance
 		poise += pz
@@ -677,6 +1120,20 @@ func take_hit(d: float, dir: Vector2, crit := false, pz := 1.0, dot := false) ->
 		main.popup(global_position + Vector2(0, -height() - 4), str(int(d)) + ("!" if crit else ""), crit)
 	if crit:
 		Sfx.play("crit")
+	if hp <= 0.0 and kind == "skel" and not is_boss and not reformed and not summoned and not npc_kill:
+		# skeletons fall apart... and pull themselves back together once
+		reformed = true
+		hp = 1.0
+		bones_t = 2.6
+		wind = 0.0
+		act = ""
+		dash_t = 0.0
+		var mk := get_tree().get_first_node_in_group("main")
+		mk.pfx("spawn/poof", global_position, {"tint": Color(0.9, 0.85, 0.75)})
+		mk.popup(global_position + Vector2(0, -height() - 4), str(int(d)), crit)
+		Sfx.play("die")
+		queue_redraw()
+		return
 	if hp <= 0.0:
 		hp = 0.0
 		dead = true
@@ -743,20 +1200,56 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 	if wind > 0.0 and not dead:
 		# telegraph: the ground glows where the blow will land
-		var wt: float = 0.38 if move == "lunge" else (0.7 if move == "charge" else (0.55 if move == "bolt" else (0.75 if move == "fan" else wind_t * (1.5 if slam else 1.0))))
+		var wt := _wt()
 		var tk := clampf(1.0 - wind / maxf(0.05, wt), 0.0, 1.0)
 		var tc := Color(1.0, 0.15, 0.1, 0.12 + 0.28 * tk)
 		match move:
-			"lunge", "charge":
-				var ln := 95.0 if move == "lunge" else 150.0
-				var wdt := 7.0 if move == "lunge" else 14.0
+			"lunge", "charge", "bash":
+				var ln := 95.0 if move == "lunge" else (84.0 if move == "bash" else 150.0)
+				var wdt := 7.0 if move == "lunge" else (9.0 if move == "bash" else 14.0)
 				var o := aim.orthogonal() * wdt
 				draw_colored_polygon(PackedVector2Array([o, aim * ln * tk + o, aim * ln * tk - o, -o]), Color(tc.r, tc.g, tc.b, tc.a * 0.6))
 				draw_line(Vector2.ZERO, aim * ln, Color(1.0, 0.3, 0.2, 0.25 + 0.35 * tk), 1.0)
-			"bolt", "fan":
+			"bolt", "fan", "fireball", "smite", "sigil", "hexpool", "bogpools", "spores", "meteors", "brood":
 				var hp2 := Vector2(fs * 6.0, -height() * 0.6)
-				draw_circle(hp2, 2.0 + tk * 4.0, Color(1.0, 0.8, 0.5, 0.3 + 0.5 * tk))
+				var gc: Color = {"fireball": Color(1.0, 0.55, 0.2), "meteors": Color(1.0, 0.45, 0.15), "hexpool": Color(0.6, 1.0, 0.4), "bogpools": Color(0.6, 1.0, 0.4),
+					"spores": Color(1.0, 0.6, 0.8), "sigil": Color(1.0, 0.25, 0.25), "smite": Color(1.0, 0.85, 0.5)}.get(move, Color(1.0, 0.8, 0.5))
+				draw_circle(hp2, 2.0 + tk * 4.0, Color(gc.r, gc.g, gc.b, 0.3 + 0.5 * tk))
 				draw_circle(hp2, 1.0 + tk * 2.0, Color(1, 1, 1, 0.8 * tk))
+				if is_boss:
+					draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.45))
+					draw_arc(Vector2.ZERO, 18.0 + 8.0 * tk, t * 2.0, t * 2.0 + TAU * tk, 24, Color(gc.r, gc.g, gc.b, 0.6), 1.5)
+					draw_set_transform(Vector2.ZERO)
+			"knives", "dagger", "web", "howl", "blink", "frostroar", "maul", "breath", "rock", "bomb", "leap", "harpoon", "hook", "spin", "stomp", "soulnova", "flamering", "bloodnova", "frostnova", "vortex", "bonespikes", "bloodlances", "roots", "sandspears", "icespikes":
+				if RINGS.has(move):
+					draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.55))
+					var R: float = RINGS[move]
+					if move != "vortex":
+						draw_circle(Vector2.ZERO, R * tk, Color(tc.r, tc.g, tc.b, tc.a * 0.6))
+					draw_arc(Vector2.ZERO, R, 0, TAU, 40, Color(1.0, 0.25, 0.15, 0.35 + 0.4 * tk), 1.5)
+					draw_set_transform(Vector2.ZERO)
+				elif CONES.has(move):
+					var R2: float = CONES[move] * (1.3 if is_boss else 1.0)
+					var pts2 := PackedVector2Array([Vector2.ZERO])
+					for i in 11:
+						pts2.append(Vector2.from_angle(aim.angle() - 0.55 + 1.1 * i / 10.0) * R2 * (0.3 + 0.7 * tk) * Vector2(1, 0.65))
+					draw_colored_polygon(pts2, Color(tc.r, tc.g, tc.b, tc.a * 0.7))
+				elif SPOTS.has(move):
+					var lp := act_p - global_position
+					draw_set_transform(lp, 0.0, Vector2(1, 0.55))
+					var R3: float = SPOTS[move] * (1.4 if is_boss and move == "leap" else 1.0)
+					draw_circle(Vector2.ZERO, R3 * tk, Color(tc.r, tc.g, tc.b, tc.a * 0.6))
+					draw_arc(Vector2.ZERO, R3, 0, TAU, 28, Color(1.0, 0.25, 0.15, 0.4 + 0.4 * tk), 1.5)
+					draw_set_transform(Vector2.ZERO)
+				elif LINES.has(move):
+					var LN: Array = LINES[move]
+					for L in int(LN[0]):
+						var dl := aim.rotated((L - (int(LN[0]) - 1) / 2.0) * float(LN[1]))
+						var ll := (150.0 if move.ends_with("s") else 110.0) * tk
+						draw_line(dl * 12.0, dl * (12.0 + ll), Color(1.0, 0.3, 0.2, 0.25 + 0.4 * tk), 2.0 if is_boss else 1.0)
+				else:
+					var hp3 := Vector2(fs * 6.0, -height() * 0.6)
+					draw_circle(hp3, 1.0 + tk * 2.5, Color(1, 0.9, 0.7, 0.6 * tk))
 			_:
 				if slam:
 					draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.4))
@@ -771,6 +1264,7 @@ func _draw() -> void:
 					draw_colored_polygon(pts, tc)
 		if tk > 0.8 and int(t * 30.0) % 2 == 0:
 			draw_circle(Vector2(fs * 4.0, -height() - 2.0), 2.0, Color(1, 0.95, 0.8, 0.9))
+	_draw_act()
 	if bleed_t > 0.0 and not dead and int(t * 6.0) % 3 == 0:
 		draw_rect(Rect2(randf_range(-4, 4), -height() * 0.5 + randf_range(-4, 4), 1, 2), Color("a01018"))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.32))
@@ -783,6 +1277,8 @@ func _draw() -> void:
 		var k := minf(1.0, die_t / 0.4)
 		rot = -fs * k * k * 1.45
 		a = clampf(1.0 - (die_t - 1.5) / 0.7, 0.0, 1.0) if not is_boss else clampf(1.0 - (die_t - 2.0) / 2.0, 0.25, 1.0)
+	if act == "blink":
+		a *= clampf(absf(act_t - 0.25) / 0.2, 0.0, 1.0)
 	var A := _anim()
 	if A.has("rot"):
 		rot = float(A["rot"]) * fs
@@ -902,6 +1398,57 @@ func _anim() -> Dictionary:
 				var k2 := clampf((die_t - 0.3) / 0.35, 0.0, 1.0)
 				A["rot"] = -k2 * k2 * 1.45
 		return A
+	if bones_t > 0.0:
+		# a heap of bones on the ground, rattling as it pulls itself together
+		A["kneel"] = 1.0
+		A["sq"] = 0.5
+		A["hy"] = 2
+		A["arms"] = -1.0
+		A["shake"] = (1 if int(t * 20.0) % 2 == 0 else -1) if bones_t < 0.8 else 0
+		return A
+	if act != "":
+		var ak2 := clampf(act_t / maxf(0.05, act_d), 0.0, 1.0)
+		match act:
+			"spin":
+				A["sxk"] = 0.9 * sin(act_t * 32.0)
+				A["arms"] = -0.2
+				A["lean"] = 0.08
+				A["mv"] = true
+				A["ph"] = t * 16.0
+				return A
+			"leap":
+				A["dy"] = -sin(ak2 * PI) * (28.0 if is_boss else 20.0)
+				A["sq"] = 1.08
+				A["lean"] = 0.22
+				A["arms"] = 0.9
+				return A
+			"breath":
+				A["lean"] = 0.18
+				A["hy"] = 1
+				A["sq"] = 1.03
+				A["arms"] = 0.3
+				A["shake"] = 1 if int(t * 24.0) % 2 == 0 else 0
+				return A
+			"maul2":
+				A["lean"] = 0.26 * (1.0 - ak2)
+				A["arms"] = 0.9 - 1.8 * ak2
+				A["sq"] = 0.92
+				return A
+			"howl":
+				A["hy"] = -2
+				A["sq"] = 1.1
+				A["dy"] = -2.0
+				A["lean"] = -0.16
+				A["shake"] = 1 if int(t * 30.0) % 2 == 0 else 0
+				return A
+			"vortex":
+				A["arms"] = 1.0
+				A["sxk"] = 0.6 * sin(t * 12.0)
+				A["dy"] = -3.0 + sin(t * 4.0)
+				return A
+			"blink":
+				A["sq"] = 1.0 - 0.25 * (1.0 - absf(act_t - 0.25) / 0.25)
+				return A
 	if spawn_t > 0.0:
 		# clawing up out of the earth
 		A["sink"] = int(round(H * spawn_t / 0.8))
@@ -948,7 +1495,7 @@ func _anim() -> Dictionary:
 		A["sq"] = 0.95
 		return A
 	if wind > 0.0:
-		var wt: float = 0.38 if move == "lunge" else (0.7 if move == "charge" else (0.55 if move == "bolt" else (0.75 if move == "fan" else wind_t * (1.5 if slam else 1.0))))
+		var wt := _wt()
 		var k := clampf(1.0 - wind / maxf(0.05, wt), 0.0, 1.0)
 		match move:
 			"lunge":
@@ -965,12 +1512,62 @@ func _anim() -> Dictionary:
 				A["shake"] = int(round(sin(t * 40.0) * k))
 				A["mv"] = true
 				A["ph"] = t * 10.0
-			"bolt", "fan":
+			"bolt", "fan", "smite", "sigil", "hexpool", "bogpools", "spores", "meteors", "brood", "scream":
 				# rises off the ground, arms lifted, gathering power
 				A["arms"] = k
 				A["dy"] = -3.0 * k
 				A["sq"] = 1.0 + 0.05 * k
 				A["lean"] = -0.06 * k
+				if move == "scream":
+					A["hy"] = -1
+					A["shake"] = int(round(sin(t * 50.0) * k))
+			"knives", "dagger", "fireball", "web", "harpoon", "hook", "rock", "bomb":
+				# the throwing arm drawn far back, the body coiled to hurl
+				A["arms"] = 0.95 * k
+				A["lean"] = -0.22 * k
+				A["sq"] = 1.0 + (0.1 if move == "rock" else 0.04) * k
+				A["dy"] = (-2.0 if move == "rock" else 0.0) * k
+				A["hx"] = -int(round(k))
+				A["sxk"] = 0.25 * k
+			"spin":
+				# crouched, blade held out low, winding the body round
+				A["sq"] = 1.0 - 0.12 * k
+				A["arms"] = -0.3
+				A["sxk"] = 0.5 * k
+				A["lean"] = 0.1 * k
+			"stomp", "soulnova", "flamering", "bloodnova", "frostnova", "bonespikes", "bloodlances", "roots", "sandspears", "icespikes":
+				# rearing up, both arms overhead, to bring them down on the earth
+				A["sq"] = 1.0 + 0.14 * k
+				A["arms"] = k
+				A["dy"] = -3.0 * k
+				A["lean"] = -0.14 * k
+				A["shake"] = int(round(sin(t * 45.0) * k)) if is_boss else 0
+			"bash":
+				# shield up and forward, weight low, about to drive in
+				A["sq"] = 1.0 - 0.1 * k
+				A["lean"] = 0.24 * k
+				A["arms"] = 0.2
+				A["dx"] = -2.0 * k
+			"leap":
+				# a deep crouch, about to spring
+				A["sq"] = 1.0 - 0.24 * k
+				A["lean"] = 0.16 * k
+				A["arms"] = -0.7 * k
+				A["dy"] = 1.0 * k
+			"breath", "frostroar", "howl":
+				# head thrown back, chest filling
+				A["lean"] = -0.22 * k
+				A["hy"] = -int(round(k * 2.0))
+				A["sq"] = 1.0 + 0.08 * k
+			"maul":
+				# rears up on its hind legs, claws high
+				A["sq"] = 1.0 + 0.2 * k
+				A["dy"] = -4.0 * k
+				A["arms"] = k
+				A["lean"] = -0.2 * k
+			"blink":
+				A["sq"] = 1.0 - 0.15 * k
+				A["shake"] = 1 if int(t * 30.0) % 2 == 0 else 0
 			_:
 				if slam:
 					# rears up to full height, both arms overhead
@@ -1058,6 +1655,51 @@ func _anim() -> Dictionary:
 		if enraged:
 			A["shake"] = 1 if int(t * 12.0) % 5 == 0 else 0
 	return A
+
+## What a move looks like while it plays out: whirling steel, a cone of fire or frost, a howl, a sandstorm.
+func _draw_act() -> void:
+	if buff_t > 0.0 and not dead:
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.4))
+		draw_arc(Vector2.ZERO, 12.0, 0, TAU, 20, Color(1.0, 0.3, 0.2, 0.35 + 0.2 * sin(t * 8.0)), 1.5)
+		draw_set_transform(Vector2.ZERO)
+	if act == "" or dead:
+		return
+	var H := height()
+	match act:
+		"spin":
+			for i in 3:
+				var a0 := t * 18.0 + i * TAU / 3.0
+				draw_set_transform(Vector2(0, -H * 0.45), 0.0, Vector2(1, 0.5))
+				draw_arc(Vector2.ZERO, 16.0 + (6.0 if is_boss else 0.0), a0, a0 + 1.4, 10, Color(0.95, 0.92, 0.85, 0.55), 2.0)
+			draw_set_transform(Vector2.ZERO)
+		"breath":
+			var frost := kind == "polarbear"
+			var R: float = CONES["frostroar" if frost else "breath"] * (1.3 if is_boss else 1.0)
+			var o := Vector2(fs * 6.0, -H * 0.62)
+			for i in (44 if is_boss else 28):
+				var k := fmod(t * 2.2 + i * 0.137, 1.0)
+				var ang := aim.angle() + sin(i * 7.3) * 0.5 * k
+				var p := o + Vector2.from_angle(ang) * R * k * Vector2(1, 0.65) + Vector2(0, H * 0.5 * k)
+				var c := Color(0.75, 0.9, 1.0, (1.0 - k) * 0.85) if frost else Color(1.0, 0.85 - k * 0.6, 0.25 - k * 0.2, (1.0 - k) * 0.9)
+				var sz := 2.0 + k * (5.0 if is_boss else 3.0)
+				draw_rect(Rect2(p.round() - Vector2(sz, sz) * 0.5, Vector2(sz, sz)), c)
+		"howl":
+			var k2 := act_t / act_d
+			for i in 3:
+				var rr := 6.0 + fmod(k2 * 30.0 + i * 8.0, 24.0)
+				draw_arc(Vector2(fs * 5.0, -H * 0.8), rr, -PI * 0.85, -PI * 0.15, 10, Color(1.0, 0.85, 0.7, 0.5 * (1.0 - rr / 30.0)), 1.0)
+		"vortex":
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.5))
+			for i in 40:
+				var rr := fmod(190.0 - (t * 90.0 + i * 37.0), 190.0)
+				var a3 := t * 3.0 + i * 0.9 + (190.0 - rr) * 0.03
+				draw_rect(Rect2((Vector2.from_angle(a3) * rr).round(), Vector2(2, 1)), Color(0.95, 0.8, 0.5, 0.25 + 0.5 * (1.0 - rr / 190.0)))
+			draw_set_transform(Vector2.ZERO)
+
+func _wt() -> float:
+	if SIG_WIND.has(move) and wind0 > 0.0:
+		return wind0
+	return 0.38 if move == "lunge" else (0.7 if move == "charge" else (0.55 if move == "bolt" else (0.75 if move == "fan" else wind_t * (1.5 if slam else 1.0))))
 
 func _merge(A: Dictionary, o: Dictionary) -> Dictionary:
 	for k in ["sq", "hx", "hy", "shake", "kneel", "arms", "sxk", "sink", "melt"]:

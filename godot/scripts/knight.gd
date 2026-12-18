@@ -23,6 +23,10 @@ var dmg := 12.0
 var torch: PointLight2D = null
 var post := Vector2.ZERO
 var kills_n := 0
+var best_d := INF          # closing in? if not, something is in the way: go round it
+var stall_t := 0.0
+var detour_t := 0.0
+var detour := Vector2.ZERO
 
 func setup_knight(z: String, level: int, pos: Vector2, ix: int) -> void:
 	zone = z
@@ -103,8 +107,22 @@ func _physics_process(dt: float) -> void:
 				force_work = 1
 				if atk_wind <= 0.0:
 					_strike(d)
+			elif detour_t > 0.0:
+				detour_t -= dt
+				mv = detour * run
 			elif dist > 17.0 + float(foe.rad):
 				mv = d.normalized() * run
+				if dist < best_d - 2.0:
+					best_d = dist
+					stall_t = 0.0
+				else:
+					stall_t += dt
+					if stall_t > 0.9:
+						# blocked (a stall, a wall, a house): step round it
+						stall_t = 0.0
+						best_d = INF
+						detour_t = 0.8
+						detour = (d.normalized().orthogonal() * (1.0 if randf() < 0.5 else -1.0) + d.normalized() * 0.3).normalized()
 			elif atk_cd <= 0.0:
 				atk_wind = 0.3
 				force_work = 1
@@ -173,6 +191,9 @@ func _scan() -> void:
 		if state != "fight":
 			say(["Have at you!", "For the Kingdom!", "Monster! Face me!", "Steel, then!"][randi() % 4])
 			bubble_t = 1.6
+		if foe != pick:
+			best_d = INF
+			stall_t = 0.0
 		foe = pick
 		state = "fight"
 

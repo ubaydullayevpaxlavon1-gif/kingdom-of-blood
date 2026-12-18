@@ -82,6 +82,18 @@ var turn_t := 0.0           # turning on the spot through the front
 var twirl_t := 0.0          # a flourish of the blade after the finisher
 var crouch_t := 0.0         # reaching down to open / take something
 var spin_dir := 1.0
+# ---- afflictions from the foes' signature moves
+var slow_t := 0.0          # webbed / chilled: legs drag
+var slow_k := 1.0
+var frost := false
+var root_t := 0.0          # held fast by roots
+var burn_t := 0.0
+var poison_t := 0.0
+var pull_t := 0.0          # hauled in by a hook, a harpoon, a sandstorm
+var pull_src: Node2D = null
+var pull_k := 1.0
+var dot_tick := 0.0
+var stfx: Node2D = null
 var prev_sx := 1.0
 var prints_node: Node2D
 var prints: Array = []
@@ -174,7 +186,7 @@ func _physics_process(dt: float) -> void:
 		lantern.shadow_enabled = true
 		lantern.texture_scale = 1.5
 	for k in ["flash", "hurt_t", "dodge_cd", "combo_t", "drink", "lvl_fx", "st_regen_wait", "parry_t", "parry_anim", "riposte_fx", "dodge_atk_t", "lunge_t", "perfect_cd",
-			"knock_t", "parry_ok", "block_hit", "vict_t", "switch_t", "turn_t", "twirl_t", "crouch_t"]:
+			"knock_t", "parry_ok", "block_hit", "vict_t", "switch_t", "turn_t", "twirl_t", "crouch_t", "slow_t", "root_t", "burn_t", "poison_t", "pull_t"]:
 		set(k, maxf(0.0, get(k) - dt))
 	for g in ghosts:
 		g.l -= dt
@@ -183,6 +195,7 @@ func _physics_process(dt: float) -> void:
 		queue_redraw()
 		return
 	_swim_update(dt)
+	_afflictions(dt)
 	if st_regen_wait <= 0.0 and not swimming:
 		Game.st = minf(Game.mst, Game.st + dt * 32.0 * Game.st_regen_mult())
 	var hud = get_tree().get_first_node_in_group("hud")
@@ -216,12 +229,20 @@ func _physics_process(dt: float) -> void:
 		var sp := SPEED * (0.3 if swing > 0.0 else (0.5 if drink > 0.0 or Input.is_action_pressed("block") else (0.78 if locked else 1.0)))
 		if swimming:
 			sp = SPEED * (0.5 if water == 1 else 0.42)
+		if slow_t > 0.0:
+			sp *= slow_k
+		if root_t > 0.0:
+			sp = 0.0
 		# eased starts and stops: a short build-up and a short slide instead of instant velocity
 		var want := inp * sp
 		var acc := (520.0 if swimming else 1500.0) if want.length() >= velocity.length() else (380.0 if swimming else 1250.0)
 		velocity = velocity.move_toward(want, acc * dt)
 		if lunge_t > 0.0:
 			velocity = face * 175.0
+		if pull_t > 0.0 and is_instance_valid(pull_src):
+			var pv: Vector2 = pull_src.global_position - global_position
+			if pv.length() > 22.0:
+				velocity = velocity * (1.0 - 0.7 * pull_k) + pv.normalized() * 230.0 * pull_k
 		if not (hud and hud.blocking()) and not swimming:
 			for wi in 6:
 				if Input.is_key_pressed(KEY_1 + wi) and swing <= 0.0:
@@ -1283,7 +1304,84 @@ func take_hit(d: float, from: Vector2, attacker: Node = null, unblockable := fal
 		dead = true
 		died.emit()
 
+## Status from a foe's move: "slow" (webbed), "frost" (chilled), "root", "burn", "poison", "pull".
+func afflict(k: String, dur: float, src: Node2D = null) -> void:
+	if dead or (dodge > 0.0 and k != "drag") or _art_inv():
+		return
+	var label := ""
+	match k:
+		"slow", "frost":
+			if slow_t <= 0.0: label = "WEBBED" if k == "slow" else "CHILLED"
+			slow_t = maxf(slow_t, dur)
+			slow_k = 0.5 if k == "slow" else 0.45
+			frost = k == "frost"
+		"root":
+			if root_t <= 0.0: label = "ROOTED"
+			root_t = maxf(root_t, minf(dur, 1.2))
+		"burn":
+			if burn_t <= 0.0: label = "BURNING"
+			burn_t = maxf(burn_t, dur)
+		"poison":
+			if poison_t <= 0.0: label = "POISONED"
+			poison_t = maxf(poison_t, dur)
+		"pull", "drag":
+			pull_t = maxf(pull_t, dur)
+			pull_src = src
+			pull_k = 1.0 if k == "pull" else 0.4
+	if label != "" and main:
+		main.popup(global_position + Vector2(0, -34), label, false, {"WEBBED": Color(0.9, 0.9, 0.85), "CHILLED": Color(0.6, 0.85, 1.0), "ROOTED": Color(0.5, 0.85, 0.4),
+			"BURNING": Color(1.0, 0.55, 0.2), "POISONED": Color(0.6, 1.0, 0.35)}[label])
+
+func _afflictions(dt: float) -> void:
+	if stfx == null:
+		stfx = Node2D.new()
+		stfx.z_index = 1
+		stfx.draw.connect(_draw_status)
+		add_child(stfx)
+	if burn_t > 0.0 or poison_t > 0.0:
+		dot_tick -= dt
+		if dot_tick <= 0.0:
+			dot_tick = 0.5
+			# burning and poison wear him down but never deliver the killing blow
+			var dd := Game.mhp * ((0.014 if burn_t > 0.0 else 0.0) + (0.01 if poison_t > 0.0 else 0.0))
+			Game.hp = maxf(1.0, Game.hp - dd)
+			if main:
+				main.popup(global_position + Vector2(randf_range(-6, 6), -26), str(maxi(1, int(dd))), false, Color(1.0, 0.55, 0.2) if burn_t > 0.0 else Color(0.6, 1.0, 0.35))
+	if slow_t > 0.0 or root_t > 0.0 or burn_t > 0.0 or poison_t > 0.0 or stfx.visible:
+		stfx.visible = slow_t > 0.0 or root_t > 0.0 or burn_t > 0.0 or poison_t > 0.0
+		stfx.queue_redraw()
+
+func _draw_status() -> void:
+	var c := stfx
+	if slow_t > 0.0 and not frost:
+		# web strands clinging to the legs
+		for i in 5:
+			var x := -6.0 + i * 3.0
+			c.draw_line(Vector2(x, -2), Vector2(x * 0.4 + sin(t * 2.0 + i) * 1.5, -11), Color(0.92, 0.92, 0.88, 0.6), 1.0)
+		c.draw_line(Vector2(-7, -6), Vector2(7, -7), Color(0.92, 0.92, 0.88, 0.5), 1.0)
+	if slow_t > 0.0 and frost:
+		for i in 6:
+			var p := Vector2(-7 + i * 2.8, -1 - (i * 7) % 5).round()
+			c.draw_rect(Rect2(p, Vector2(1, 2)), Color(0.75, 0.92, 1.0, 0.85))
+		c.draw_rect(Rect2(-8, -1, 16, 1), Color(0.7, 0.9, 1.0, 0.5))
+	if root_t > 0.0:
+		for i in 4:
+			var x := -6.0 + i * 4.0
+			var h := 6.0 + (i % 2) * 3.0
+			c.draw_line(Vector2(x, 0), Vector2(x + sin(t * 3.0 + i) * 2.0, -h), Color("3e6a2a"), 2.0)
+			c.draw_rect(Rect2(Vector2(x + 1, -h + 1).round(), Vector2(1, 1)), Color("6aa040"))
+	if burn_t > 0.0:
+		for i in 5:
+			var k := fmod(t * 2.5 + i * 0.23, 1.0)
+			var p := Vector2(-6 + i * 3 + sin(t * 9.0 + i) * 1.5, -6 - k * 18.0).round()
+			c.draw_rect(Rect2(p, Vector2(1, 2)), Color(1.0, 0.75 - k * 0.5, 0.2, 1.0 - k))
+	if poison_t > 0.0:
+		for i in 4:
+			var k := fmod(t * 1.2 + i * 0.31, 1.0)
+			c.draw_circle(Vector2(-5 + i * 3.5, -8 - k * 16.0), 0.6 + k * 1.2, Color(0.55, 1.0, 0.3, (1.0 - k) * 0.8))
+
 func revive(pos: Vector2) -> void:
+	slow_t = 0.0; root_t = 0.0; burn_t = 0.0; poison_t = 0.0; pull_t = 0.0
 	dead = false
 	global_position = pos
 	velocity = Vector2.ZERO
