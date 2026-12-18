@@ -857,7 +857,7 @@ func _prologue_setup() -> void:
 		ents.add_child(tavern)
 	if _pg() == 1:
 		if royals.size() > 0:
-			royals[0].visible = false        # the king is out on the road: you are him
+			_hide_throne_king()
 		var vl: Array = []
 		for i in ESCORT.size():
 			var e := preload("res://scripts/villager.gd").new()
@@ -883,8 +883,16 @@ func _prologue_start() -> void:
 			hud.dialogue([["Royal Guard", "The horses are ready, Majesty. Ölland lies at the very edge of the kingdom - far to the frontier.", "pl_guard"],
 				["King Stefan XV", "Then we ride. If this Kael is half of what they say, he is worth the road.", "pl_king"]]))
 
+## While you play the king there must not be a second King Stefan sitting on the throne.
+func _hide_throne_king() -> void:
+	if royals.size() > 0 and is_instance_valid(royals[0]):
+		royals[0].hidden_t = 1.0e9       # the culling keeps hidden folk hidden
+		royals[0].visible = false
+
 func _prologue_tick(dt: float) -> void:
 	var pg := _pg()
+	if pg == 1 and royals.size() > 0 and is_instance_valid(royals[0]) and royals[0].visible:
+		_hide_throne_king()
 	if pg != 1 and pg != 2:
 		return
 	if cine_on or not is_instance_valid(player):
@@ -961,6 +969,7 @@ func _olland_done() -> void:
 	tavern_king.group = [tavern_king]
 	ents.add_child(tavern_king)
 	if royals.size() > 0:
+		royals[0].hidden_t = 0.0
 		royals[0].visible = true
 	Music.play_theme(zone_at(player.global_position))
 	hud.zone_banner("ÖLLAND", "Kael · the Black Warrior")
