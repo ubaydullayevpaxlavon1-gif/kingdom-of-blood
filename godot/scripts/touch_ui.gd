@@ -49,6 +49,9 @@ var fs_asked := false
 var aim_id := -1            # the finger on the attack button: drag it to aim, hold it to keep swinging
 var aim_v := Vector2.ZERO
 var atk_rep := 0.0
+var aim_dragged := false    # this press turned the aim (as opposed to a plain tap)
+var last_atk_tap := -9.0
+var pushing := false        # our own mouse events for menus, as opposed to the browser's fake ones
 var t := 0.0
 const STICK_R := 28.0
 
@@ -142,7 +145,6 @@ func _set_aim(v: Vector2) -> void:
 func _release_all() -> void:
 	aim_id = -1
 	aim_v = Vector2.ZERO
-	_set_aim(Vector2.ZERO)
 	for a in ["left", "right", "up", "down"]:
 		Input.action_release(a)
 	stick_id = -1
@@ -188,6 +190,10 @@ func _input(e: InputEvent) -> void:
 		_go_touch()
 	if not active:
 		return
+	if e is InputEventMouse and not pushing:
+		# a phone browser follows every touch with an imitation mouse click: swallow it
+		get_viewport().set_input_as_handled()
+		return
 	if e is InputEventScreenTouch:
 		if "--touchdbg" in OS.get_cmdline_user_args():
 			print("touch at ", e.position, " vp ", get_viewport().get_visible_rect().size)
@@ -209,6 +215,7 @@ func _touch(i: int, p: Vector2, down: bool) -> void:
 				if b[0] == "attack":
 					aim_id = i
 					aim_v = Vector2.ZERO
+					aim_dragged = false
 					atk_rep = 0.45
 				_press(b)
 				return
@@ -232,9 +239,14 @@ func _touch(i: int, p: Vector2, down: bool) -> void:
 			_stick_apply()
 			return
 		if i == aim_id:
+			# the aim stays where it was put, after the thumb is lifted and while walking;
+			# a quick double tap on the sword lets Kael face where he walks again
 			aim_id = -1
 			aim_v = Vector2.ZERO
-			_set_aim(Vector2.ZERO)
+			if not aim_dragged:
+				if t - last_atk_tap < 0.35:
+					_set_aim(Vector2.ZERO)
+				last_atk_tap = t
 		if held.has(i):
 			var id: String = held[i]
 			held.erase(i)
@@ -257,13 +269,17 @@ func _drag(i: int, p: Vector2) -> void:
 	elif i == aim_id:
 		var v2 := p - _pos(_btn("attack"))
 		aim_v = v2.limit_length(22.0) / 22.0
-		_set_aim(v2.normalized() if v2.length() > 7.0 else Vector2.ZERO)
+		if v2.length() > 7.0:
+			aim_dragged = true
+			_set_aim(v2.normalized())
 	elif held.get(i, "") == "_mouse":
 		var mm := InputEventMouseMotion.new()
 		mm.position = p
 		mm.global_position = p
 		mm.button_mask = MOUSE_BUTTON_MASK_LEFT
+		pushing = true
 		get_viewport().push_input(mm, true)
+		pushing = false
 
 func _stick_apply() -> void:
 	var v := stick_v
@@ -319,6 +335,7 @@ func _mouse(p: Vector2, down: bool) -> void:
 	var mm := InputEventMouseMotion.new()
 	mm.position = p
 	mm.global_position = p
+	pushing = true
 	get_viewport().push_input(mm, true)
 	var mb := InputEventMouseButton.new()
 	mb.button_index = MOUSE_BUTTON_LEFT
@@ -327,6 +344,7 @@ func _mouse(p: Vector2, down: bool) -> void:
 	mb.global_position = p
 	mb.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
 	get_viewport().push_input(mb, true)
+	pushing = false
 
 ## --------------------------------------------------------------------------- drawing
 func _draw_ui() -> void:
@@ -401,9 +419,10 @@ func _draw_btn(c: Node2D, b: Array) -> void:
 	if cd > 0.0:
 		c.draw_arc(p, pr - 1.0, -PI / 2.0, -PI / 2.0 + TAU * (1.0 - cd), 24, Color(0.6, 0.8, 1.0, 0.8), 2.0)
 	var ic := Color(0.95, 0.88, 0.72) if ready else Color(0.5, 0.45, 0.4)
-	if id == "attack" and aim_id >= 0 and aim_v.length() > 0.3:
-		# the aim: a red arrow around the button pointing where Kael will strike
-		var av := aim_v.normalized()
+	var ta: Vector2 = pl.touch_aim if pl else Vector2.ZERO
+	if id == "attack" and ((aim_id >= 0 and aim_v.length() > 0.3) or ta != Vector2.ZERO):
+		# the aim: a red arrow around the button pointing where Kael will strike (it stays put)
+		var av := aim_v.normalized() if (aim_id >= 0 and aim_v.length() > 0.3) else ta
 		var tip := p + av * (r + 9.0)
 		c.draw_colored_polygon(PackedVector2Array([tip, p + av * (r + 2.0) + av.orthogonal() * 4.0, p + av * (r + 2.0) - av.orthogonal() * 4.0]), Color(1.0, 0.35, 0.25, 0.9))
 		c.draw_arc(p, r + 3.0, av.angle() - 0.5, av.angle() + 0.5, 8, Color(1.0, 0.5, 0.3, 0.8), 2.0)

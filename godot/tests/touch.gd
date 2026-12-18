@@ -62,6 +62,28 @@ func _process(dt: float) -> void:
 				print("aim up: face ", main.player.face.round(), " (", "PASS" if main.player.face.y < -0.5 else "FAIL", ")")
 				_shot()
 				_tap(1, _bp("attack") + Vector2(0, -20), false)
+				# thumb off the sword; now walk right with the stick - he must keep looking up
+				_tap(0, Vector2(70, 205), true)
+				_drag(0, Vector2(100, 205))
+				var mb := InputEventMouseButton.new()
+				mb.button_index = MOUSE_BUTTON_LEFT; mb.pressed = true; mb.position = Vector2(20, 250) * SC
+				Input.parse_input_event(mb)
+				mb = mb.duplicate(); mb.pressed = false
+				Input.parse_input_event(mb)
+				st = 32; t = 2.0
+		32:
+			if t > 3.0:
+				print("walking right after aiming up: face ", main.player.face.round(), " (", "PASS" if main.player.face.y < -0.5 else "FAIL", ")")
+				_tap(1, _bp("attack"), true); _tap(1, _bp("attack"), false)
+				st = 33; t = 2.0
+		33:
+			if t > 2.15:
+				_tap(1, _bp("attack"), true); _tap(1, _bp("attack"), false)
+				st = 34; t = 2.0
+		34:
+			if t > 3.0:
+				print("double tap frees the aim, walking right: face ", main.player.face.round(), " (", "PASS" if main.player.face.x > 0.5 else "FAIL", ")")
+				_tap(0, Vector2(100, 205), false)
 				st = 4; t = 2.0
 		4:
 			if t > 2.8:

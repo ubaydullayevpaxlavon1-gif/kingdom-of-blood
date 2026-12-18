@@ -696,6 +696,10 @@ func _step_kind() -> String:
 	return "step_grass"
 
 func _input(e: InputEvent) -> void:
+	if TouchUI.active:
+		# phones: a browser turns every tap into a fake mouse click too - those must not turn Kael round
+		mouse_aim = false
+		return
 	if e is InputEventMouseMotion and e.relative.length() > 0.5:
 		mouse_aim = true
 	elif e is InputEventMouseButton and e.pressed:
