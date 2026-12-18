@@ -247,6 +247,8 @@ func apply_cfg(save := true) -> void:
 var save_pos := Vector2.ZERO
 
 func _ready() -> void:
+	# the mobile edition's on-screen controls (they stay hidden on PC)
+	get_tree().root.add_child.call_deferred(preload("res://scripts/touch_ui.gd").new())
 	# never let a slow frame snowball: at most 3 physics steps catch up per frame
 	Engine.max_physics_steps_per_frame = 3
 	load_cfg.call_deferred()

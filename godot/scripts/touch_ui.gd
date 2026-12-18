@@ -1,0 +1,452 @@
+extends CanvasLayer
+class_name TouchUI
+## Mobile edition: on-screen controls for phones and tablets (Android app, or the web build opened on a phone).
+## The same game as on PC - this layer only turns finger presses into the keys and actions the game already uses.
+##   left  half: a floating thumbstick (analog movement; up/down/left/right in menus)
+##   right side: attack, dodge, parry/block (hold), heavy, weapon art, blood rite, potion, quick item, interact
+##   top centre: pause, map, bag, journal, weapon swap
+## Inside menus and dialogue only OK / Back stay, and taps elsewhere act as mouse clicks on the menus.
+
+static var active := false
+static var me: CanvasLayer = null
+
+const GOLD := Color("c8a060")
+const GOLD_D := Color("6a5030")
+const IRON := Color(0.07, 0.05, 0.06, 0.62)
+const RED := Color("a01c22")
+
+# [id, centre, radius, key, kind]  kind: tap · hold
+const BTN := [
+	["attack", Vector2(436, 220), 23.0, KEY_J, "tap"],
+	["dodge", Vector2(388, 241), 14.0, KEY_SPACE, "tap"],
+	["block", Vector2(398, 196), 14.0, KEY_K, "hold"],
+	["heavy", Vector2(434, 175), 13.0, KEY_L, "tap"],
+	["art", Vector2(352, 246), 11.0, KEY_C, "tap"],
+	["blood", Vector2(360, 212), 11.0, KEY_V, "tap"],
+	["potion", Vector2(380, 166), 11.0, KEY_Q, "tap"],
+	["quick", Vector2(412, 146), 11.0, KEY_R, "tap"],
+	["lock", Vector2(458, 146), 10.0, KEY_F, "tap"],
+	["interact", Vector2(330, 178), 14.0, KEY_E, "tap"],
+	["pause", Vector2(186, 11), 9.0, KEY_ESCAPE, "tap"],
+	["map", Vector2(210, 11), 9.0, KEY_M, "tap"],
+	["bag", Vector2(234, 11), 9.0, KEY_I, "tap"],
+	["journal", Vector2(258, 11), 9.0, KEY_N, "tap"],
+	["swap", Vector2(282, 11), 9.0, KEY_1, "tap"]]
+const MENU_BTN := [
+	["ok", Vector2(440, 232), 17.0, KEY_E, "tap"],
+	["back", Vector2(398, 248), 12.0, KEY_ESCAPE, "tap"]]
+
+var root: Node2D
+var mode := "off"           # off · game · menu
+var stick_id := -1
+var stick_c := Vector2(70, 205)
+var stick_home := Vector2(70, 205)
+var stick_v := Vector2.ZERO
+var stick_dir := Vector2i.ZERO
+var held := {}              # touch index -> button id
+var flash := {}             # button id -> time it was pressed (for the press glow)
+var fs_asked := false
+var t := 0.0
+const STICK_R := 28.0
+
+func _init() -> void:
+	layer = 120
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	me = self
+
+func _ready() -> void:
+	active = OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios") or OS.has_feature("web_android") \
+		or OS.has_feature("web_ios") or OS.has_feature("mobile_edition") or "--touch" in OS.get_cmdline_user_args() or _url_says_mobile()
+	root = Node2D.new()
+	root.draw.connect(_draw_ui)
+	add_child(root)
+	get_tree().set_quit_on_go_back(false)
+	if active:
+		_go_touch()
+
+func _url_says_mobile() -> bool:
+	if not OS.has_feature("web"):
+		return false
+	var s = JavaScriptBridge.eval("window.location.search + ' ' + navigator.userAgent", true)
+	if typeof(s) != TYPE_STRING:
+		return false
+	return "mobile=1" in s or "Android" in s or "iPhone" in s or "iPad" in s
+
+func _go_touch() -> void:
+	active = true
+	# a finger is not a mouse: this layer decides what each touch means
+	Input.emulate_mouse_from_touch = false
+	# the left mouse button no longer swings the sword (every tap on a menu would)
+	for a in ["attack", "block", "lock"]:
+		if InputMap.has_action(a):
+			for ev in InputMap.action_get_events(a):
+				if ev is InputEventMouseButton:
+					InputMap.action_erase_event(a, ev)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		# Android back button: the same as Escape (pause menu, close a window)
+		_key(KEY_ESCAPE, true)
+		_key(KEY_ESCAPE, false)
+
+## --------------------------------------------------------------------------- state
+func _main() -> Node:
+	return get_tree().get_first_node_in_group("main")
+
+func _ctx() -> String:
+	var m := _main()
+	if m == null or m.player == null or m.hud == null:
+		return "menu"
+	var h = m.hud
+	if m.player.dead or h.blocking() or m.get("cine_on"):
+		return "menu"
+	var ks = m.get("story")
+	if ks and (ks.get("choosing") or ks.get("jr_open") or float(ks.get("end_t") if ks.get("end_t") != null else -1.0) >= 0.0):
+		return "menu"
+	return "game"
+
+func _process(dt: float) -> void:
+	t += dt
+	if not active:
+		if root.visible:
+			root.visible = false
+		return
+	var nm := _ctx()
+	if nm != mode:
+		# leaving play: let go of everything held
+		_release_all()
+		mode = nm
+	root.visible = true
+	root.queue_redraw()
+
+func _release_all() -> void:
+	for a in ["left", "right", "up", "down"]:
+		Input.action_release(a)
+	stick_id = -1
+	stick_v = Vector2.ZERO
+	stick_dir = Vector2i.ZERO
+	for i in held:
+		var b = _btn(held[i])
+		if b and b[4] == "hold":
+			_key(b[3], false)
+	held.clear()
+
+const MAP_BTN := [
+	["zin", Vector2(456, 186), 11.0, KEY_EQUAL, "tap"],
+	["zout", Vector2(456, 158), 11.0, KEY_MINUS, "tap"]]
+
+func _buttons() -> Array:
+	if mode == "game":
+		return BTN
+	var m := _main()
+	if m and m.hud and m.hud.wmap and m.hud.wmap.visible:
+		return MENU_BTN + MAP_BTN
+	return MENU_BTN
+
+func _btn(id: String) -> Variant:
+	for b in BTN + MENU_BTN + MAP_BTN:
+		if b[0] == id:
+			return b
+	return null
+
+## --------------------------------------------------------------------------- input
+func _input(e: InputEvent) -> void:
+	if e is InputEventScreenTouch and not active:
+		_go_touch()
+	if not active:
+		return
+	if e is InputEventScreenTouch:
+		if e.pressed and not fs_asked and OS.has_feature("web"):
+			fs_asked = true
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+		_touch(e.index, e.position, e.pressed)
+		get_viewport().set_input_as_handled()
+	elif e is InputEventScreenDrag:
+		_drag(e.index, e.position)
+		get_viewport().set_input_as_handled()
+
+func _touch(i: int, p: Vector2, down: bool) -> void:
+	if down:
+		for b in _buttons():
+			if p.distance_to(b[1]) < float(b[2]) + 6.0:
+				held[i] = b[0]
+				flash[b[0]] = t
+				_press(b)
+				return
+		if mode == "game" and p.x < 230.0 and p.y > 70.0 and stick_id < 0:
+			stick_id = i
+			stick_c = p
+			stick_v = Vector2.ZERO
+			return
+		if mode == "menu":
+			if p.x < 200.0 and p.y > 120.0 and stick_id < 0 and _main() != null:
+				# a stick in menus too: up / down through the lists
+				stick_id = i
+				stick_c = p
+				return
+			_mouse(p, true)
+			held[i] = "_mouse"
+	else:
+		if i == stick_id:
+			stick_id = -1
+			stick_v = Vector2.ZERO
+			_stick_apply()
+			return
+		if held.has(i):
+			var id: String = held[i]
+			held.erase(i)
+			if id == "_mouse":
+				_mouse(p, false)
+				return
+			var b = _btn(id)
+			if b and b[4] == "hold":
+				_key(b[3], false)
+
+func _drag(i: int, p: Vector2) -> void:
+	if i == stick_id:
+		var v := p - stick_c
+		if v.length() > STICK_R:
+			# the stick follows the thumb when it slides too far
+			stick_c += v - v.normalized() * STICK_R
+			v = v.normalized() * STICK_R
+		stick_v = v / STICK_R
+		_stick_apply()
+	elif held.get(i, "") == "_mouse":
+		var mm := InputEventMouseMotion.new()
+		mm.position = p
+		mm.global_position = p
+		mm.button_mask = MOUSE_BUTTON_MASK_LEFT
+		get_viewport().push_input(mm, true)
+
+func _stick_apply() -> void:
+	var v := stick_v
+	var dead := 0.22
+	if mode == "game":
+		var m := v.length()
+		var k := clampf((m - dead) / (1.0 - dead), 0.0, 1.0)
+		var d := v.normalized() * k if m > 0.0 else Vector2.ZERO
+		for a in [["right", d.x], ["left", -d.x], ["down", d.y], ["up", -d.y]]:
+			if a[1] > 0.01:
+				Input.action_press(a[0], minf(1.0, a[1] * 1.15))
+			else:
+				Input.action_release(a[0])
+	# menus (and lists anywhere) step one entry per push
+	var nd := Vector2i.ZERO
+	if v.length() > 0.55:
+		if absf(v.x) > absf(v.y): nd.x = signi(int(signf(v.x)))
+		else: nd.y = signi(int(signf(v.y)))
+	if nd != stick_dir:
+		stick_dir = nd
+		if mode == "menu" and nd != Vector2i.ZERO:
+			var k2 := KEY_RIGHT if nd.x > 0 else (KEY_LEFT if nd.x < 0 else (KEY_DOWN if nd.y > 0 else KEY_UP))
+			_key(k2, true)
+			_key(k2, false)
+
+func _press(b: Array) -> void:
+	var id: String = b[0]
+	if id == "swap":
+		# next weapon in the bag
+		var ws: Array = []
+		for w in Game.WORDER:
+			if w in Game.weapons: ws.append(w)
+		if ws.size() > 1:
+			var nx: String = ws[(ws.find(Game.weapon) + 1) % ws.size()]
+			var k := KEY_1 + Game.WORDER.find(nx)
+			_key(k, true)
+			get_tree().create_timer(0.08, true).timeout.connect(func(): _key(k, false))
+		return
+	_key(b[3], true)
+	if b[4] == "tap":
+		var k3: int = b[3]
+		# held for a couple of frames so is_action_just_pressed / is_key_pressed see it
+		get_tree().create_timer(0.06, true).timeout.connect(func(): _key(k3, false))
+
+func _key(k: int, down: bool) -> void:
+	var ev := InputEventKey.new()
+	ev.physical_keycode = k
+	ev.keycode = k
+	ev.pressed = down
+	Input.parse_input_event(ev)
+
+func _mouse(p: Vector2, down: bool) -> void:
+	var mm := InputEventMouseMotion.new()
+	mm.position = p
+	mm.global_position = p
+	get_viewport().push_input(mm, true)
+	var mb := InputEventMouseButton.new()
+	mb.button_index = MOUSE_BUTTON_LEFT
+	mb.pressed = down
+	mb.position = p
+	mb.global_position = p
+	mb.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+	get_viewport().push_input(mb, true)
+
+## --------------------------------------------------------------------------- drawing
+func _draw_ui() -> void:
+	var c := root
+	var ws := DisplayServer.window_get_size()
+	if ws.y > ws.x:
+		# held upright: ask for landscape
+		c.draw_rect(Rect2(0, 0, 480, 270), Color(0.02, 0.01, 0.015, 0.92))
+		var f: Font = Game.font_m
+		var s := "Telefonni yotqizing  /  Rotate your phone"
+		c.draw_string(f, Vector2(240 - f.get_string_size(s, 0, -1, 8).x / 2.0, 140), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, GOLD)
+		return
+	if mode == "game" or (mode == "menu" and stick_id >= 0):
+		_draw_stick(c)
+	var m := _main()
+	for b in _buttons():
+		var id: String = b[0]
+		if id == "interact" and not (m and m.hud and m.hud.prompt_txt != ""):
+			continue
+		_draw_btn(c, b)
+
+func _draw_stick(c: Node2D) -> void:
+	var cc := stick_c if stick_id >= 0 else stick_home
+	var a := 0.85 if stick_id >= 0 else 0.4
+	c.draw_circle(cc, STICK_R + 3.0, Color(0, 0, 0, 0.25 * a))
+	c.draw_circle(cc, STICK_R, Color(0.06, 0.04, 0.05, 0.45 * a))
+	c.draw_arc(cc, STICK_R, 0, TAU, 40, Color(GOLD.r, GOLD.g, GOLD.b, 0.7 * a), 1.0)
+	c.draw_arc(cc, STICK_R - 3.0, 0, TAU, 40, Color(GOLD_D.r, GOLD_D.g, GOLD_D.b, 0.6 * a), 1.0)
+	# four little rune ticks for the directions
+	for i in 4:
+		var d := Vector2.from_angle(i * PI / 2.0)
+		var lit := stick_id >= 0 and stick_v.dot(d) > 0.5
+		c.draw_line(cc + d * (STICK_R - 7.0), cc + d * (STICK_R - 2.0), (RED.lightened(0.3) if lit else GOLD) * Color(1, 1, 1, a), 2.0)
+	var kp := cc + stick_v * STICK_R
+	c.draw_circle(kp, 11.0, Color(0.1, 0.06, 0.07, 0.85 * a))
+	c.draw_circle(kp, 9.0, Color(0.22, 0.12, 0.1, 0.9 * a))
+	c.draw_arc(kp, 11.0, 0, TAU, 24, Color(GOLD.r, GOLD.g, GOLD.b, a), 1.0)
+	c.draw_circle(kp + Vector2(-2, -3), 3.0, Color(1, 0.9, 0.7, 0.12 * a))
+
+func _draw_btn(c: Node2D, b: Array) -> void:
+	var id: String = b[0]
+	var p: Vector2 = b[1]
+	var r: float = b[2]
+	var pressed := held.values().has(id)
+	var glow := clampf(1.0 - (t - float(flash.get(id, -9.0))) / 0.25, 0.0, 1.0)
+	var ready := true
+	var m := _main()
+	var pl = m.player if m else null
+	var cd := 0.0
+	match id:
+		"dodge":
+			if pl: cd = clampf(pl.dodge_cd / 0.5, 0.0, 1.0)
+		"art":
+			ready = Game.fury >= 50.0
+		"blood":
+			ready = Game.hp > Game.mhp * 0.2
+		"potion":
+			ready = Game.potions > 0
+		"quick":
+			ready = Game.count(Game.quick) > 0
+	var rim := RED.lightened(0.25) if (id == "attack" or id == "ok") else GOLD
+	if id == "interact":
+		rim = Color(1.0, 0.85, 0.45)
+		r += sin(t * 5.0) * 1.0
+	var pr := r * (0.92 if pressed else 1.0)
+	c.draw_circle(p + Vector2(0, 2), pr + 1.0, Color(0, 0, 0, 0.3))
+	c.draw_circle(p, pr, IRON if not pressed else Color(0.25, 0.08, 0.08, 0.8))
+	c.draw_arc(p, pr, 0, TAU, 32, Color(rim.r, rim.g, rim.b, 0.9 if ready else 0.4), 1.5 if r > 12.0 else 1.0)
+	c.draw_arc(p, pr - 2.5, 0, TAU, 32, Color(GOLD_D.r, GOLD_D.g, GOLD_D.b, 0.55), 1.0)
+	if glow > 0.0:
+		c.draw_circle(p, pr + 4.0 * (1.0 - glow), Color(1.0, 0.7, 0.4, 0.25 * glow))
+	if cd > 0.0:
+		c.draw_arc(p, pr - 1.0, -PI / 2.0, -PI / 2.0 + TAU * (1.0 - cd), 24, Color(0.6, 0.8, 1.0, 0.8), 2.0)
+	var ic := Color(0.95, 0.88, 0.72) if ready else Color(0.5, 0.45, 0.4)
+	_icon(c, id, p, r, ic)
+	if id == "potion" and Game.potions > 0:
+		_num(c, str(Game.potions), p + Vector2(r * 0.55, r * 0.35))
+	if id == "quick" and Game.count(Game.quick) > 0:
+		_num(c, str(Game.count(Game.quick)), p + Vector2(r * 0.55, r * 0.35))
+	if id == "art":
+		c.draw_arc(p, pr + 2.0, -PI / 2.0, -PI / 2.0 + TAU * clampf(Game.fury / 100.0, 0.0, 1.0), 24, Color(1.0, 0.5, 0.15, 0.9), 1.5)
+
+func _num(c: Node2D, s: String, p: Vector2) -> void:
+	var f: Font = Game.font_s
+	c.draw_string(f, p.round() + Vector2(-1, 1), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0, 0, 0))
+	c.draw_string(f, p.round(), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("f0d890"))
+
+## Small hand-drawn glyphs in the HUD's gothic style.
+func _icon(c: Node2D, id: String, p: Vector2, r: float, col: Color) -> void:
+	var s := r / 14.0
+	match id:
+		"attack":
+			# a sword, point up and to the right
+			var a := Vector2(-7, 7) * s
+			var b := Vector2(8, -8) * s
+			c.draw_line(p + a, p + b, col, 3.0)
+			c.draw_line(p + b, p + b + Vector2(-2, 0) * s, Color.WHITE, 2.0)
+			c.draw_line(p + Vector2(-9, 3) * s, p + Vector2(-3, 9) * s, GOLD, 3.0)
+			c.draw_line(p + Vector2(-7, 7) * s, p + Vector2(-10, 10) * s, Color("6a3a20"), 3.0)
+		"dodge":
+			for j in 3:
+				var x := (-6.0 + j * 5.0) * s
+				c.draw_polyline(PackedVector2Array([p + Vector2(x, -5 * s), p + Vector2(x + 4 * s, 0), p + Vector2(x, 5 * s)]), col, 1.5)
+		"block":
+			var pts := PackedVector2Array([p + Vector2(-7, -7) * s, p + Vector2(7, -7) * s, p + Vector2(7, 1) * s, p + Vector2(0, 8) * s, p + Vector2(-7, 1) * s, p + Vector2(-7, -7) * s])
+			c.draw_polyline(pts, col, 1.5)
+			c.draw_line(p + Vector2(0, -6) * s, p + Vector2(0, 6) * s, RED.lightened(0.2), 1.5)
+		"heavy":
+			# a heavy downward cleave: a thick blade and impact marks
+			c.draw_line(p + Vector2(-6, -7) * s, p + Vector2(4, 5) * s, col, 3.5)
+			c.draw_line(p + Vector2(3, 8) * s, p + Vector2(9, 8) * s, Color(1, 0.6, 0.3), 1.0)
+			c.draw_line(p + Vector2(7, 3) * s, p + Vector2(10, 1) * s, Color(1, 0.6, 0.3), 1.0)
+		"art":
+			for j in 8:
+				var aa := j * TAU / 8.0 + t * 0.8
+				c.draw_line(p + Vector2.from_angle(aa) * 2.0 * s, p + Vector2.from_angle(aa) * (8.0 if j % 2 == 0 else 5.0) * s, Color(1.0, 0.45, 0.2) if col.r > 0.8 else col, 1.0)
+		"blood":
+			c.draw_circle(p + Vector2(0, 2) * s, 5.0 * s, Color("c0202a") if col.r > 0.8 else col.darkened(0.3))
+			c.draw_colored_polygon(PackedVector2Array([p + Vector2(-4.5, 1) * s, p + Vector2(0, -8) * s, p + Vector2(4.5, 1) * s]), Color("c0202a") if col.r > 0.8 else col.darkened(0.3))
+		"potion":
+			c.draw_rect(Rect2(p + Vector2(-2, -8) * s, Vector2(4, 3) * s), Color("8a6a3a"))
+			c.draw_circle(p + Vector2(0, 2) * s, 6.0 * s, Color("e8a030") if col.r > 0.8 else Color("3a3028"))
+			c.draw_circle(p + Vector2(-2, 0) * s, 1.5 * s, Color(1, 1, 1, 0.5))
+		"quick":
+			var it: String = Game.quick
+			if Game.count(it) > 0:
+				ItemArt.draw(c, it, p - Vector2(8, 8) * s, 16.0 * s)
+			else:
+				c.draw_arc(p, 5.0 * s, 0, TAU, 12, col, 1.0)
+		"lock":
+			c.draw_arc(p, 5.0 * s, 0, TAU, 16, col, 1.0)
+			for j in 4:
+				var d := Vector2.from_angle(j * PI / 2.0)
+				c.draw_line(p + d * 3.0 * s, p + d * 8.0 * s, col, 1.0)
+		"interact":
+			# an open hand
+			c.draw_rect(Rect2(p + Vector2(-5, -1) * s, Vector2(10, 8) * s), col)
+			for j in 4:
+				c.draw_rect(Rect2(p + Vector2(-5 + j * 2.6, -8 + absf(j - 1.5)) * s, Vector2(1.8, 7) * s), col)
+			c.draw_rect(Rect2(p + Vector2(5, -2) * s, Vector2(3, 2) * s), col)
+		"pause":
+			c.draw_rect(Rect2(p + Vector2(-4, -4) * s * 1.4, Vector2(2.5, 8) * s * 1.4), col)
+			c.draw_rect(Rect2(p + Vector2(1.5, -4) * s * 1.4, Vector2(2.5, 8) * s * 1.4), col)
+		"map":
+			var q := 1.4 * s
+			c.draw_polyline(PackedVector2Array([p + Vector2(-6, -4) * q, p + Vector2(-2, -6) * q, p + Vector2(2, -4) * q, p + Vector2(6, -6) * q, p + Vector2(6, 4) * q,
+				p + Vector2(2, 6) * q, p + Vector2(-2, 4) * q, p + Vector2(-6, 6) * q, p + Vector2(-6, -4) * q]), col, 1.0)
+			c.draw_rect(Rect2(p + Vector2(1, -1) * q, Vector2(2, 2) * q), RED.lightened(0.3))
+		"bag":
+			var q2 := 1.4 * s
+			c.draw_rect(Rect2(p + Vector2(-5, -2) * q2, Vector2(10, 8) * q2), col)
+			c.draw_arc(p + Vector2(0, -2) * q2, 3.0 * q2, PI, TAU, 8, col, 1.0)
+		"journal":
+			var q3 := 1.4 * s
+			c.draw_rect(Rect2(p + Vector2(-5, -6) * q3, Vector2(10, 12) * q3), Color("6a2a20"))
+			c.draw_rect(Rect2(p + Vector2(-5, -6) * q3, Vector2(10, 12) * q3), col, false, 1.0)
+			c.draw_line(p + Vector2(-2, -3) * q3, p + Vector2(3, -3) * q3, col, 1.0)
+			c.draw_line(p + Vector2(-2, 0) * q3, p + Vector2(3, 0) * q3, col, 1.0)
+		"swap":
+			c.draw_set_transform(p - Vector2(6, 6), 0.0, Vector2(0.6, 0.6))
+			WeaponArt.icon(c, Game.weapon, Vector2.ZERO)
+			c.draw_set_transform(Vector2.ZERO)
+		"ok":
+			c.draw_polyline(PackedVector2Array([p + Vector2(-7, 0) * s, p + Vector2(-2, 6) * s, p + Vector2(8, -6) * s]), col, 2.5)
+		"zin", "zout":
+			c.draw_line(p + Vector2(-5, 0) * s * 1.3, p + Vector2(5, 0) * s * 1.3, col, 2.0)
+			if id == "zin":
+				c.draw_line(p + Vector2(0, -5) * s * 1.3, p + Vector2(0, 5) * s * 1.3, col, 2.0)
+		"back":
+			c.draw_polyline(PackedVector2Array([p + Vector2(4, -6) * s, p + Vector2(-4, 0) * s, p + Vector2(4, 6) * s]), col, 2.0)

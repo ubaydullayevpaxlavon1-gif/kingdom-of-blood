@@ -294,7 +294,8 @@ func _draw_hud() -> void:
 		_draw_quest()
 		_draw_minimap_frame()
 	if ui_on:
-		_draw_hotbar(pl)
+		if not TouchUI.active:
+			_draw_hotbar(pl)
 		_draw_log()
 		_draw_side_menu()
 
@@ -1146,7 +1147,7 @@ func _draw_waypoint() -> void:
 		_txt(ds, ep - dir * 12.0 - Vector2(_w(ds) / 2.0, -3), Color.WHITE)
 
 func _draw_crosshair() -> void:
-	if blocking() or died or main == null:
+	if blocking() or died or main == null or TouchUI.active:
 		return
 	var q := bars.get_global_mouse_position()
 	var hot := false
@@ -1415,6 +1416,11 @@ func _draw_hotbar(pl: Node) -> void:
 
 func _draw_log() -> void:
 	var r := Rect2(4, 222, 122, 44)
+	if TouchUI.active:
+		# phones: the thumbstick lives bottom-left, so the log sits under the top buttons and fades away
+		if log_lines.is_empty() or t - float(log_lines[-1][1]) > 6.0:
+			return
+		r = Rect2(179, 24, 122, 44)
 	_orn(r, 0.9, Color(0.04, 0.03, 0.035, 0.78))
 	# newest at the bottom; each entry wrapped, the last 4 visual lines are shown
 	var vis: Array = []
