@@ -83,6 +83,20 @@ func _process(dt: float) -> void:
 		34:
 			if t > 3.0:
 				print("double tap frees the aim, walking right: face ", main.player.face.round(), " (", "PASS" if main.player.face.x > 0.5 else "FAIL", ")")
+				# the second stick: look down-left while still walking right
+				var lh: Vector2 = TouchUI.LOOK_HOME + Vector2(Game.VW - 480.0, Game.VH - 270.0)
+				_tap(4, lh, true)
+				_drag(4, lh + Vector2(-18, 18))
+				st = 35; t = 2.0
+		35:
+			if t > 2.6:
+				_shot()
+				_tap(4, TouchUI.LOOK_HOME + Vector2(Game.VW - 480.0, Game.VH - 270.0) + Vector2(-18, 18), false)
+				st = 36; t = 2.0
+		36:
+			if t > 3.0:
+				var f: Vector2 = main.player.face
+				print("look stick down-left, walking right, thumb lifted: face ", f.snapped(Vector2(0.1, 0.1)), " (", "PASS" if f.x < -0.5 and f.y > 0.5 else "FAIL", ")")
 				_tap(0, Vector2(100, 205), false)
 				st = 4; t = 2.0
 		4:
@@ -102,7 +116,7 @@ func _process(dt: float) -> void:
 				print("back closes map ", not main.hud.wmap.visible, " (", "PASS" if not main.hud.wmap.visible else "FAIL", ")")
 				_shot()
 				var w: int = shots[0].get_width()
-				var out := Image.create(w * 2, shots[0].get_height() * 2, false, shots[0].get_format())
-				for k in mini(4, shots.size()): out.blit_rect(shots[k], Rect2i(0, 0, w, shots[k].get_height()), Vector2i(w * (k % 2), shots[0].get_height() * (k / 2)))
+				var out := Image.create(w * 3, shots[0].get_height() * 2, false, shots[0].get_format())
+				for k in mini(6, shots.size()): out.blit_rect(shots[k], Rect2i(0, 0, w, shots[k].get_height()), Vector2i(w * (k % 3), shots[0].get_height() * (k / 3)))
 				out.save_png("/tmp/touch.png")
 				get_tree().quit()

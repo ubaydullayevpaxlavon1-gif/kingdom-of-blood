@@ -51,7 +51,14 @@ var aim_v := Vector2.ZERO
 var atk_rep := 0.0
 var aim_dragged := false    # this press turned the aim (as opposed to a plain tap)
 var last_atk_tap := -9.0
-var pushing := false        # our own mouse events for menus, as opposed to the browser's fake ones
+var pushing := false
+# the second stick (right thumb): where Kael looks - he keeps looking there after the thumb lifts
+var look_id := -1
+var look_c := Vector2.ZERO
+var look_v := Vector2.ZERO
+var look_moved := false
+var last_look_tap := -9.0
+const LOOK_HOME := Vector2(306, 128)        # our own mouse events for menus, as opposed to the browser's fake ones
 var t := 0.0
 const STICK_R := 28.0
 
@@ -143,6 +150,8 @@ func _set_aim(v: Vector2) -> void:
 		m.player.touch_aim = v
 
 func _release_all() -> void:
+	look_id = -1
+	look_v = Vector2.ZERO
 	aim_id = -1
 	aim_v = Vector2.ZERO
 	for a in ["left", "right", "up", "down"]:
@@ -219,6 +228,12 @@ func _touch(i: int, p: Vector2, down: bool) -> void:
 					atk_rep = 0.45
 				_press(b)
 				return
+		if mode == "game" and p.x >= Game.VW * 0.5 and p.y > 100.0 and look_id < 0:
+			look_id = i
+			look_c = p
+			look_v = Vector2.ZERO
+			look_moved = false
+			return
 		if mode == "game" and p.x < Game.VW * 0.45 and p.y > 70.0 and stick_id < 0:
 			stick_id = i
 			stick_c = p
@@ -237,6 +252,15 @@ func _touch(i: int, p: Vector2, down: bool) -> void:
 			stick_id = -1
 			stick_v = Vector2.ZERO
 			_stick_apply()
+			return
+		if i == look_id:
+			look_id = -1
+			look_v = Vector2.ZERO
+			if not look_moved:
+				# a quick double tap on the look stick: face where you walk again
+				if t - last_look_tap < 0.35:
+					_set_aim(Vector2.ZERO)
+				last_look_tap = t
 			return
 		if i == aim_id:
 			# the aim stays where it was put, after the thumb is lifted and while walking;
@@ -266,6 +290,15 @@ func _drag(i: int, p: Vector2) -> void:
 			v = v.normalized() * STICK_R
 		stick_v = v / STICK_R
 		_stick_apply()
+	elif i == look_id:
+		var v3 := p - look_c
+		if v3.length() > STICK_R:
+			look_c += v3 - v3.normalized() * STICK_R
+			v3 = v3.normalized() * STICK_R
+		look_v = v3 / STICK_R
+		if v3.length() > 6.0:
+			look_moved = true
+			_set_aim(v3.normalized())
 	elif i == aim_id:
 		var v2 := p - _pos(_btn("attack"))
 		aim_v = v2.limit_length(22.0) / 22.0
@@ -359,6 +392,8 @@ func _draw_ui() -> void:
 		return
 	if mode == "game" or (mode == "menu" and stick_id >= 0):
 		_draw_stick(c)
+	if mode == "game":
+		_draw_look(c)
 	var m := _main()
 	for b in _buttons():
 		var id: String = b[0]
@@ -383,6 +418,32 @@ func _draw_stick(c: Node2D) -> void:
 	c.draw_circle(kp, 9.0, Color(0.22, 0.12, 0.1, 0.9 * a))
 	c.draw_arc(kp, 11.0, 0, TAU, 24, Color(GOLD.r, GOLD.g, GOLD.b, a), 1.0)
 	c.draw_circle(kp + Vector2(-2, -3), 3.0, Color(1, 0.9, 0.7, 0.12 * a))
+
+## The look stick: a crimson ring with an eye; the arrow shows where Kael is looking.
+func _draw_look(c: Node2D) -> void:
+	var home := LOOK_HOME + Vector2(Game.VW - 480.0, Game.VH - 270.0)
+	var cc := look_c if look_id >= 0 else home
+	var a := 0.9 if look_id >= 0 else 0.45
+	var R := STICK_R if look_id >= 0 else 20.0
+	var crim := Color(0.85, 0.2, 0.2)
+	c.draw_circle(cc, R + 3.0, Color(0, 0, 0, 0.22 * a))
+	c.draw_circle(cc, R, Color(0.08, 0.03, 0.04, 0.45 * a))
+	c.draw_arc(cc, R, 0, TAU, 40, Color(crim.r, crim.g, crim.b, 0.75 * a), 1.0)
+	c.draw_arc(cc, R - 3.0, 0, TAU, 40, Color(GOLD_D.r, GOLD_D.g, GOLD_D.b, 0.6 * a), 1.0)
+	var m := _main()
+	var ta: Vector2 = m.player.touch_aim if (m and m.player) else Vector2.ZERO
+	var dir := look_v.normalized() if look_v.length() > 0.2 else ta
+	if dir != Vector2.ZERO:
+		var tip := cc + dir * (R + 6.0)
+		c.draw_colored_polygon(PackedVector2Array([tip, cc + dir * (R - 1.0) + dir.orthogonal() * 4.0, cc + dir * (R - 1.0) - dir.orthogonal() * 4.0]), Color(1.0, 0.35, 0.25, 0.9 * a + 0.1))
+	var kp := cc + look_v * R
+	c.draw_circle(kp, 9.0 if look_id >= 0 else 7.0, Color(0.14, 0.05, 0.06, 0.9 * a))
+	c.draw_arc(kp, 9.0 if look_id >= 0 else 7.0, 0, TAU, 20, Color(crim.r, crim.g, crim.b, a), 1.0)
+	# the eye
+	var e := kp
+	c.draw_arc(e + Vector2(0, 2), 4.5, PI + 0.5, TAU - 0.5, 8, Color(0.95, 0.88, 0.72, a), 1.0)
+	c.draw_arc(e - Vector2(0, 2), 4.5, 0.5, PI - 0.5, 8, Color(0.95, 0.88, 0.72, a), 1.0)
+	c.draw_circle(e + dir * 1.2, 1.5, Color(0.9, 0.25, 0.2, a))
 
 func _draw_btn(c: Node2D, b: Array) -> void:
 	var id: String = b[0]
