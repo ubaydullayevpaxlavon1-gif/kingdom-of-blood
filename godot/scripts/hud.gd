@@ -326,7 +326,7 @@ func _draw_hud() -> void:
 			bw2 = _w(banner[0], Game.font_big, zs)
 		for i in 12:
 			var k := 1.0 - absf(i - 6.0) / 6.0
-			bars.draw_rect(Rect2(0, 178 + i * 3, 480, 3), Color(0, 0, 0, 0.5 * k * a))
+			bars.draw_rect(Rect2(-Game.PX, 178 + i * 3, Game.VW, 3), Color(0, 0, 0, 0.5 * k * a))
 		bars.draw_line(Vector2(240 - bw2 / 2 - 24, 183), Vector2(240 + bw2 / 2 + 24, 183), Color(0.8, 0.65, 0.3, 0.8 * a), 1.0)
 		bars.draw_line(Vector2(240 - bw2 / 2 - 24, 209), Vector2(240 + bw2 / 2 + 24, 209), Color(0.8, 0.65, 0.3, 0.8 * a), 1.0)
 		_txt(banner[0], Vector2(240 - bw2 / 2.0, 198), Color(0.95, 0.9, 0.78, a), Game.font_big, zs)
@@ -399,7 +399,7 @@ func _draw_hud() -> void:
 		_txt("FPS %d" % fp, Vector2(214, 10), Color("9ad08a") if fp >= 50 else (Color("e0c060") if fp >= 40 else Color("d06a5a")))
 	# ---- pause menu
 	if paused:
-		bars.draw_rect(Rect2(0, 0, 480, 270), Color(0, 0, 0, 0.6))
+		bars.draw_rect(Rect2(-Game.PX, -Game.PY, Game.VW, Game.VH), Color(0, 0, 0, 0.6))
 		bars.draw_texture_rect(crest, Rect2(212, 40, 56, 57), false)
 		_txt("PAUSED", Vector2(240 - _w("PAUSED", Game.font_big, 18) / 2.0, 116), Color("f3e6c0"), Game.font_big, 18)
 		_txt("SOUL LEVEL %d   ·   VIG %d  END %d  STR %d   ·   DEATHS %d" % [Game.lv, Game.vig, Game.endu, Game.strn, Game.deaths], Vector2(240 - _w("SOUL LEVEL %d   ·   VIG %d  END %d  STR %d   ·   DEATHS %d" % [Game.lv, Game.vig, Game.endu, Game.strn, Game.deaths]) / 2.0, 128), Color("a89a80"))
@@ -442,7 +442,7 @@ func _draw_portrait() -> void:
 		pdraw.draw_texture_rect(ptex, Rect2(Vector2((62 - sz.x) / 2.0, 62 - sz.y), sz), false)
 
 func _draw_world_map(pl: Node2D) -> void:
-	bars.draw_rect(Rect2(0, 0, 480, 270), Color(0, 0, 0, 0.75))
+	bars.draw_rect(Rect2(-Game.PX, -Game.PY, Game.VW, Game.VH), Color(0, 0, 0, 0.75))
 	var r := Rect2(80, 30, 320, 180)
 	bars.draw_rect(r.grow(3), Color("2a2018"))
 	bars.draw_rect(r.grow(2), Color("8a6a3a"), false, 1.0)
@@ -506,7 +506,7 @@ func _wrap(s: String, w: float) -> Array:
 func _draw_card() -> void:
 	var k := card_t
 	var a := 1.0 - clampf((k - 2.5) / 0.5, 0.0, 1.0)
-	bars.draw_rect(Rect2(0, 0, 480, 270), Color(0, 0, 0, 0.92 * a))
+	bars.draw_rect(Rect2(-Game.PX, -Game.PY, Game.VW, Game.VH), Color(0, 0, 0, 0.92 * a))
 	var ink := Color(0.04, 0.03, 0.04, a)
 	var paper := Color(0.92, 0.9, 0.86, a)
 	var red := Color(0.8, 0.06, 0.1, a)
@@ -777,7 +777,7 @@ func _draw_big() -> void:
 	if big_style != "died" and big_t > big_dur - 1.0:
 		ba = minf(ba, clampf(big_dur - big_t, 0.0, 1.0))
 	if big_style == "died":
-		bars.draw_rect(Rect2(0, 0, 480, 270), Color(0, 0, 0, 0.35 * ba))
+		bars.draw_rect(Rect2(-Game.PX, -Game.PY, Game.VW, Game.VH), Color(0, 0, 0, 0.35 * ba))
 	# death keeps the full-screen centre card; every other announcement is a slim band low on the screen,
 	# sized to fit the screen, so it never sits on top of Kael or the fight
 	var dead := big == "YOU DIED"
@@ -786,7 +786,7 @@ func _draw_big() -> void:
 	for i in rows:
 		var y := cy - rows + i * 2.0
 		var k := 1.0 - absf(i - rows * 0.5) / (rows * 0.5)
-		bars.draw_rect(Rect2(0, y, 480, 2), Color(0, 0, 0, (0.75 if dead else 0.5) * k * ba))
+		bars.draw_rect(Rect2(-Game.PX, y, Game.VW, 2), Color(0, 0, 0, (0.75 if dead else 0.5) * k * ba))
 	var f: Font = Game.font_serif
 	var sz := 30 if dead else 16
 	var sc := 1.0 + (minf(big_t, 6.0) * 0.012 if dead else 0.0)
@@ -897,7 +897,7 @@ func _close_fire() -> void:
 func _draw_fire() -> void:
 	var a := clampf(fire_t * 3.0, 0.0, 1.0)
 	var r := Rect2(16, 70, 170, 150)
-	bars.draw_rect(Rect2(0, 0, 480, 270), Color(0.05, 0.02, 0.0, 0.25 * a))
+	bars.draw_rect(Rect2(-Game.PX, -Game.PY, Game.VW, Game.VH), Color(0.05, 0.02, 0.0, 0.25 * a))
 	bars.draw_rect(r, Color(0.03, 0.02, 0.02, 0.9 * a))
 	bars.draw_rect(r, Color(0.55, 0.38, 0.18, a), false, 1.0)
 	bars.draw_rect(r.grow(-3), Color(0.3, 0.18, 0.08, a * 0.8), false, 1.0)
@@ -1031,7 +1031,7 @@ func _stat_bar(x: float, y: float, lab: String, v: float, c: Color) -> void:
 
 func _draw_menu() -> void:
 	var a := clampf(menu_t * 4.0, 0.0, 1.0)
-	bars.draw_rect(Rect2(0, 0, 480, 270), Color(0.02, 0.01, 0.02, 0.55 * a))
+	bars.draw_rect(Rect2(-Game.PX, -Game.PY, Game.VW, Game.VH), Color(0.02, 0.01, 0.02, 0.55 * a))
 	var r := Rect2(60, 40, 360, 190)
 	bars.draw_rect(r, Color(0.04, 0.03, 0.03, 0.94))
 	bars.draw_rect(r, Color(0.55, 0.38, 0.18), false, 1.0)
@@ -1552,7 +1552,7 @@ func _menu_activate(id: String) -> void:
 		_: info = id
 
 func _draw_info() -> void:
-	bars.draw_rect(Rect2(0, 0, 480, 270), Color(0, 0, 0, 0.6))
+	bars.draw_rect(Rect2(-Game.PX, -Game.PY, Game.VW, Game.VH), Color(0, 0, 0, 0.6))
 	var r := Rect2(110, 40, 260, 190)
 	_orn(r, 1.0, Color(0.05, 0.035, 0.04, 0.97))
 	var title: String = {"char": "CHARACTER", "skills": "SKILLS", "quests": "QUESTS"}.get(info, "")

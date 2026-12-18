@@ -409,7 +409,7 @@ func _ui_draw() -> void:
 				uic.draw_string(fs, Vector2(428, 44), "LOST", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.8, 0.8, 0.75, 0.6))
 	if jr_open:
 		var have: Array = PAGES.keys().filter(func(p): return Game.pages.has(p))
-		uic.draw_rect(Rect2(0, 0, 480, 270), Color(0, 0, 0, 0.75))
+		uic.draw_rect(Rect2(-Game.PX, -Game.PY, Game.VW, Game.VH), Color(0, 0, 0, 0.75))
 		var r := Rect2(90, 40, 300, 190)
 		uic.draw_rect(r, Color("d8c8a0"))
 		uic.draw_rect(r.grow(-3), Color("e6d8b4"))
@@ -422,7 +422,7 @@ func _ui_draw() -> void:
 			yy += 12
 		uic.draw_string(fs, Vector2(r.position.x + 16, r.end.y - 10), "PAGE %d / %d   ·   A / D turn   ·   O close" % [jr_i + 1, have.size()], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("6a5a4a"))
 	if choosing and not main.hud.talking:
-		uic.draw_rect(Rect2(0, 0, 480, 270), Color(0.05, 0.0, 0.0, 0.8))
+		uic.draw_rect(Rect2(-Game.PX, -Game.PY, Game.VW, Game.VH), Color(0.05, 0.0, 0.0, 0.8))
 		uic.draw_string(Game.font_big, Vector2(120, 80), "THE FIRST HEART", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(0.85, 0.15, 0.18))
 		uic.draw_string(fs, Vector2(122, 96), "It beats in your hand. Choose.   W/S · E", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.8, 0.75, 0.7))
 		var c := _choices()
@@ -432,7 +432,7 @@ func _ui_draw() -> void:
 	if end_t >= 0.0:
 		var E: Array = ENDINGS[ending]
 		var a := clampf(end_t / 1.5, 0.0, 1.0)
-		uic.draw_rect(Rect2(0, 0, 480, 270), Color(0, 0, 0, a))
+		uic.draw_rect(Rect2(-Game.PX, -Game.PY, Game.VW, Game.VH), Color(0, 0, 0, a))
 		uic.draw_string(Game.font_big, Vector2(60, 70), E[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(0.85, 0.15, 0.18, clampf(end_t - 1.0, 0, 1)))
 		var yy := 100.0
 		for pi in (E[1] as Array).size():

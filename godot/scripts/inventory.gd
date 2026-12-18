@@ -252,7 +252,7 @@ func _slot(r: Rect2, id: String, on: bool, rar := 0, label := "") -> void:
 # ---------------------------------------------------------------- drawing
 func _draw() -> void:
 	var a := clampf(open_t * 5.0, 0.0, 1.0)
-	draw_rect(Rect2(0, 0, 480, 270), Color(0.01, 0.0, 0.01, 0.72 * a))
+	draw_rect(Rect2(-Game.PX, -Game.PY, Game.VW, Game.VH), Color(0.01, 0.0, 0.01, 0.72 * a))
 	_frame(Rect2(6, 6, 468, 258), a)
 	_txt("INVENTORY", Vector2(16, 24), Color(0.95, 0.78, 0.45, a), Game.font_h, 14)
 	var sl := "SOULS  %d" % Game.gold

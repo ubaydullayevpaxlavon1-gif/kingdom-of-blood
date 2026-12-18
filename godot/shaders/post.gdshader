@@ -1,11 +1,12 @@
 shader_type canvas_item;
+uniform vec2 scr = vec2(480.0, 270.0);   // the viewport size (wider on phones)
 // Final grade: colour grading, vignette, film grain, a breath of chromatic aberration,
 // low-health red pulse and forest fog. Runs on the 480x270 viewport, so grain stays pixel-sized.
 uniform sampler2D screen_tex : hint_screen_texture, filter_nearest;
 uniform sampler2D screen_lin : hint_screen_texture, filter_linear;
 // pixel-art friendly resample for the tilt warp: crisp texels, anti-aliased seams (no uneven pixel columns)
 vec3 sharp(vec2 uv) {
-	vec2 sz = vec2(480.0, 270.0);
+	vec2 sz = scr;
 	vec2 p = uv * sz;
 	vec2 seam = floor(p + 0.5);
 	vec2 d = p - seam;
@@ -62,13 +63,13 @@ float noise(vec2 p) {
 }
 
 void fragment() {
-	vec2 sp = SCREEN_UV * vec2(480.0, 270.0);
+	vec2 sp = SCREEN_UV * scr;
 	vec2 blk = (floor((sp + grid_off) / pix) * pix - grid_off + pix * 0.5);   // block centre, in screen px
-	vec2 uv = blk / vec2(480.0, 270.0);
+	vec2 uv = blk / scr;
 	if (haze > 0.0) {
 		// heat haze: rows waver by whole pixels, strongest low on the screen (the ground nearest the eye)
 		float row = floor(sp.y / 2.0);
-		uv.x += floor(sin(row * 0.55 + TIME * 4.0) * sin(row * 0.13 - TIME * 1.7) * 1.6 * haze * smoothstep(0.1, 0.9, uv.y) + 0.5) / 480.0;
+		uv.x += floor(sin(row * 0.55 + TIME * 4.0) * sin(row * 0.13 - TIME * 1.7) * 1.6 * haze * smoothstep(0.1, 0.9, uv.y) + 0.5) / scr.x;
 	}
 	uv = vec2(0.5 + (uv.x - 0.5) * mix(1.0, persp, uv.y), uv.y - (1.0 - persp) * 0.5 * uv.y * uv.y);
 	vec2 dc = SCREEN_UV - 0.5;
@@ -77,7 +78,7 @@ void fragment() {
 	if (pix > 1.5) {
 		// one crisp texel per block, never a blend: normally the top-left one, but if one of the four stands
 		// far out (a blade's edge, an eye, a spark, an outline) it wins, so thin details survive the 8-bit grid
-		vec2 e = vec2(1.0) / vec2(480.0, 270.0);
+		vec2 e = vec2(1.0) / scr;
 		vec2 tl = uv - e * 0.5;
 		vec3 c0 = texture(screen_tex, tl).rgb;
 		vec3 c1 = texture(screen_tex, tl + vec2(e.x, 0.0)).rgb;
@@ -107,7 +108,7 @@ void fragment() {
 				float rip = floor(sin(sp.y * 0.8 + TIME * 3.2) * sin(sp.y * 0.13 - TIME * 1.3) * 1.6 + 0.5);
 				vec2 rs = vec2(sp.x + rip, sp.y - 2.0 * dd - 1.0);
 				if (rs.y > 1.0 && dd >= 0.0) {
-					vec3 r = texture(screen_tex, rs / vec2(480.0, 270.0)).rgb;
+					vec3 r = texture(screen_tex, rs / scr).rgb;
 					float k = refl * 0.55 * (1.0 - smoothstep(6.0, 56.0, dd)) * smoothstep(0.0, 3.0, dd);
 					col = mix(col, r * vec3(0.72, 0.84, 0.98) + vec3(0.0, 0.01, 0.03), k);
 				}
@@ -115,7 +116,7 @@ void fragment() {
 		}
 	}
 	// bloom: bright pixels (lamps, windows, fire, sunlit water) bleed a soft glow
-	vec2 px = 1.0 / vec2(480.0, 270.0);
+	vec2 px = 1.0 / scr;
 	vec3 bl = vec3(0.0);
 	vec3 bn = vec3(0.0);
 	vec3 bf = vec3(0.0);

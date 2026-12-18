@@ -198,7 +198,7 @@ func _draw() -> void:
 	if main == null:
 		return
 	var W: Vector2 = main.WORLD
-	draw_rect(Rect2(0, 0, 480, 270), Color(0.02, 0.015, 0.02, 0.92))
+	draw_rect(Rect2(-Game.PX, -Game.PY, Game.VW, Game.VH), Color(0.02, 0.015, 0.02, 0.92))
 	# parchment frame
 	draw_rect(R.grow(4), Color("2a2018"))
 	draw_rect(R.grow(3), Color("8a6a3a"), false, 1.0)

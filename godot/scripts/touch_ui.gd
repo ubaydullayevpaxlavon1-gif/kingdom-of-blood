@@ -46,6 +46,9 @@ var stick_dir := Vector2i.ZERO
 var held := {}              # touch index -> button id
 var flash := {}             # button id -> time it was pressed (for the press glow)
 var fs_asked := false
+var aim_id := -1            # the finger on the attack button: drag it to aim, hold it to keep swinging
+var aim_v := Vector2.ZERO
+var atk_rep := 0.0
 var t := 0.0
 const STICK_R := 28.0
 
@@ -111,15 +114,35 @@ func _process(dt: float) -> void:
 		if root.visible:
 			root.visible = false
 		return
+	# phones: in the game world fill the whole screen; title / intro keep their framed 16:9
+	var want := Window.CONTENT_SCALE_ASPECT_EXPAND if _main() != null else Window.CONTENT_SCALE_ASPECT_KEEP
+	if get_tree().root.content_scale_aspect != want:
+		get_tree().root.content_scale_aspect = want
+	if _main() == null:
+		Game.update_view(get_viewport())
 	var nm := _ctx()
 	if nm != mode:
 		# leaving play: let go of everything held
 		_release_all()
 		mode = nm
 	root.visible = true
+	# keep swinging while the attack button is held
+	if aim_id >= 0 and mode == "game":
+		atk_rep -= dt
+		if atk_rep <= 0.0:
+			atk_rep = 0.38
+			_press(_btn("attack"))
 	root.queue_redraw()
 
+func _set_aim(v: Vector2) -> void:
+	var m := _main()
+	if m and m.player:
+		m.player.touch_aim = v
+
 func _release_all() -> void:
+	aim_id = -1
+	aim_v = Vector2.ZERO
+	_set_aim(Vector2.ZERO)
 	for a in ["left", "right", "up", "down"]:
 		Input.action_release(a)
 	stick_id = -1
@@ -134,6 +157,16 @@ func _release_all() -> void:
 const MAP_BTN := [
 	["zin", Vector2(456, 186), 11.0, KEY_EQUAL, "tap"],
 	["zout", Vector2(456, 158), 11.0, KEY_MINUS, "tap"]]
+
+## Buttons are laid out for 480x270; on a wider phone screen the right-hand cluster hugs the
+## right edge and the top row stays centred.
+func _pos(b: Array) -> Vector2:
+	var p: Vector2 = b[1]
+	if p.y < 30.0:
+		return p + Vector2(Game.PX, 0)
+	if p.x > 300.0:
+		return p + Vector2(Game.VW - 480.0, Game.VH - 270.0)
+	return p + Vector2(0, Game.VH - 270.0)
 
 func _buttons() -> Array:
 	if mode == "game":
@@ -156,6 +189,8 @@ func _input(e: InputEvent) -> void:
 	if not active:
 		return
 	if e is InputEventScreenTouch:
+		if "--touchdbg" in OS.get_cmdline_user_args():
+			print("touch at ", e.position, " vp ", get_viewport().get_visible_rect().size)
 		if e.pressed and not fs_asked and OS.has_feature("web"):
 			fs_asked = true
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
@@ -168,18 +203,22 @@ func _input(e: InputEvent) -> void:
 func _touch(i: int, p: Vector2, down: bool) -> void:
 	if down:
 		for b in _buttons():
-			if p.distance_to(b[1]) < float(b[2]) + 6.0:
+			if p.distance_to(_pos(b)) < float(b[2]) + 6.0:
 				held[i] = b[0]
 				flash[b[0]] = t
+				if b[0] == "attack":
+					aim_id = i
+					aim_v = Vector2.ZERO
+					atk_rep = 0.45
 				_press(b)
 				return
-		if mode == "game" and p.x < 230.0 and p.y > 70.0 and stick_id < 0:
+		if mode == "game" and p.x < Game.VW * 0.45 and p.y > 70.0 and stick_id < 0:
 			stick_id = i
 			stick_c = p
 			stick_v = Vector2.ZERO
 			return
 		if mode == "menu":
-			if p.x < 200.0 and p.y > 120.0 and stick_id < 0 and _main() != null:
+			if p.x < Game.VW * 0.4 and p.y > 120.0 and stick_id < 0 and _main() != null:
 				# a stick in menus too: up / down through the lists
 				stick_id = i
 				stick_c = p
@@ -192,6 +231,10 @@ func _touch(i: int, p: Vector2, down: bool) -> void:
 			stick_v = Vector2.ZERO
 			_stick_apply()
 			return
+		if i == aim_id:
+			aim_id = -1
+			aim_v = Vector2.ZERO
+			_set_aim(Vector2.ZERO)
 		if held.has(i):
 			var id: String = held[i]
 			held.erase(i)
@@ -211,6 +254,10 @@ func _drag(i: int, p: Vector2) -> void:
 			v = v.normalized() * STICK_R
 		stick_v = v / STICK_R
 		_stick_apply()
+	elif i == aim_id:
+		var v2 := p - _pos(_btn("attack"))
+		aim_v = v2.limit_length(22.0) / 22.0
+		_set_aim(v2.normalized() if v2.length() > 7.0 else Vector2.ZERO)
 	elif held.get(i, "") == "_mouse":
 		var mm := InputEventMouseMotion.new()
 		mm.position = p
@@ -287,10 +334,10 @@ func _draw_ui() -> void:
 	var ws := DisplayServer.window_get_size()
 	if ws.y > ws.x:
 		# held upright: ask for landscape
-		c.draw_rect(Rect2(0, 0, 480, 270), Color(0.02, 0.01, 0.015, 0.92))
+		c.draw_rect(Rect2(0, 0, Game.VW, Game.VH), Color(0.02, 0.01, 0.015, 0.92))
 		var f: Font = Game.font_m
 		var s := "Telefonni yotqizing  /  Rotate your phone"
-		c.draw_string(f, Vector2(240 - f.get_string_size(s, 0, -1, 8).x / 2.0, 140), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, GOLD)
+		c.draw_string(f, Vector2(Game.VW / 2.0 - f.get_string_size(s, 0, -1, 8).x / 2.0, Game.VH / 2.0), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, GOLD)
 		return
 	if mode == "game" or (mode == "menu" and stick_id >= 0):
 		_draw_stick(c)
@@ -302,7 +349,7 @@ func _draw_ui() -> void:
 		_draw_btn(c, b)
 
 func _draw_stick(c: Node2D) -> void:
-	var cc := stick_c if stick_id >= 0 else stick_home
+	var cc := stick_c if stick_id >= 0 else stick_home + Vector2(0, Game.VH - 270.0)
 	var a := 0.85 if stick_id >= 0 else 0.4
 	c.draw_circle(cc, STICK_R + 3.0, Color(0, 0, 0, 0.25 * a))
 	c.draw_circle(cc, STICK_R, Color(0.06, 0.04, 0.05, 0.45 * a))
@@ -321,7 +368,7 @@ func _draw_stick(c: Node2D) -> void:
 
 func _draw_btn(c: Node2D, b: Array) -> void:
 	var id: String = b[0]
-	var p: Vector2 = b[1]
+	var p: Vector2 = _pos(b)
 	var r: float = b[2]
 	var pressed := held.values().has(id)
 	var glow := clampf(1.0 - (t - float(flash.get(id, -9.0))) / 0.25, 0.0, 1.0)
@@ -354,6 +401,13 @@ func _draw_btn(c: Node2D, b: Array) -> void:
 	if cd > 0.0:
 		c.draw_arc(p, pr - 1.0, -PI / 2.0, -PI / 2.0 + TAU * (1.0 - cd), 24, Color(0.6, 0.8, 1.0, 0.8), 2.0)
 	var ic := Color(0.95, 0.88, 0.72) if ready else Color(0.5, 0.45, 0.4)
+	if id == "attack" and aim_id >= 0 and aim_v.length() > 0.3:
+		# the aim: a red arrow around the button pointing where Kael will strike
+		var av := aim_v.normalized()
+		var tip := p + av * (r + 9.0)
+		c.draw_colored_polygon(PackedVector2Array([tip, p + av * (r + 2.0) + av.orthogonal() * 4.0, p + av * (r + 2.0) - av.orthogonal() * 4.0]), Color(1.0, 0.35, 0.25, 0.9))
+		c.draw_arc(p, r + 3.0, av.angle() - 0.5, av.angle() + 0.5, 8, Color(1.0, 0.5, 0.3, 0.8), 2.0)
+		p += av * 3.0
 	_icon(c, id, p, r, ic)
 	if id == "potion" and Game.potions > 0:
 		_num(c, str(Game.potions), p + Vector2(r * 0.55, r * 0.35))

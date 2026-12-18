@@ -18,10 +18,25 @@ var hero8 := true
 func persp_src(uv: Vector2) -> Vector2:
 	var k := persp
 	return Vector2(0.5 + (uv.x - 0.5) * lerpf(1.0, k, uv.y), uv.y - (1.0 - k) * 0.5 * uv.y * uv.y)
+## The visible size of the game screen: 480x270 on PC; on phones (Mobile Edition) the width grows to
+## fill the whole screen. PX/PY: where the 480x270 HUD sits inside it (centred).
+var VW := 480.0
+var VH := 270.0
+var PX := 0.0
+var PY := 0.0
+func update_view(vp: Viewport) -> bool:
+	var sz := vp.get_visible_rect().size
+	if is_equal_approx(sz.x, VW) and is_equal_approx(sz.y, VH):
+		return false
+	VW = sz.x
+	VH = sz.y
+	PX = roundf((VW - 480.0) / 2.0)
+	PY = roundf((VH - 270.0) / 2.0)
+	return true
 ## Where the mouse really points in the world, through the camera tilt.
 func mouse_world(n: CanvasItem) -> Vector2:
 	var vp := n.get_viewport()
-	var sz := Vector2(480.0, 270.0)
+	var sz := Vector2(VW, VH)
 	var m := vp.get_mouse_position()
 	var src := persp_src(m / sz) * sz
 	return vp.get_canvas_transform().affine_inverse() * src

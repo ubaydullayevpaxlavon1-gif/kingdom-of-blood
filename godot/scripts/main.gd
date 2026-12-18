@@ -929,6 +929,7 @@ func _olland_scene() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 60
 	add_child(layer)
+	_fit_cine(layer)
 	var c = preload("res://scripts/intro.gd").new()
 	c.steps = c.OLLAND
 	c.overlay = true
@@ -2136,7 +2137,7 @@ func _sun_update(dt: float) -> void:
 func _atmos_update(dt: float) -> void:
 	_sun_update(dt)
 	var cam: Camera2D = player.get_node("Cam")
-	var tl := cam.get_screen_center_position() - Vector2(240, 135)
+	var tl := cam.get_screen_center_position() - Vector2(Game.VW, Game.VH) * 0.5
 	var A: Array = ZATM.get(zone, [0.1, 0.0, 0.0])
 	var day := 1.0 - Game.night()
 	var ins := 0.0 if inside or mine else 1.0
@@ -2758,7 +2759,37 @@ func boss_killed(kind: String) -> void:
 	if Game.quest >= 7:
 		hud.zone_banner("THE CURSE IS BROKEN", "Valdoria is free")
 
+## Phones: the screen is wider than 480x270, so the world view widens to fill it and the
+## HUD (drawn for 480x270) is centred inside.
+func _fit_view() -> void:
+	if not Game.update_view(get_viewport()):
+		return
+	var sz := Vector2(Game.VW, Game.VH)
+	post.size = sz
+	atmos_rect.size = sz
+	for m in [post.material, atmos, floor_mat]:
+		if m: m.set_shader_parameter("scr", sz)
+	hud.offset = Vector2(Game.PX, Game.PY)
+	if story and story.get("ui"):
+		story.ui.offset = Vector2(Game.PX, Game.PY)
+	var wl = weather.get("rain")
+	if wl and wl.get_parent() is CanvasLayer:
+		(wl.get_parent() as CanvasLayer).transform = Transform2D(0.0, Vector2(Game.VW / 480.0, Game.VH / 270.0), 0.0, Vector2.ZERO)
+
+## A cutscene shown over the world: centred, with black where the phone screen is wider.
+func _fit_cine(layer: CanvasLayer) -> void:
+	layer.offset = Vector2(Game.PX, Game.PY)
+	if Game.PX > 0.0 or Game.PY > 0.0:
+		var bk := ColorRect.new()
+		bk.color = Color.BLACK
+		bk.position = Vector2(-Game.PX, -Game.PY)
+		bk.size = Vector2(Game.VW, Game.VH)
+		bk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bk.z_index = -1
+		layer.add_child.call_deferred(bk)     # after the cutscene itself, drawn behind it
+
 func _process(dt: float) -> void:
+	_fit_view()
 	_prologue_tick(dt)
 	_season_update(dt)
 	if is_instance_valid(player) and not cine_on:

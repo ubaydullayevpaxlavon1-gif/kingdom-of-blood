@@ -1,4 +1,5 @@
 shader_type canvas_item;
+uniform vec2 scr = vec2(480.0, 270.0);   // the viewport size (wider on phones)
 render_mode blend_premul_alpha;
 // World-space atmosphere over the pixel viewport: drifting volumetric fog, slanted light
 // shafts through the canopy and moving leaf shadows. Pixel-snapped to the 480x270 grid.
@@ -20,7 +21,7 @@ float noise(vec2 p) {
 float fbm(vec2 p) { float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { v += a * noise(p); p = p * 2.07 + 13.1; a *= 0.5; } return v; }
 
 void fragment() {
-	vec2 sp = floor(UV * vec2(480.0, 270.0));
+	vec2 sp = floor(UV * scr);
 	vec2 w = sp + floor(cam);
 	float t = TIME;
 	// fog: two layers drifting at different speeds = depth

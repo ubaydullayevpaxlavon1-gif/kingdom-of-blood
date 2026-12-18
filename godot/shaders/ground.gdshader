@@ -1,4 +1,5 @@
 shader_type canvas_item;
+uniform vec2 scr = vec2(480.0, 270.0);   // the viewport size (wider on phones)
 // The whole world floor in one pass: per-pixel material lookup with noise-warped borders
 // (no blocky tile seams), path rims, shore foam, animated water - and Stardew-style terrain:
 // raised plateaus with rocky cliff faces, grass lips, side outlines, base shadows and stone stairs.
@@ -387,7 +388,7 @@ void fragment() {
 			}
 		}
 		if (grass > 0.5 && detail > 0.5 && !is_water(id)) {
-			vec4 tg = tall_grass(px, SCREEN_UV * vec2(480.0, 270.0), zone);
+			vec4 tg = tall_grass(px, SCREEN_UV * scr, zone);
 			if (tg.a > 0.0) c = tg.rgb;
 			else if (is_grassy(id)) c *= 0.92;   // the earth between the blades sits in their shade
 		}

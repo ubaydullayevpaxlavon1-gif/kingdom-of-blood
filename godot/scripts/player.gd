@@ -53,6 +53,7 @@ var wake_t := 0.0
 var drown_t := 0.0
 var splash_t := 0.0
 var mouse_aim := false       # the weapon follows the mouse cursor once the mouse is used
+var touch_aim := Vector2.ZERO  # phones: dragging the attack button points the blade
 var swim_vp: SubViewport      # the hero is rendered here, then only the part above the waterline is shown
 var swim_body: Node2D
 # ---- procedural body pose (AAA-style secondary animation layered over the sprite frames)
@@ -220,6 +221,8 @@ func _physics_process(dt: float) -> void:
 		var locked: Node = main.lock if main else null
 		if locked and is_instance_valid(locked) and swing <= 0.0:
 			face = (locked.global_position - global_position).normalized()
+		elif touch_aim != Vector2.ZERO and not (hud and hud.blocking()):
+			face = touch_aim
 		elif mouse_aim and swing <= 0.0 and not (hud and hud.blocking()):
 			var to_m := Game.mouse_world(self) - (global_position + Vector2(0, -10))
 			if to_m.length() > 3.0:
@@ -1488,7 +1491,7 @@ func _draw() -> void:
 	if dead or dodge > 0.0 or knock_t > 0.0:
 		return
 	# aim chevron: shows where the weapon will strike
-	if mouse_aim and not swimming:
+	if (mouse_aim or touch_aim != Vector2.ZERO) and not swimming:
 		var cp := Vector2(0, -10) + face * 19.0
 		var ca := 0.35 + 0.15 * sin(t * 6.0)
 		draw_colored_polygon(PackedVector2Array([cp + face * 3.0, cp + face.rotated(2.2) * 2.5, cp + face.rotated(-2.2) * 2.5]), Color(1.0, 0.9, 0.7, ca))
