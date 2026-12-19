@@ -19,15 +19,12 @@ func _process(dt: float) -> void:
 			st = 10; t = 2.0
 		10:
 			if t < 4.0: return
-			var want := {"cottage": null, "manor": null, "chapel": null}
+			var roles := ["smith", "merchant", "hunter"]
 			for h in main.live_houses:
-				if not is_instance_valid(h) or not ("HS" in h): continue
-				var k: String = String(h.HS.get("key", ""))
-				var kind := "manor" if "_manor_" in k else ("chapel" if "_chapel_" in k else "cottage")
-				if want[kind] == null and h.get_meta("zone", "") == "town" and h.HS.has("key"):
-					want[kind] = h
-			for k in want:
-				if want[k]: q.append(want[k])
+				if roles.is_empty(): break
+				if is_instance_valid(h) and "HS" in h and "_cottage_" in String(h.HS.get("key", "")):
+					h.set_meta("role", roles.pop_front())
+					q.append(h)
 			print("houses to visit ", q.size(), " keys ", main.live_houses.filter(func(h): return is_instance_valid(h) and "HS" in h).map(func(h): return h.HS.get("key", "?")).slice(0, 12))
 			st = 1; t = 2.0
 		1:
@@ -44,14 +41,14 @@ func _process(dt: float) -> void:
 			if t > 4.0:
 				room = main.inside
 				# walk into the inner wall from the main room: it must stop him
-				main.player.global_position = room.global_position + Vector2(130 if "manor" in String(main.inside_from.HS.get("key","")) else 270, 100)
+				main.player.global_position = room.global_position + Vector2(270, 170)
 				Input.action_press("right")
 				st = 3; t = 2.0
 		3:
 			if t > 4.0:
 				Input.action_release("right")
 				var lx: float = main.player.global_position.x - room.global_position.x
-				print("room ", main.inside_from.HS.get("key", ""), ": walked right from the main room, stopped at x=", int(lx))
+				print("room ", main.inside_from.HS.get("key", ""), " role ", main.inside_from.get_meta("role", ""), " baked key ", room.get("baked"), ": walked right from the main room, stopped at x=", int(lx))
 				main.player.global_position = room.door_in()
 				st = 4; t = 2.0
 		4:

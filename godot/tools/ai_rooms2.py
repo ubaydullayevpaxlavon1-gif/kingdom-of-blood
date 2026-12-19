@@ -378,6 +378,55 @@ def rug_pattern(im, x, y, w, h, col, r):
     im.alpha_composite(lay)
 
 
+def counter(d, im, x, y, w, hb):
+    """A long bar / shop counter seen from above: a thick top with a lit edge and a planked front."""
+    d.rectangle([x, y, x + w, y + 8], fill=(96, 64, 38))
+    d.line([x, y, x + w, y], fill=(140, 100, 60))
+    d.rectangle([x, y + 9, x + w, y + 20], fill=(64, 42, 26))
+    for xx in range(x + 6, x + w, 12):
+        d.line([xx, y + 9, xx, y + 20], fill=(44, 28, 18))
+    d.line([x, y + 20, x + w, y + 20], fill=(20, 14, 10))
+    sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(sh).rectangle([x, y + 21, x + w, y + 25], fill=(0, 0, 0, 70))
+    im.alpha_composite(sh)
+    hb.append([x, y - 2, w, 24])
+
+
+def mugs(d, x, y, n, r):
+    for i in range(n):
+        mx = x + i * r.randint(9, 16)
+        d.rectangle([mx, y - 5, mx + 3, y], fill=(150, 120, 80))
+        d.rectangle([mx, y - 5, mx + 3, y - 4], fill=(230, 220, 190))
+        d.line([mx + 4, y - 4, mx + 4, y - 2], fill=(150, 120, 80))
+
+
+def bottles(d, x, y, r, w=34):
+    d.rectangle([x, y + 10, x + w, y + 12], fill=(70, 48, 30))
+    d.rectangle([x, y + 22, x + w, y + 24], fill=(70, 48, 30))
+    for row in (0, 12):
+        xx = x + 2
+        while xx < x + w - 2:
+            c = r.choice([(60, 100, 50), (110, 40, 30), (40, 50, 90), (130, 110, 60), (80, 60, 40)])
+            d.rectangle([xx, y + 3 + row, xx + 2, y + 9 + row], fill=c)
+            d.point([(xx + 1, y + 2 + row)], fill=(170, 150, 110))
+            xx += 4
+
+
+def pelt(im, x, y, w, h, col):
+    lay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(lay)
+    d.polygon([(x + w * 0.5, y), (x + w * 0.8, y + h * 0.1), (x + w, y + h * 0.3), (x + w * 0.85, y + h * 0.6), (x + w, y + h),
+               (x + w * 0.5, y + h * 0.85), (x, y + h), (x + w * 0.15, y + h * 0.6), (x, y + h * 0.3), (x + w * 0.2, y + h * 0.1)], fill=col + (240,))
+    d.ellipse([x + w * 0.3, y + h * 0.25, x + w * 0.7, y + h * 0.7], fill=mul(col, 1.2) + (200,))
+    im.alpha_composite(lay)
+
+
+def grindstone(d, x, y):
+    d.rectangle([x - 8, y - 4, x + 8, y], fill=(60, 42, 26))
+    d.ellipse([x - 7, y - 18, x + 7, y - 4], fill=(110, 108, 104), outline=(50, 48, 46))
+    d.ellipse([x - 2, y - 13, x + 2, y - 9], fill=(60, 58, 56))
+
+
 # ------------------------------------------------------------------ layouts
 def plan(kind, n, z, r):
     """Inner walls + what stands where. Positions are (sprite, centre x, bottom y)."""
@@ -419,6 +468,48 @@ def plan(kind, n, z, r):
         floor_dec = [("rugp", 172, 120, 136, 30), ("books", 108, 170), ("candles", 46, 204), ("cobweb", 19, 41, 1, 1),
                      ("cobweb", 460, 41, -1, 1), ("cobweb", 159, 41, 1, 1)]
         win = [104, 412]
+    elif kind == "tavern":
+        walls = [("v", 336, 40, FRONT_Y, [(150, 196)])]
+        furn = [("fireplace", 56, 66), ("barrels", 236, 66), ("barrels", 290, 66),
+                ("table", 96, 140), ("chair", 52, 146, "f"), ("chair", 140, 146),
+                ("table", 96, 200), ("chair", 52, 206, "f"), ("chair", 140, 206),
+                ("table", 196, 176), ("chair", 172, 184, "f"), ("chair", 222, 184),
+                ("candelabra", 318, 206), ("candelabra", 30, 112),
+                # kitchen / cellar
+                ("cauldron", 372, 104), ("crates", 436, 100), ("table", 400, 170), ("barrels", 440, 206)]
+        wall_dec = [("bottles", 182, 4), ("shelf", 140, 14), ("sconce", 120, 16), ("sconce", 322, 16), ("antlers", 92, 2),
+                    ("herbs", 360, 10), ("herbs", 400, 10), ("sconce", 440, 16)]
+        floor_dec = [("counter", 182, 92, 140), ("mugs", 196, 92, 5), ("stain", 160, 120, 30, 10), ("stain", 60, 160, 24, 9),
+                     ("cobweb", 19, 41, 1, 1), ("cobweb", 460, 41, -1, 1), ("sacks", 380, 206)]
+        win = [20 + 140]
+    elif kind == "smithy":
+        walls = [("v", 320, 40, FRONT_Y, [(150, 196)])]
+        furn = [("fireplace", 84, 66), ("anvil", 150, 150), ("weaponrack", 200, 66), ("weaponrack", 250, 66), ("barrels", 46, 140),
+                ("crates", 290, 206), ("chest", 60, 206),
+                ("bed", 372, 110), ("wardrobe", 440, 66), ("table", 404, 190), ("chair", 360, 196, "f")]
+        wall_dec = [("swords", 282, 6), ("sconce", 132, 16), ("sconce", 300, 16), ("painting", 396, 12), ("sconce", 344, 16)]
+        floor_dec = [("grind", 214, 150), ("stain", 120, 150, 40, 14, (20, 14, 10), 90), ("stain", 70, 74, 50, 14, (30, 20, 12), 70),
+                     ("cobweb", 19, 41, 1, 1), ("cobweb", 460, 41, -1, 1)]
+        win = [440 - 100]
+    elif kind == "shop":
+        walls = [("v", 330, 40, FRONT_Y, [(150, 196)])]
+        furn = [("potions", 40, 66), ("lpc_bookcase", 86, 66), ("potions", 132, 66), ("lpc_drawers", 180, 66), ("wardrobe", 300, 66),
+                ("barrels", 50, 206), ("crates", 300, 206), ("candelabra", 236, 66),
+                ("crates", 360, 110), ("crates", 410, 110), ("barrels", 440, 170), ("chest", 380, 206)]
+        wall_dec = [("sconce", 66, 16), ("sconce", 268, 16), ("herbs", 354, 10), ("shelf", 420, 14)]
+        floor_dec = [("counter", 40, 104, 250), ("books", 120, 104), ("mugs", 220, 104, 2), ("rugp", 150, 150, 70, 30), ("sacks", 438, 206),
+                     ("cobweb", 19, 41, 1, 1), ("cobweb", 460, 41, -1, 1)]
+        win = [190 + 30]
+    elif kind == "lodge":
+        walls = [("v", 310, 40, FRONT_Y, [(150, 196)])]
+        furn = [("fireplace", 160, 66), ("table", 160, 160), ("chair", 116, 166, "f"), ("chair", 204, 166), ("weaponrack", 40, 66),
+                ("barrels", 280, 100), ("chest", 50, 206), ("candelabra", 290, 206),
+                ("bed", 360, 110), ("wardrobe", 440, 66), ("crates", 436, 206)]
+        wall_dec = [("antlers", 100, 2), ("antlers", 216, 2), ("antlers", 260, 4), ("herbs", 60, 34 - 24), ("sconce", 130, 16),
+                    ("sconce", 194, 16), ("painting", 390, 12)]
+        floor_dec = [("pelt", 120, 110, 80, 40, (110, 90, 70)), ("pelt", 340, 150, 60, 36, (200, 196, 186)), ("bones", 260, 190),
+                     ("cobweb", 19, 41, 1, 1), ("cobweb", 460, 41, -1, 1)]
+        win = [440 - 80]
     else:  # chapel
         walls = [("v", 372, 40, FRONT_Y, [(150, 194)])]
         furn = [("altar", 196, 76), ("candelabra", 154, 78), ("candelabra", 238, 78), ("bookshelf", 40, 66),
@@ -469,12 +560,18 @@ def build(z, kind, n, sprites):
             antlers(d, it[1], it[2])
         elif k == "skull":
             skull_niche(d, it[1], it[2])
+        elif k == "bottles":
+            bottles(d, it[1], it[2], r)
+        elif k == "swords":
+            crossed_swords(d, it[1], it[2])
     # rugs and floor marks under everything
     for it in floor_dec:
         if it[0] == "rugp":
             rug_pattern(im, it[1], it[2], it[3], it[4], mul(P["cloth"], 0.8), r)
         elif it[0] == "stain":
             stain(im, *it[1:])
+        elif it[0] == "pelt":
+            pelt(im, *it[1:])
     # the inner walls
     for w in walls:
         if w[0] == "v":
@@ -482,6 +579,10 @@ def build(z, kind, n, sprites):
         else:
             wall_h(im, z, w[1], w[2], w[3], w[4], hb)
     d = ImageDraw.Draw(im)
+    for it in floor_dec:
+        if it[0] == "counter":
+            counter(d, im, it[1], it[2], it[3], hb)
+            ly.append(["counter", it[1], it[2], it[3]])
     # furniture, back to front
     items = []
     for it in furn:
@@ -516,6 +617,8 @@ def build(z, kind, n, sprites):
             ly.append(["cand", it[1] - 4, it[2] - 10, 10])
         elif k == "books":
             books_pile(d, it[1], it[2])
+        elif k == "mugs":
+            mugs(d, it[1], it[2], it[3], r)
         elif k == "bones":
             bones(d, it[1], it[2])
         elif k == "sacks":
@@ -523,6 +626,9 @@ def build(z, kind, n, sprites):
             hb.append([it[1] - 14, it[2] - 14, 28, 14])
         elif k == "cobweb":
             cobweb(im, it[1], it[2], it[3], it[4])
+        elif k == "grind":
+            grindstone(d, it[1], it[2])
+            hb.append([it[1] - 8, it[2] - 18, 16, 18])
     # ambient occlusion + a dark-fantasy vignette: the room sinks into gloom away from the light
     a = np.asarray(im.convert("RGB")).astype(float)
     yy, xx = np.mgrid[0:H, 0:W]
@@ -548,10 +654,19 @@ def main():
     data, winsd = {}, {}
     for key in old:
         z, kind, n = key.split("_")
+        if kind in ("tavern", "smithy", "shop", "lodge"):
+            continue
         im, hb, ly, wins = build(z, kind, int(n), sprites)
         im.save(os.path.join(OUT, key + ".png"))
         data[key] = {"hb": hb, "ly": ly}
         winsd[key] = wins
+    for z in ZONES:
+        for kind in ("tavern", "smithy", "shop", "lodge"):
+            key = "%s_%s_0" % (z, kind)
+            im, hb, ly, wins = build(z, kind, 0, sprites)
+            im.save(os.path.join(OUT, key + ".png"))
+            data[key] = {"hb": hb, "ly": ly}
+            winsd[key] = wins
     json.dump(data, open(os.path.join(OUT, "interiors.json"), "w"))
     json.dump(winsd, open(os.path.join(OUT, "windows.json"), "w"))
     print(len(data), "rooms")

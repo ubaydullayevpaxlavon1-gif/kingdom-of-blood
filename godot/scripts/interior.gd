@@ -118,6 +118,15 @@ func _try_baked() -> bool:
 	if "_manor_" in key0: hk = "manor"
 	elif "_chapel_" in key0: hk = "chapel"
 	var key := "%s_%s_%d" % [bz, hk, (seed_v % 3) if hk == "cottage" else 0]
+	# trades get their own rooms: the tavern, the smithy, a merchant's shop, a hunter's lodge
+	var file0: String = String(house.HS.get("file", "")) if "HS" in house else ""
+	var special := ""
+	if file0 == "ai_tavern" or file0.begins_with("ai_gmanor"):
+		special = "tavern"
+	elif hk == "cottage":
+		special = {"smith": "smithy", "merchant": "shop", "hunter": "lodge", "woodcut": "lodge"}.get(role, "")
+	if special != "" and BAKED.has("%s_%s_0" % [bz, special]):
+		key = "%s_%s_0" % [bz, special]
 	if not BAKED.has(key):
 		key = "%s_cottage_%d" % [bz, seed_v % 3]
 	if not BAKED.has(key):
