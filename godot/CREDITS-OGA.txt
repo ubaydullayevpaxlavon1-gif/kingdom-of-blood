@@ -148,3 +148,8 @@ http://opengameart.org/content/lpc-castle-mega-pack
 (cut into layers and the gate opened by tools/castle/build.py; the modified layers are shared under CC-BY-SA 3.0)
 
 Royal court characters (King Stefan XV, Lord Marshal, Dame Elara, guards, Chancellor) generated with PixelLab
+
+House interior furniture (bookcase, dresser, chest of drawers, nightstand - recoloured darker):
+  "[LPC] Misc tile atlas (interior, exterior, trees, bridges, furniture...)" by ak-blanc,
+  based on LPC art by Janna and others. CC-BY-SA 3.0 / GPL 3.0.
+  https://opengameart.org/content/lpc-misc-tile-atlas-interior-exterior-trees-bridges-furniture
