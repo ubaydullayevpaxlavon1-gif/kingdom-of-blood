@@ -317,6 +317,7 @@ func _ready() -> void:
 				var em := chimney_smoke()
 				em.position = Vector2(-w / 2.0 - float(HS.get("fx", 0)) + float(sm[0]), -h - float(HS.get("fy", 0)) + float(sm[1]) + 2.0)
 				add_child(em)
+			_trade_sign()
 			var oc2 := LightOccluder2D.new()
 			var poly2 := OccluderPolygon2D.new()
 			poly2.polygon = PackedVector2Array([Vector2(-w / 2.0, -h * 0.5), Vector2(w / 2.0, -h * 0.5), Vector2(w / 2.0, 0), Vector2(-w / 2.0, 0)])
@@ -331,6 +332,7 @@ func _ready() -> void:
 				l.position = ws[i] + Vector2(4, 8)
 				add_child(l)
 				lights.append(l)
+			_trade_sign()
 			if HP.chim:
 				var sm := _smoke()
 				sm.position = Vector2(w / 2.0 * 0.45 + 0.5, -h - clampf(w * 0.4, 22.0, 36.0) * 0.6 - 6)
@@ -534,6 +536,19 @@ func _windows() -> Array:
 		if absf(wx + 4 - door_x) >= 12:
 			r.append(wx)
 	return r
+
+## Who works here hangs a sign by the door.
+func _trade_sign() -> void:
+	var tr := ""
+	if String(HS.get("file", "")) != "ai_tavern":     # (the tavern has its own big sign)
+		tr = {"smith": "smith", "merchant": "merchant", "hunter": "hunter", "woodcut": "woodcut", "fisher": "fisher", "miner": "miner"}.get(String(get_meta("role", "")), "")
+	if tr == "" or door_x == 0 and w == 0:
+		return
+	var sg = preload("res://scripts/trade_sign.gd").new()
+	sg.trade = tr
+	sg.side = 1.0 if door_x < w / 4 else -1.0
+	sg.position = Vector2(door_x + sg.side * 9.0, -24.0)
+	add_child(sg)
 
 func door_pos() -> Vector2:
 	return global_position + Vector2(door_x, 4)
