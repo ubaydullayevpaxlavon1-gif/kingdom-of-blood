@@ -1,0 +1,17 @@
+# Kingdom of Blood — kelajak rejalari
+
+## ESLATMA: sujet (o'rmon, cho'l, qor qirolliklari promptlari) kelgandan keyin — 1-o'rinda shu
+
+### To'rt qirollik bilan obro' (reputation) tizimi
+- Har qirollik bilan alohida obro' shkalasi: Odamlarning Buyuk Qirolligi (qishloq/shahar, qirol Stefan XV), o'rmon, cho'l, qor.
+- Obro' topshiriqlar, sovg'alar va tanlovlar bilan o'zgaradi.
+- Bir qirollikka yordam bersang, boshqasi xafa bo'lishi mumkin (ular bir-biridan nafratlanadi).
+- Obro' yetarli bo'lganda o'sha qirollik ritsari Kaelga qo'shiladi.
+- Oxirida to'rtta qirollik birlashib, bosh dushmanga (Underworld) qarshi birga chiqadi — sujetning yakuni.
+
+## Keyingi g'oyalar (navbat bo'yicha)
+2. Har qirollikdan bittadan hamroh (yo'ldosh): o'z xarakteri, gaplari, jang uslubi.
+3. Kuchayish: mahorat daraxti, temirchida qurol kuchaytirish, bosslardan noyob buyumlar.
+4. Telefon uchun: kunlik topshiriqlar, yutuqlar (achievement), haftalik boss.
+5. O'yinchining o'z uyi (sotib olish va bezash).
+- Kichikroq: o'zbek tilidagi menyu, baliq ovi / ovchilik, o'limda nimadir yo'qotish, trailer va TikTok videolar.
