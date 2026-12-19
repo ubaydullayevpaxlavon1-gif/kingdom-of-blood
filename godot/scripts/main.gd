@@ -254,6 +254,7 @@ func _ready() -> void:
 	_lamplighter_setup()
 	_rift_setup()
 	_knights_setup()
+	_home_setup()
 	if Game.intro_pending:
 		Game.intro_pending = false
 		_world_intro()
@@ -1092,6 +1093,25 @@ func _knights_setup() -> void:
 			_register_static(k)
 			st[3].append(k)
 			knights.append(k)
+
+## Kael's own house: one Greenvale house a short walk east of the square.
+var home_pos := Vector2.INF
+func _home_setup() -> void:
+	if not villages.has("town"):
+		return
+	var want: Vector2 = villages.town.c + Vector2(170, 10)
+	var bd := 420.0
+	for sp in specs:
+		if sp[0] == "p" and sp[1] == "house":
+			var p: Vector2 = sp[2]
+			if p.distance_to(villages.town.c) < 420.0 and p.distance_to(want) < bd:
+				bd = p.distance_to(want)
+				home_pos = p
+	if home_pos != Vector2.INF:
+		pois.append([home_pos, "Kael's House", "home"])
+
+func _is_home(h: Node) -> bool:
+	return home_pos != Vector2.INF and h.global_position.distance_to(home_pos) < 4.0
 
 ## The village fire nearest a house: where its folk meet.
 func plaza_near(p: Vector2) -> Vector2:
@@ -2969,7 +2989,7 @@ func _process(dt: float) -> void:
 		for h in live_houses:
 			if is_instance_valid(h) and absf(h.global_position.x - player.global_position.x) < 60.0 and player.global_position.distance_to(h.door_pos() + Vector2(0, 6)) < 16.0:
 				near_door = h
-				hud.prompt("Enter", h.door_pos() + Vector2(0, -22))
+				hud.prompt("Enter your house" if _is_home(h) else "Enter", h.door_pos() + Vector2(0, -22))
 	var near_chest := false
 	if inside and not inside.chest_open and player.global_position.distance_to(inside.global_position + inside.chest_pos) < 20.0:
 		near_chest = true
@@ -3226,7 +3246,8 @@ func _fade(cb: Callable) -> void:
 func _enter_house(h: Node) -> void:
 	Sfx.play("door")
 	_fade(func():
-		var room := preload("res://scripts/interior.gd").new()
+		var home := _is_home(h)
+		var room = preload("res://scripts/home.gd").new() if home else preload("res://scripts/interior.gd").new()
 		room.position = Vector2(-4000, -3000 + houses.find(h) * 0.0)
 		room.build(h, h.get_meta("role", "idler"), h.get_meta("zone", "town"), h.seed_v)
 		ents.add_child(room)
@@ -3240,7 +3261,15 @@ func _enter_house(h: Node) -> void:
 		var cc: Vector2 = room.center()
 		cam.limit_left = int(cc.x - 240); cam.limit_right = int(cc.x + 240)
 		cam.limit_top = int(cc.y - 124); cam.limit_bottom = int(cc.y + 146)
+		if home:
+			var cr: Rect2 = room.cam_rect()
+			cam.limit_left = int(cr.position.x); cam.limit_right = int(cr.end.x)
+			cam.limit_top = int(cr.position.y); cam.limit_bottom = int(cr.end.y)
 		cam.reset_smoothing()
+		if home:
+			Music.duck(true)
+			hud.zone_banner("KAEL'S HOUSE", "Greenvale")
+			return
 		# the resident
 		var rr := RandomNumberGenerator.new()
 		rr.seed = h.seed_v

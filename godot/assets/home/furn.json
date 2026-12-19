@@ -1,0 +1,579 @@
+{
+"bed": {
+"w": 48,
+"h": 58,
+"solid": [
+3,
+22,
+42,
+34
+],
+"flat": false,
+"light": null,
+"wall": false
+},
+"wardrobe": {
+"w": 30,
+"h": 46,
+"solid": [
+1,
+30,
+28,
+16
+],
+"flat": false,
+"light": null,
+"wall": false
+},
+"dresser": {
+"w": 32,
+"h": 34,
+"solid": [
+1,
+22,
+30,
+12
+],
+"flat": false,
+"light": [
+4,
+6,
+"candle"
+],
+"wall": false
+},
+"nightstand": {
+"w": 16,
+"h": 24,
+"solid": [
+1,
+14,
+14,
+10
+],
+"flat": false,
+"light": [
+7,
+1,
+"candle"
+],
+"wall": false
+},
+"bookshelf": {
+"w": 32,
+"h": 46,
+"solid": [
+1,
+32,
+30,
+14
+],
+"flat": false,
+"light": null,
+"wall": false
+},
+"bookshelf2": {
+"w": 32,
+"h": 46,
+"solid": [
+1,
+32,
+30,
+14
+],
+"flat": false,
+"light": null,
+"wall": false
+},
+"desk": {
+"w": 42,
+"h": 32,
+"solid": [
+1,
+14,
+40,
+18
+],
+"flat": false,
+"light": [
+35,
+3,
+"candle"
+],
+"wall": false
+},
+"chair": {
+"w": 16,
+"h": 24,
+"solid": [
+2,
+14,
+12,
+10
+],
+"flat": false,
+"light": null,
+"wall": false
+},
+"stool": {
+"w": 16,
+"h": 24,
+"solid": [
+2,
+14,
+12,
+10
+],
+"flat": false,
+"light": null,
+"wall": false
+},
+"dining_table": {
+"w": 72,
+"h": 34,
+"solid": [
+1,
+10,
+70,
+22
+],
+"flat": false,
+"light": [
+35,
+0,
+"candle"
+],
+"wall": false
+},
+"table_small": {
+"w": 32,
+"h": 28,
+"solid": [
+1,
+10,
+30,
+18
+],
+"flat": false,
+"light": [
+14,
+0,
+"candle"
+],
+"wall": false
+},
+"sofa": {
+"w": 50,
+"h": 30,
+"solid": [
+1,
+12,
+48,
+18
+],
+"flat": false,
+"light": null,
+"wall": false
+},
+"armchair": {
+"w": 24,
+"h": 28,
+"solid": [
+1,
+12,
+22,
+16
+],
+"flat": false,
+"light": null,
+"wall": false
+},
+"fireplace": {
+"w": 56,
+"h": 54,
+"solid": [
+1,
+30,
+54,
+24
+],
+"flat": false,
+"light": [
+28,
+34,
+"fire"
+],
+"wall": false
+},
+"stove": {
+"w": 32,
+"h": 38,
+"solid": [
+1,
+18,
+30,
+20
+],
+"flat": false,
+"light": [
+16,
+27,
+"fire"
+],
+"wall": false
+},
+"counter": {
+"w": 48,
+"h": 30,
+"solid": [
+1,
+10,
+46,
+20
+],
+"flat": false,
+"light": null,
+"wall": false
+},
+"barrel": {
+"w": 18,
+"h": 22,
+"solid": [
+1,
+10,
+16,
+12
+],
+"flat": false,
+"light": null,
+"wall": false
+},
+"crate": {
+"w": 20,
+"h": 20,
+"solid": [
+1,
+8,
+18,
+12
+],
+"flat": false,
+"light": null,
+"wall": false
+},
+"sacks": {
+"w": 26,
+"h": 18,
+"solid": [
+1,
+8,
+24,
+10
+],
+"flat": false,
+"light": null,
+"wall": false
+},
+"plant": {
+"w": 18,
+"h": 26,
+"solid": [
+4,
+18,
+10,
+8
+],
+"flat": false,
+"light": null,
+"wall": false
+},
+"plant_tall": {
+"w": 18,
+"h": 34,
+"solid": [
+4,
+26,
+10,
+8
+],
+"flat": false,
+"light": null,
+"wall": false
+},
+"armor_stand": {
+"w": 24,
+"h": 44,
+"solid": [
+4,
+34,
+16,
+10
+],
+"flat": false,
+"light": null,
+"wall": false
+},
+"weapon_rack": {
+"w": 34,
+"h": 40,
+"solid": [
+1,
+26,
+32,
+14
+],
+"flat": false,
+"light": null,
+"wall": false
+},
+"dummy": {
+"w": 22,
+"h": 38,
+"solid": [
+4,
+28,
+14,
+10
+],
+"flat": false,
+"light": null,
+"wall": false
+},
+"altar": {
+"w": 44,
+"h": 40,
+"solid": [
+2,
+22,
+40,
+18
+],
+"flat": false,
+"light": [
+22,
+12,
+"candle"
+],
+"wall": false
+},
+"statue": {
+"w": 24,
+"h": 50,
+"solid": [
+2,
+40,
+20,
+10
+],
+"flat": false,
+"light": null,
+"wall": false
+},
+"cauldron": {
+"w": 28,
+"h": 28,
+"solid": [
+2,
+14,
+24,
+14
+],
+"flat": false,
+"light": [
+14,
+10,
+"green"
+],
+"wall": false
+},
+"alchemy_table": {
+"w": 44,
+"h": 32,
+"solid": [
+1,
+14,
+42,
+18
+],
+"flat": false,
+"light": null,
+"wall": false
+},
+"potion_shelf": {
+"w": 32,
+"h": 44,
+"solid": [
+1,
+30,
+30,
+14
+],
+"flat": false,
+"light": null,
+"wall": false
+},
+"globe": {
+"w": 16,
+"h": 28,
+"solid": [
+3,
+20,
+10,
+8
+],
+"flat": false,
+"light": null,
+"wall": false
+},
+"candelabra": {
+"w": 14,
+"h": 32,
+"solid": [
+3,
+26,
+8,
+6
+],
+"flat": false,
+"light": [
+7,
+3,
+"candle"
+],
+"wall": false
+},
+"chest": {
+"w": 24,
+"h": 20,
+"solid": [
+1,
+6,
+22,
+14
+],
+"flat": false,
+"light": null,
+"wall": false
+},
+"bench": {
+"w": 40,
+"h": 18,
+"solid": [
+1,
+6,
+38,
+12
+],
+"flat": false,
+"light": null,
+"wall": false
+},
+"coat_rack": {
+"w": 16,
+"h": 38,
+"solid": [
+2,
+30,
+12,
+8
+],
+"flat": false,
+"light": null,
+"wall": false
+},
+"tub": {
+"w": 40,
+"h": 26,
+"solid": [
+1,
+8,
+38,
+18
+],
+"flat": false,
+"light": null,
+"wall": false
+},
+"woodpile": {
+"w": 26,
+"h": 16,
+"solid": [
+1,
+6,
+24,
+10
+],
+"flat": false,
+"light": null,
+"wall": false
+},
+"banner_stand": {
+"w": 18,
+"h": 44,
+"solid": [
+3,
+36,
+12,
+8
+],
+"flat": false,
+"light": null,
+"wall": false
+},
+"rug_crimson": {
+"w": 72,
+"h": 44,
+"solid": null,
+"flat": true,
+"light": null,
+"wall": false
+},
+"rug_long": {
+"w": 30,
+"h": 90,
+"solid": null,
+"flat": true,
+"light": null,
+"wall": false
+},
+"rug_green": {
+"w": 56,
+"h": 36,
+"solid": null,
+"flat": true,
+"light": null,
+"wall": false
+},
+"rug_blue": {
+"w": 60,
+"h": 38,
+"solid": null,
+"flat": true,
+"light": null,
+"wall": false
+},
+"rug_round": {
+"w": 48,
+"h": 30,
+"solid": null,
+"flat": true,
+"light": null,
+"wall": false
+},
+"pelt": {
+"w": 42,
+"h": 30,
+"solid": null,
+"flat": true,
+"light": null,
+"wall": false
+},
+"rune_circle": {
+"w": 64,
+"h": 40,
+"solid": null,
+"flat": true,
+"light": null,
+"wall": false
+}
+}

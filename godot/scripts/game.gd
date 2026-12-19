@@ -233,6 +233,7 @@ var pending_load := false
 var intro_pending := false
 var lore_seen := {}
 var chests := {}
+var home_furn: Array = []     # Kael's house: where each piece stands ([name, x, y]); empty = the default layout
 var cfg := {"full": false, "music": 0.8, "voice": 1.0, "sfx": 0.8}
 const CFG := "user://settings.json"
 
@@ -385,7 +386,7 @@ func save_game(pos: Vector2) -> void:
 	var d := {"lv": lv, "xp": xp, "gold": gold, "potions": potions, "hp": hp, "mhp": mhp, "mst": mst, "tod": tod, "day": day,
 		"quest": quest, "bosses": bosses, "kills": kills, "x": pos.x, "y": pos.y, "v": 2,
 		"vig": vig, "endu": endu, "strn": strn, "estus_max": estus_max, "bonfire": bonfire, "lit": lit, "stain": stain,
-		"deaths": deaths, "chests": chests, "lore": lore_seen, "hints": hints, "weapons": weapons, "weapon": weapon, "shards": shards_bought, "mine": mine_best,
+		"deaths": deaths, "chests": chests, "home": home_furn, "lore": lore_seen, "hints": hints, "weapons": weapons, "weapon": weapon, "shards": shards_bought, "mine": mine_best,
 		"inv": inv, "rings": rings, "quick": quick, "wlv": wlv, "disc": discovered, "bless": blessings, "shr": shrines_used, "marks": markers, "wp": waypoint, "dung": dungeons_cleared,
 		"curse": curse, "pages": pages, "flags": flags}
 	var f := FileAccess.open(SAVE, FileAccess.WRITE)
@@ -407,7 +408,7 @@ func load_game() -> bool:
 	if not d.has("vig"):
 		lv = vig + endu + strn - 2
 	estus_max = int(d.get("estus_max", 3)); bonfire = str(d.get("bonfire", "")); lit = d.get("lit", {}); stain = d.get("stain", {})
-	deaths = int(d.get("deaths", 0)); chests = d.get("chests", {}); lore_seen = d.get("lore", {}); hints = d.get("hints", {})
+	deaths = int(d.get("deaths", 0)); chests = d.get("chests", {}); home_furn = d.get("home", []); lore_seen = d.get("lore", {}); hints = d.get("hints", {})
 	weapons = d.get("weapons", ["sword"]); weapon = str(d.get("weapon", "sword")); shards_bought = int(d.get("shards", 0)); mine_best = int(d.get("mine", 0))
 	if not weapon in WEAPONS: weapon = "sword"
 	inv = {}
