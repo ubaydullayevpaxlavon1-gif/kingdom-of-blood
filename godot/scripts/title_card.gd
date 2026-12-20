@@ -4,6 +4,8 @@ extends Node2D
 ## beneath, then it all fades away. Drawn on the HUD layer (480x270, centred on wide phones).
 
 var tex: Texture2D
+var head := ""            # text mode (no picture): a small line above the big title
+var big := ""
 var sub := ""
 var sub2 := ""
 var dur := 5.0
@@ -33,10 +35,11 @@ func _draw() -> void:
 	draw_rect(Rect2(-Game.PX, -Game.PY, Game.VW, Game.VH), Color(0.02, 0.0, 0.01, 0.72 * a))
 	draw_rect(Rect2(-Game.PX, -Game.PY, Game.VW, bar + Game.PY), Color(0, 0, 0, 0.95 * fout))
 	draw_rect(Rect2(-Game.PX, 270.0 - bar, Game.VW, bar + Game.PY), Color(0, 0, 0, 0.95 * fout))
-	if tex == null:
-		return
 	var k := clampf((t - 0.3) / 1.0, 0.0, 1.0)
 	var e := 1.0 - pow(1.0 - k, 3.0)
+	if tex == null:
+		_draw_words(e, fout)
+		return
 	var sz := tex.get_size()
 	var pos := Vector2(240.0 - sz.x / 2.0, 92.0 - sz.y / 2.0 + (1.0 - e) * 8.0).round()
 	draw_texture(tex, pos, Color(1, 1, 1, e * fout))
@@ -47,10 +50,37 @@ func _draw() -> void:
 		for i in 6:
 			var x := gx - i * 2.0
 			draw_line(Vector2(x + 10.0, pos.y + 6.0), Vector2(x - 6.0, pos.y + sz.y - 6.0), Color(1, 1, 1, (0.35 - i * 0.05) * fout), 1.0)
-	# gold rule and subtitle
+	_rule_and_subs(pos.y + sz.y + 10.0, fout)
+
+func _draw_words(e: float, fout: float) -> void:
+	var fh: Font = Game.font_serif
+	var y0 := 96.0 + (1.0 - e) * 8.0
+	if head != "":
+		var hw := fh.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+		draw_string(fh, Vector2(240.0 - hw / 2.0, y0 - 30.0), head, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.86, 0.3, 0.26, e * fout))
+		for sx in [-1.0, 1.0]:
+			var x0: float = 240.0 + sx * (hw / 2.0 + 8.0)
+			draw_line(Vector2(x0, y0 - 34.0), Vector2(x0 + sx * 40.0 * e, y0 - 34.0), Color(0.6, 0.18, 0.16, e * fout), 1.0)
+	var sz := 30
+	var w := fh.get_string_size(big, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
+	if w > 420.0:
+		sz = int(sz * 420.0 / w)
+		w = fh.get_string_size(big, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
+	var bp := Vector2(240.0 - w / 2.0, y0)
+	for o in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 2)]:
+		draw_string(fh, bp + o, big, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(0.02, 0.0, 0.0, e * fout))
+	draw_string(fh, bp, big, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(0.86, 0.86, 0.9, e * fout))
+	# a glint across the letters
+	var g := clampf((t - 1.2) / 0.9, 0.0, 1.0)
+	if g > 0.0 and g < 1.0:
+		var gx := bp.x - 20.0 + (w + 40.0) * g
+		for i in 6:
+			draw_line(Vector2(gx - i * 2.0 + 8.0, y0 - sz * 0.8), Vector2(gx - i * 2.0 - 4.0, y0 + 2.0), Color(1, 1, 1, (0.3 - i * 0.045) * fout), 1.0)
+	_rule_and_subs(y0 + 12.0, fout)
+
+func _rule_and_subs(y: float, fout: float) -> void:
 	var s := clampf((t - 1.0) / 0.8, 0.0, 1.0) * fout
 	var lw := 150.0 * s
-	var y := pos.y + sz.y + 10.0
 	draw_line(Vector2(240.0 - lw / 2.0, y), Vector2(240.0 + lw / 2.0, y), Color(0.78, 0.62, 0.35, s), 1.0)
 	draw_rect(Rect2(237, y - 2, 5, 5), Color(0.63, 0.11, 0.13, s))
 	var f: Font = Game.font_serif

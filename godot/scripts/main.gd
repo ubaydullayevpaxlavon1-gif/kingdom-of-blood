@@ -251,6 +251,10 @@ func _ready() -> void:
 		add_child(a2)
 	if int(Game.flags.get("prologue", 0)) in [1, 2]:
 		_prologue_setup()
+	if int(Game.flags.get("m1", 0)) in [2, 3, 4]:
+		Game.flags["m1"] = 1          # a mission is never saved halfway down a hole
+	if int(Game.flags.get("m1", 0)) == 1:
+		_m1_companion()
 	_lamplighter_setup()
 	_rift_setup()
 	_knights_setup()
@@ -895,6 +899,154 @@ func _prologue_start() -> void:
 			hud.dialogue([["Royal Guard", "The horses are ready, Majesty. Ölland lies at the very edge of the kingdom - far to the frontier.", "pl_guard"],
 				["King Stefan XV", "Then we ride. If this Kael is half of what they say, he is worth the road.", "pl_king"]]))
 
+# ---------------------------------------------------------------- MISSION I: THE LOST SOLDIERS
+var uw_gate: Node2D = null
+var uw_gate_pos := Vector2.INF
+var companion: Node = null
+const UW_AT := Vector2(-36000, -26000)
+
+## Where the trackers found the hole: just south-west of the swamp village, on dry ground.
+func _uw_place() -> void:
+	if not villages.has("swamp"):
+		return
+	var want: Vector2 = villages.swamp.c + Vector2(-300, 40)
+	var best := Vector2.INF
+	for r in range(0, 900, 24):
+		for k in 24:
+			var p: Vector2 = (want + Vector2.from_angle(TAU * k / 24.0) * r).round()
+			if zone_at(p) != "swamp" or not _kob_ok(p, 56, 44):
+				continue
+			var bad := false
+			for o in [Vector2(0, 30), Vector2(-60, -10), Vector2(60, -10), Vector2(0, -50)]:
+				if water_at(p + o) > 0:
+					bad = true
+			for sp in specs:
+				if sp[0] == "p" and (sp[2] as Vector2).distance_to(p) < 70.0 and sp[1] in ["house", "hut", "well", "tower", "shrine", "ruin"]:
+					bad = true
+					break
+			if not bad:
+				best = p
+				break
+		if best != Vector2.INF:
+			break
+	if best == Vector2.INF:
+		return
+	uw_gate_pos = best
+	# clear the ground: trees, props, roaming spawns
+	for i in scatter_pos.size():
+		if scatter_pos[i].distance_to(best) < 76.0:
+			scatter_kind[i] = 255
+	specs = specs.filter(func(sp): return not (sp[0] == "p" and (sp[2] as Vector2).distance_to(best) < 60.0))
+	spawns = spawns.filter(func(sp): return (sp[1] as Vector2).distance_to(best) > 160.0)
+	uw_gate = preload("res://scripts/uw_gate.gd").new()
+	uw_gate.position = best
+	ents.add_child(uw_gate)
+	pois.append([best, "The Goblin Hole", "mission"])
+	if int(Game.flags.get("m1", 0)) >= 1:
+		Game.discovered["%s@%d,%d" % ["The Goblin Hole", int(best.x), int(best.y)]] = true
+
+func _m1_begin() -> void:
+	Game.flags["m1"] = 1
+	if uw_gate_pos != Vector2.INF:
+		Game.discovered["%s@%d,%d" % ["The Goblin Hole", int(uw_gate_pos.x), int(uw_gate_pos.y)]] = true
+	Game.quest_changed.emit()
+	var tc = preload("res://scripts/title_card.gd").new()
+	tc.head = "MISSION  I"
+	tc.big = "THE LOST SOLDIERS"
+	tc.sub = "Into the Underworld"
+	tc.sub2 = "Find the King's soldiers beneath the Mire of Whispers and bring them home"
+	tc.dur = 5.5
+	var tl := CanvasLayer.new()
+	tl.layer = 110
+	tl.offset = Vector2(Game.PX, Game.PY)
+	tl.add_child(tc)
+	add_child(tl)
+	_m1_companion()
+	get_tree().create_timer(6.0).timeout.connect(func():
+		if is_instance_valid(companion):
+			companion.say("At your side, Sir Kael. The trackers marked the hole on your map.")
+			companion.bubble_t = 3.5)
+
+func _m1_companion() -> void:
+	if is_instance_valid(companion):
+		return
+	companion = preload("res://scripts/companion.gd").new()
+	companion.setup_knight("town", maxi(2, Game.lv), player.global_position + Vector2(-16, 14), 3)
+	ents.add_child(companion)
+
+func enter_underworld() -> void:
+	Sfx.play("door")
+	Sfx.play("fog")
+	lock = null
+	_fade(func():
+		mine_from = uw_gate_pos + Vector2(0, 26)
+		var cam0: Camera2D = player.get_node("Cam")
+		mine_lim = [cam0.limit_left, cam0.limit_top, cam0.limit_right, cam0.limit_bottom]
+		mine = preload("res://scripts/underworld.gd").new()
+		mine.position = UW_AT
+		ents.add_child(mine)
+		mine.build()
+		player.global_position = mine.global_position + mine.up_pos + Vector2(0, 8)
+		player.face = Vector2.DOWN
+		if is_instance_valid(companion):
+			companion.global_position = player.global_position + Vector2(-14, 10)
+		var cam: Camera2D = player.get_node("Cam")
+		var b: Rect2 = mine.bounds()
+		cam.limit_left = int(b.position.x); cam.limit_top = int(b.position.y)
+		cam.limit_right = int(b.end.x); cam.limit_bottom = int(b.end.y)
+		cam.reset_smoothing()
+		wx_off = true
+		Game.flags["m1"] = 2
+		Game.quest_changed.emit()
+		Music.play_theme("hollow")
+		hud.zone_banner("THE UNDERWORLD", "The goblin warrens beneath the Mire"))
+
+## Out in the grey light of the Mire, every man of them.
+func _m1_complete() -> void:
+	Game.flags["m1"] = 5
+	Game.flags.erase("m1_obj")
+	var men: Array = []
+	var names := ["Captain Edric", "Sergeant Holt", "Private Wynn", "Private Garet", "Private Lusk", "Private Ansel"]
+	for i in names.size():
+		var v := preload("res://scripts/villager.gd").new()
+		var at: Vector2 = player.global_position + Vector2(-30 + (i % 3) * 22, 22 + (i / 3) * 16)
+		v.setup({"model": "guard", "wpn": "none", "s": 1.0}, at, at)
+		v.npc_name = names[i]
+		v.pl_tint = Color(0.8, 0.76, 0.74)
+		ents.add_child(v)
+		men.append(v)
+	if is_instance_valid(companion):
+		companion.global_position = player.global_position + Vector2(22, 6)
+	Game.gold += 900
+	Game.estus_max = mini(10, Game.estus_max + 1)
+	Game.potions = Game.estus_max
+	hud.dialogue([["Captain Edric", "Daylight... I never thought this stinking swamp could smell so sweet.", "pl_guard"],
+		["Sergeant Doran", "Every last one of them, Kael. I'll take them to Stormhold - the King will hear what you did down there.", "pl_guard"],
+		["Captain Edric", "Before they took us, the King spoke of Elder Maren in Greenvale. She has watched the Underworld longer than any of us. Go to her, Sir Kael.", "pl_guard"],
+		["Kael", "Get them home, Doran. All of them.", "hero"]], func():
+			var tc = preload("res://scripts/title_card.gd").new()
+			tc.head = "MISSION  I"
+			tc.big = "COMPLETE"
+			tc.sub = "The Lost Soldiers are home"
+			tc.sub2 = "+900 souls  ·  Estus flask +1  ·  Next: speak to Elder Maren in Greenvale"
+			tc.dur = 5.0
+			var tl := CanvasLayer.new()
+			tl.layer = 110
+			tl.offset = Vector2(Game.PX, Game.PY)
+			tl.add_child(tc)
+			add_child(tl)
+			Game.set_quest(0)
+			# they march off toward the kingdom and fade into the reeds
+			var dest: Vector2 = villages.town.c if villages.has("town") else player.global_position + Vector2(0, -600)
+			for v in men + ([companion] if is_instance_valid(companion) else []):
+				if v == companion:
+					companion.set_physics_process(false)
+				var tw := create_tween()
+				tw.tween_interval(1.0 + randf() * 0.8)
+				tw.tween_property(v, "global_position", v.global_position + (dest - v.global_position).normalized() * 220.0, 6.0)
+				tw.parallel().tween_property(v, "modulate:a", 0.0, 6.0)
+				tw.tween_callback(v.queue_free))
+
 ## While you play the king there must not be a second King Stefan sitting on the throne.
 func _hide_throne_king() -> void:
 	if royals.size() > 0 and is_instance_valid(royals[0]):
@@ -998,12 +1150,15 @@ func _olland_done() -> void:
 func _oath() -> void:
 	hud.dialogue([["King Stefan XV", "You came. Good. My court doubted a sword for hire would cross the whole kingdom for an old king.", "pl_king"],
 		["Kael", "I'm not for hire. Tell me where the rot begins.", "hero"],
-		["King Stefan XV", "Then kneel, Kael of Ölland, and rise as the Crown's own knight. Speak with Elder Maren in Greenvale - she has watched the Underworld longer than any of us.", "pl_king"],
-		["Lord Marshal Varic", "The border roads are yours now, knight. Go.", "pl_general"]], func():
+		["King Stefan XV", "Then kneel, Kael of Ölland, and rise as the Crown's own knight.", "pl_king"],
+		["King Stefan XV", "Kael, our trackers have found what few still believed: the missing soldiers are alive. They are held in one of the caves of the Underworld. Go there, find them and bring them home.", "pl_king"],
+		["Kael", "Your Majesty, I am ready to go after the lost soldiers. But let me take one of your warriors with me - it will raise our chances of success.", "hero"],
+		["King Stefan XV", "Very well, Kael. I allow you to take one of my warriors. Set out at once and bring our people back. Only be careful - we can bear no more losses.", "pl_king"],
+		["Lord Marshal Varic", "Sergeant Doran - you ride with the knight. The trackers marked the hole in the Mire of Whispers.", "pl_general"]], func():
 			Game.flags["prologue"] = 3
 			Game.set_quest(0)
-			hud.zone_banner("KNIGHT OF THE CROWN", "The roads of the world lie open")
-			Sfx.play("bell"))
+			Sfx.play("bell")
+			_m1_begin())
 
 # ---------------------------------------------------------------- SEASONS (NOSTRA-style: same map, new render)
 ## Each season lasts SEASON_DAYS in-game days: summer -> autumn -> winter -> spring. The trees, roofs, grass and
@@ -2766,6 +2921,8 @@ func quest_target() -> Vector2:
 		return villages.town.olland.door
 	if pg == 2 and villages.town.has("castle"):
 		return villages.town.castle + Castle.THRONE + Vector2(0, 30)
+	if int(Game.flags.get("m1", 0)) in [1, 2, 3, 4] and uw_gate_pos != Vector2.INF:
+		return uw_gate_pos
 	var q := Game.quest
 	if q == 0 or q == 2:
 		return elder.global_position
@@ -3039,6 +3196,16 @@ func _process(dt: float) -> void:
 			if absf(d.global_position.x - player.global_position.x) < 60.0 and player.global_position.distance_to(d.global_position + Vector2(0, 10)) < 26.0:
 				near_door2 = d
 				hud.prompt("Enter " + d.spec[1], d.global_position + Vector2(0, -74))
+	var near_gate := false
+	if not inside and not mine and not hud.talking and not player.dead and uw_gate != null and player.global_position.distance_to(uw_gate_pos + Vector2(0, -6)) < 30.0:
+		var m1 := int(Game.flags.get("m1", 0))
+		if m1 == 1:
+			near_gate = true
+			hud.prompt("Descend into the Underworld", uw_gate_pos + Vector2(0, -70))
+		elif m1 >= 5:
+			hud.prompt("The shaft has fallen in", uw_gate_pos + Vector2(0, -70))
+		else:
+			hud.prompt("A goblin hole · something stirs below", uw_gate_pos + Vector2(0, -70))
 	var dg_prompt: Array = []
 	if mine and mine.has_method("prompt") and not hud.talking and not player.dead:
 		dg_prompt = mine.prompt(player.global_position)
@@ -3061,6 +3228,9 @@ func _process(dt: float) -> void:
 	if Input.is_action_just_pressed("interact") and not hud.paused and not hud.fire and hud.menu == "" and not player.dead and not hud.talking:
 		if near_door2:
 			enter_dungeon(near_door2.spec)
+			return
+		if near_gate:
+			enter_underworld()
 			return
 		if mine and mine.has_method("interact") and mine.interact(player.global_position):
 			return
@@ -3520,6 +3690,9 @@ func respawn() -> void:
 		Game.gold = 0
 	elif lost_old:
 		Game.stain = {}
+	if int(Game.flags.get("m1", 0)) in [2, 3, 4]:
+		Game.flags["m1"] = 1
+		Game.quest_changed.emit()
 	_fade(func():
 		if mine:
 			mine.queue_free()
@@ -3723,7 +3896,14 @@ func leave_mine() -> void:
 	if mine == null:
 		return
 	Sfx.play("door")
+	var uw_out := int(mine.get("stage") if mine.get("stage") != null else -1) if mine.has_method("objective") else -1
+	var uw_won: bool = uw_out >= 0 and bool(mine.get("escaped"))
+	if uw_out >= 0 and not uw_won:
+		Game.flags["m1"] = 1
+		Game.quest_changed.emit()
 	_fade(func():
+		if uw_won:
+			mine_from = uw_gate_pos + Vector2(64, 40)
 		mine.queue_free()
 		mine = null
 		player.global_position = mine_from
@@ -3731,7 +3911,9 @@ func leave_mine() -> void:
 		if mine_lim.size() == 4:
 			cam.limit_left = mine_lim[0]; cam.limit_top = mine_lim[1]; cam.limit_right = mine_lim[2]; cam.limit_bottom = mine_lim[3]
 		cam.reset_smoothing()
-		zone = "")
+		zone = ""
+		if uw_won:
+			_m1_complete())
 
 ## Binary morphology on a tile mask (square kernel): erode when grow is false, dilate when true.
 func _morph(m: PackedByteArray, r: int, grow: bool) -> PackedByteArray:
@@ -3971,6 +4153,7 @@ func _spawn_live() -> void:
 	_kob_dress()
 	_dense_flora()
 	_kob_scatter()
+	_uw_place()
 	_floor(floor_rgb)
 	for z in lairs:
 		if not Game.bosses.get(LAIRS[z], false):

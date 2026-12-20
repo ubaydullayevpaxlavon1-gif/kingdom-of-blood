@@ -290,6 +290,21 @@ func _draw_hud() -> void:
 					bars.draw_colored_polygon(PackedVector2Array([ap + dn * 6.0, ap + dn.orthogonal() * 4.0, ap - dn.orthogonal() * 4.0]), Color(1.0, 0.82, 0.35, pul))
 					bars.draw_colored_polygon(PackedVector2Array([ap + dn * 4.0, ap + dn.orthogonal() * 2.0, ap - dn.orthogonal() * 2.0]), Color(1.0, 0.95, 0.7, pul))
 					_txt("%dm" % int(d.length() / 8.0), ap + dn * 10.0 + Vector2(-6, 3), Color(1.0, 0.9, 0.6, pul))
+	# ---- mission compass underground (Mission I): an arrow toward what has to be done next
+	if main and main.mine and main.mine.has_method("objective") and ui_on:
+		var ob: Array = main.mine.objective()
+		if ob.size() > 1 and ob[1] != null:
+			var d: Vector2 = (ob[1] as Vector2) - pl.global_position
+			if d.length() > 70.0:
+				var sp: Vector2 = pl.get_global_transform_with_canvas().origin + Vector2(0, -14)
+				var dn := d.normalized()
+				var ap := sp + dn * 34.0
+				var pul := 0.6 + 0.4 * sin(t * 5.0)
+				var esc: bool = main.mine.get("stage") == 3
+				var c1 := Color(1.0, 0.35, 0.25, pul) if esc else Color(1.0, 0.82, 0.35, pul)
+				bars.draw_colored_polygon(PackedVector2Array([ap + dn * 6.0, ap + dn.orthogonal() * 4.0, ap - dn.orthogonal() * 4.0]), c1)
+				bars.draw_colored_polygon(PackedVector2Array([ap + dn * 4.0, ap + dn.orthogonal() * 2.0, ap - dn.orthogonal() * 2.0]), Color(1.0, 0.95, 0.7, pul))
+				_txt("%dm" % int(d.length() / 8.0), ap + dn * 10.0 + Vector2(-6, 3), Color(1.0, 0.9, 0.6, pul))
 	if ui_on:
 		_draw_quest()
 		_draw_minimap_frame()
@@ -455,7 +470,7 @@ func _draw_world_map(pl: Node2D) -> void:
 		var nm: String = main.ZTITLE[z]
 		_txt(nm, Vector2(c.x - _w(nm) / 2.0, c.y - 5), Color(0.95, 0.88, 0.7, 0.9))
 	# discovered places: towns, hamlets, shrines, mines
-	var kc := {"town": Color("f0d890"), "hamlet": Color("c8b08a"), "shrine": Color("8ac8ff"), "mine": Color("a89080"), "village": Color("e9dcbd"), "lair": Color("c0202a"), "dungeon": Color("c88aff"), "city": Color("6af0d0"), "rift": Color("b070ff"), "home": Color("ffb060")}
+	var kc := {"town": Color("f0d890"), "hamlet": Color("c8b08a"), "shrine": Color("8ac8ff"), "mine": Color("a89080"), "village": Color("e9dcbd"), "lair": Color("c0202a"), "dungeon": Color("c88aff"), "city": Color("6af0d0"), "rift": Color("b070ff"), "home": Color("ffb060"), "mission": Color("ff4a2a")}
 	var nd := 0
 	for p in main.pois:
 		var key: String = "%s@%d,%d" % [p[1], int(p[0].x), int(p[0].y)]

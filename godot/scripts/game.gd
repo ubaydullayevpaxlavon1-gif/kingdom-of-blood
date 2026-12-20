@@ -352,6 +352,9 @@ func quest_text() -> Array:
 	match int(flags.get("prologue", 0)):
 		1: return ["THE KING'S SEARCH", "Find the warrior Kael in the tavern of Ölland"]
 		2: return ["THE OATH", "Ride to Stormhold and speak with King Stefan"]
+	match int(flags.get("m1", 0)):
+		1: return ["THE LOST SOLDIERS", "Find the goblin hole in the Mire of Whispers"]
+		2, 3, 4: return ["THE LOST SOLDIERS", str(flags.get("m1_obj", "Find the captured soldiers"))]
 	match quest:
 		0: return ["THE TWELFTH BELL", "Speak to Elder Maren in Greenvale"]
 		1: return ["THE BUTCHER", "Hunt the Butcher in the Blackwood"]
