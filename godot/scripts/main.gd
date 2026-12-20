@@ -878,8 +878,19 @@ func _prologue_start() -> void:
 		for i in escort.size():
 			escort[i].global_position = player.global_position + ESCORT[i]
 	pro_ok = player.global_position
-	hud.zone_banner("THE KING'S SEARCH", "Ride to Ölland, at the edge of the kingdom")
-	get_tree().create_timer(4.0).timeout.connect(func():
+	# the title card: this is the prologue, before Kael's story begins
+	var tc = preload("res://scripts/title_card.gd").new()
+	tc.tex = load("res://assets/ui/prologue_title.png")
+	tc.sub = "THE KING'S SEARCH"
+	tc.sub2 = "King Stefan XV rides to Ölland, at the edge of the kingdom"
+	tc.dur = 5.5
+	var tl := CanvasLayer.new()
+	tl.layer = 110                      # over the HUD, under the touch controls
+	tl.offset = Vector2(Game.PX, Game.PY)
+	tl.add_child(tc)
+	add_child(tl)
+	hud.banner_t = 0.0
+	get_tree().create_timer(6.0).timeout.connect(func():
 		if is_instance_valid(hud):
 			hud.dialogue([["Royal Guard", "The horses are ready, Majesty. Ölland lies at the very edge of the kingdom - far to the frontier.", "pl_guard"],
 				["King Stefan XV", "Then we ride. If this Kael is half of what they say, he is worth the road.", "pl_king"]]))
