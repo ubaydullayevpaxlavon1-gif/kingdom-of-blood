@@ -20,6 +20,7 @@ var graze_t := 0.0
 var snort_t := 8.0
 var t := 0.0
 var arrive_fx := 0.0
+var come_t := 0.0
 static var tex := {}
 
 static func sheet(a: String) -> Texture2D:
@@ -52,15 +53,16 @@ func come() -> void:
 	if pl == null:
 		return
 	visible = true
-	if global_position.distance_to(pl.global_position) > 520.0:
+	if global_position.distance_to(pl.global_position) > 320.0:
 		var a := randf() * TAU
+		var mn := _main()
 		for i in 12:
 			var p := pl.global_position + Vector2.from_angle(a + i * 0.5) * 250.0
-			var mn := _main()
 			if mn == null or mn.water_at(p) == 0:
 				global_position = p
 				break
 	state = "come"
+	come_t = 0.0
 
 func set_ridden(on: bool) -> void:
 	state = "ridden" if on else "graze"
@@ -111,21 +113,36 @@ func _physics_process(dt: float) -> void:
 				home = global_position
 				think = 3.0
 		"come":
+			# she runs straight to him and nothing stops her (fences, crates, people): never more than ~4 s
+			come_t += dt
 			if pl:
 				var side := Vector2(-22.0 * (1.0 if pl.face.x >= 0.0 else -1.0), 6.0)
 				target = pl.global_position + side
-				var d := global_position.distance_to(target)
-				spd = 230.0 if d > 90.0 else (90.0 if d > 30.0 else (30.0 if d > 4.0 else 0.0))
-				if d <= 4.0:
+				var dv2 := target - global_position
+				var d := dv2.length()
+				var left := maxf(0.4, 4.0 - come_t)
+				var v2 := maxf(230.0 if d > 60.0 else 70.0, d / left)
+				if d <= 5.0 or come_t > 4.5:
+					global_position = target if come_t > 4.5 else global_position
 					state = "graze"
 					home = global_position
 					think = 4.0
 					arrive_fx = 0.8
+					if OS.has_feature("editor") or OS.get_cmdline_user_args().size() > 0:
+						print("shadowmane arrived after %.2f s" % come_t)
+					velocity = Vector2.ZERO
 					fs = 1.0 if pl.global_position.x >= global_position.x else -1.0
 					Sfx.play("snort")
+				else:
+					velocity = dv2 / d * minf(v2, d / dt)
+					if absf(velocity.x) > 3.0:
+						fs = signf(velocity.x)
+					global_position += velocity * dt
 	graze_t = maxf(0.0, graze_t - dt)
 	arrive_fx = maxf(0.0, arrive_fx - dt)
-	if spd > 0.0:
+	if state == "come":
+		pass
+	elif spd > 0.0:
 		var dv := target - global_position
 		velocity = velocity.move_toward(dv.normalized() * spd, 600.0 * dt)
 		if mn and mn.water_at(global_position + velocity.normalized() * 12.0) >= 2:

@@ -87,8 +87,8 @@ func _make(kind: String) -> AudioStreamWAV:
 ## Designed sound files (assets/audio/sfx) take priority; anything missing falls back to the synth.
 const GAIN := {"step": -16.0, "step_grass": -11.0, "step_dirt": -10.0, "step_stone": -9.0, "step_wood": -9.0, "step_snow": -11.0, "step_sand": -11.0, "step_water": -9.0, "swim": -8.0,
 	"bow": -5.0, "arrow_hit": -6.0, "chest": -3.0, "buy": -6.0, "equip": -7.0, "wraith": -6.0, "ui": -10.0, "swing": -6.0, "hit": -4.0, "coin": -10.0, "dodge": -8.0, "parry_try": -8.0,
-	"you_died": 0.0, "felled": -2.0, "riposte": 0.0, "parry": -1.0, "kindle": -2.0, "rest": -3.0, "lock": -8.0, "unlock": -10.0, "drip": -16.0}
-const NOPITCH := ["you_died", "felled", "souls", "level_up", "level", "rest", "kindle", "travel", "fog", "confirm", "estus", "potion"]
+	"you_died": 0.0, "felled": -2.0, "riposte": 0.0, "parry": -1.0, "kindle": -2.0, "rest": -3.0, "lock": -8.0, "unlock": -10.0, "drip": -16.0, "whistle": 0.0, "whinny": -2.0, "snort": -4.0}
+const NOPITCH := ["whistle", "you_died", "felled", "souls", "level_up", "level", "rest", "kindle", "travel", "fog", "confirm", "estus", "potion"]
 
 func _stream(kind: String) -> AudioStream:
 	if not cache.has(kind):

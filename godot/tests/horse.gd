@@ -15,15 +15,18 @@ func _process(dt: float) -> void:
 	match st:
 		0:
 			Game.flags["prologue"] = 3
-			main.player.global_position = main.uw_gate_pos + Vector2(0, 110)
+			main.player.global_position = main.villages.town.c + Vector2(0, 40)
 			main.player.whistle(main.hud)
 			st = 1; t = 2.5
 		1:
+			if t > 2.75 and not has_meta("w"):
+				set_meta("w", true)
+				_shot("whistle")
 			if t > 3.6:
 				_shot("coming")
 				st = 2; t = 2.5
 		2:
-			if t > 5.0:
+			if t > 2.5 + 4.6:
 				var h = main.player.horse()
 				print("horse arrived: ", h.global_position.distance_to(main.player.global_position) < 36.0, " state ", h.state)
 				_shot("arrived")

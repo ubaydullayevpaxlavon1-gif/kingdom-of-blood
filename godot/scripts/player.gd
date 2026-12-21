@@ -187,7 +187,7 @@ func _physics_process(dt: float) -> void:
 		lantern.shadow_enabled = true
 		lantern.texture_scale = 1.5
 	for k in ["flash", "hurt_t", "dodge_cd", "combo_t", "drink", "lvl_fx", "st_regen_wait", "parry_t", "parry_anim", "riposte_fx", "dodge_atk_t", "lunge_t", "perfect_cd",
-			"knock_t", "parry_ok", "block_hit", "vict_t", "switch_t", "turn_t", "twirl_t", "crouch_t", "slow_t", "root_t", "burn_t", "poison_t", "pull_t"]:
+			"knock_t", "whistle_t", "parry_ok", "block_hit", "vict_t", "switch_t", "turn_t", "twirl_t", "crouch_t", "slow_t", "root_t", "burn_t", "poison_t", "pull_t"]:
 		set(k, maxf(0.0, get(k) - dt))
 	for g in ghosts:
 		g.l -= dt
@@ -214,6 +214,8 @@ func _physics_process(dt: float) -> void:
 		if hop_t > 0.0:
 			_hop_update(dt)
 		return
+	if whistle_t > 0.0:
+		inp = Vector2.ZERO
 	if hop_t > 0.0:
 		_hop_update(dt)
 	if art_t > 0.0:
@@ -493,7 +495,15 @@ const SLASH_FX := {"sword": ["melee/sword-slash", "melee/double-slash", "melee/s
 ## Small hand-made animation layers on top of the sprite sheet.
 func _draw_extra(anim: String, pr: float) -> void:
 	var fs := -1.0 if face.x < 0.0 else 1.0
-	if anim == "drink":
+	if anim == "drink" and whistle_t > 0.0 and drink <= 0.0:
+		# whistling: two fingers raised to the lips
+		var k3 := 1.0 - whistle_t / 0.7
+		var up3 := sin(clampf(k3 * 3.0, 0.0, 1.0) * PI * 0.5) * (1.0 - smoothstep(0.8, 1.0, k3))
+		var hp3 := Vector2(fs * (6.0 - 2.0 * up3), -12.0 - 10.0 * up3)
+		draw_rect(Rect2(hp3 + Vector2(-1, -1), Vector2(3, 3)), Color(0.12, 0.1, 0.1))
+		draw_rect(Rect2(hp3 + Vector2(0, -3), Vector2(1, 2)), Color(0.78, 0.6, 0.5))
+		draw_rect(Rect2(hp3 + Vector2(1, -3), Vector2(1, 2)), Color(0.78, 0.6, 0.5))
+	elif anim == "drink":
 		# Estus: the flask is raised to the lips, tipped, lowered; its ember light flickers on the hood
 		var k := 1.0 - drink / 0.9
 		var up := sin(clampf(k * 1.4, 0.0, 1.0) * PI * 0.5) * (1.0 - smoothstep(0.75, 1.0, k))
@@ -1433,6 +1443,7 @@ var ride_ph := 0.0
 var ride_side := 1.0
 var ride_anim := "idle"
 var hop_t := 0.0             # climbing on / off: a short hop
+var whistle_t := 0.0
 var hop_on := true
 var hop_from := Vector2.ZERO
 var gallop_snd: AudioStreamPlayer
@@ -1458,6 +1469,8 @@ func whistle(hud: Node) -> void:
 		if hud and why != "no": hud.toast(why.to_upper())
 		return
 	Sfx.play("whistle")
+	whistle_t = 0.7          # two fingers to the lips
+	velocity = Vector2.ZERO
 	var h := horse()
 	if h == null and main:
 		h = preload("res://scripts/horse.gd").new()
@@ -1641,7 +1654,7 @@ func _draw() -> void:
 		anim = "wind" if pr < (0.55 if heavy else 0.22) else "strike"
 	elif art_t > 0.0 or lunge_t > 0.0:
 		anim = "strike"
-	elif drink > 0.0:
+	elif drink > 0.0 or whistle_t > 0.0:
 		anim = "drink"
 	elif main and main.hud and main.hud.fire != null:
 		anim = "kneel"       # resting at a bonfire: down on one knee, sword planted
@@ -1684,6 +1697,14 @@ func _draw() -> void:
 				var st := off + back * (6.0 + float(i % 2) * 4.0)
 				var c := Color(0.85, 0.82, 0.78, 0.55) if i % 2 == 0 else Color(0.6, 0.1, 0.1, 0.5)
 				draw_line(st.round(), (st + back * ln).round(), c, 1.0)
+	if whistle_t > 0.0:
+		# the whistle carrying out over the land
+		var wk := 1.0 - whistle_t / 0.7
+		for i in 3:
+			var r := 6.0 + (wk * 30.0 + i * 8.0)
+			var a := clampf(1.0 - (wk + i * 0.2), 0.0, 1.0)
+			draw_arc(Vector2(4.0 * (1.0 if face.x >= 0.0 else -1.0), -24), r, -0.9, 0.9, 10, Color(1.0, 0.95, 0.8, 0.9 * a), 1.0)
+			draw_arc(Vector2(-4.0 * (1.0 if face.x >= 0.0 else -1.0), -24), r, PI - 0.9, PI + 0.9, 10, Color(1.0, 0.95, 0.8, 0.9 * a), 1.0)
 	if dead or dodge > 0.0 or knock_t > 0.0:
 		return
 	# aim chevron: shows where the weapon will strike
