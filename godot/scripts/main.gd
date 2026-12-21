@@ -978,6 +978,7 @@ func enter_underworld() -> void:
 	Sfx.play("door")
 	Sfx.play("fog")
 	lock = null
+	fade_mode = "dither"
 	_fade(func():
 		mine_from = uw_gate_pos + Vector2(0, 26)
 		var cam0: Camera2D = player.get_node("Cam")
@@ -3418,14 +3419,56 @@ func world_pos() -> Vector2:
 		return mine_from
 	return player.global_position
 
-func _fade(cb: Callable) -> void:
+var trans_layer: CanvasLayer
+var trans_rect: ColorRect
+const TRANS_MODES := {"iris": 0, "dither": 1, "diamond": 2}
+
+## Room transitions in pixel-art style: an iris closing on Kael for doors, a Bayer dither for going
+## under the earth, diamonds in a diagonal wave for travel. Kael holds still while the screen is shut.
+var fade_mode := ""
+func _fade(cb: Callable, mode := "") -> void:
+	if mode == "":
+		mode = fade_mode if fade_mode != "" else "diamond"
+	fade_mode = ""
+	if trans_layer == null:
+		trans_layer = CanvasLayer.new()
+		trans_layer.layer = 118
+		add_child(trans_layer)
+		trans_rect = ColorRect.new()
+		trans_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var sm := ShaderMaterial.new()
+		sm.shader = preload("res://shaders/transition.gdshader")
+		trans_rect.material = sm
+		trans_layer.add_child(trans_rect)
+	var vs := get_viewport().get_visible_rect().size
+	trans_rect.position = Vector2.ZERO
+	trans_rect.size = vs
+	var m: ShaderMaterial = trans_rect.material
+	m.set_shader_parameter("scr", vs)
+	m.set_shader_parameter("mode", int(TRANS_MODES.get(mode, 2)))
+	var aim := func():
+		if is_instance_valid(player):
+			var sp: Vector2 = player.get_global_transform_with_canvas().origin + Vector2(0, -10)
+			m.set_shader_parameter("center", sp / vs)
+	aim.call()
+	trans_rect.visible = true
+	if is_instance_valid(player):
+		player.set_physics_process(false)
 	var tw := create_tween()
-	tw.tween_method(func(v: float): (post.material as ShaderMaterial).set_shader_parameter("black", v), 0.0, 1.0, 0.25)
+	tw.tween_method(func(v: float): m.set_shader_parameter("p", v), 0.0, 1.0, 0.32 if mode != "dither" else 0.4)
+	tw.tween_interval(0.06)
 	tw.tween_callback(cb)
-	tw.tween_method(func(v: float): (post.material as ShaderMaterial).set_shader_parameter("black", v), 1.0, 0.0, 0.3)
+	tw.tween_callback(aim)
+	tw.tween_interval(0.08)
+	tw.tween_method(func(v: float): m.set_shader_parameter("p", v), 1.0, 0.0, 0.36 if mode != "dither" else 0.45)
+	tw.tween_callback(func():
+		trans_rect.visible = false
+		if is_instance_valid(player):
+			player.set_physics_process(true))
 
 func _enter_house(h: Node) -> void:
 	Sfx.play("door")
+	fade_mode = "iris"
 	_fade(func():
 		var home := _is_home(h)
 		var room = preload("res://scripts/home.gd").new() if home else preload("res://scripts/interior.gd").new()
@@ -3469,6 +3512,7 @@ func _leave_house() -> void:
 		return
 	leaving_house = true
 	Sfx.play("door")
+	fade_mode = "iris"
 	_fade(func():
 		inside.queue_free()
 		inside = null
@@ -3693,6 +3737,7 @@ func respawn() -> void:
 	if int(Game.flags.get("m1", 0)) in [2, 3, 4]:
 		Game.flags["m1"] = 1
 		Game.quest_changed.emit()
+	fade_mode = "diamond"
 	_fade(func():
 		if mine:
 			mine.queue_free()
@@ -3802,6 +3847,7 @@ func _best_target() -> Node:
 	return best
 
 func travel_to(id: String) -> void:
+	fade_mode = "diamond"
 	_fade(func():
 		player.global_position = fire_pos(id)
 		player.velocity = Vector2.ZERO
@@ -3869,6 +3915,7 @@ func _mine_entrances() -> void:
 func enter_mine(i: int, depth: int) -> void:
 	Sfx.play("door")
 	lock = null
+	fade_mode = "dither"
 	_fade(func():
 		if mine:
 			mine.queue_free()
@@ -3901,6 +3948,7 @@ func leave_mine() -> void:
 	if uw_out >= 0 and not uw_won:
 		Game.flags["m1"] = 1
 		Game.quest_changed.emit()
+	fade_mode = "dither"
 	_fade(func():
 		if uw_won:
 			mine_from = uw_gate_pos + Vector2(64, 40)
@@ -4417,6 +4465,7 @@ func enter_dungeon(sp: Array) -> void:
 	Sfx.play("door")
 	Sfx.play("fog")
 	lock = null
+	fade_mode = "dither"
 	_fade(func():
 		mine_from = sp[3] + Vector2(0, 18)
 		var cam0: Camera2D = player.get_node("Cam")

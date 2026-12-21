@@ -1543,6 +1543,12 @@ func _draw() -> void:
 					if combo == 2: rim = Color("8a1c1c")
 					if heavy: rim = Color("a3221e")
 					var R := 26.0 if heavy else 22.0
+					if combo == 2 or heavy:
+						# the finisher: a wide blood-red crescent flung out past the blade, like a hand-drawn smear
+						var k := clampf(life * 1.4, 0.0, 1.0)
+						_crescent(hand, from - 0.25, to + 0.25, R + 11.0, 8.0, Color(0.32, 0.02, 0.05, 0.85 * k))
+						_crescent(hand, from - 0.15, to + 0.15, R + 8.0, 5.0, Color(0.75, 0.06, 0.1, 0.95 * k))
+						_crescent(hand, from, to, R + 5.0, 2.0, Color(1.0, 0.45, 0.4, k))
 					_crescent(hand, from, to, R + 2.0, 9.0 if heavy else 7.0, rim)
 					_crescent(hand, from, to, R, 5.0 if heavy else 4.0, Color("d9d4cb"))
 			else:

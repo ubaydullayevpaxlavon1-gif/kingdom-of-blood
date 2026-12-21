@@ -297,8 +297,50 @@ func setup(k: String, pos: Vector2, s: int, st := "town") -> void:
 var kb_glow: Sprite2D = null
 var kb_lt: Array = []
 
+## Barrels and crates can be shoved about and smashed (see prop_knock.gd).
+var dead := false
+var rad := 7.0
+var riposte := 0.0
+var bhp := 3
+func height() -> float:
+	return 12.0
+var knock: Node = null
+
+func take_hit(_d: float, dir: Vector2, crit := false, pz := 1.0, _dot := false) -> void:
+	if dead or knock == null:
+		return
+	var mn := get_tree().get_first_node_in_group("main")
+	bhp -= 2 if (crit or pz >= 2.5) else 1
+	knock.kick(dir.normalized() * (150.0 if kind == "barrel" else 75.0) * (1.4 if pz >= 2.5 else 1.0))
+	Sfx.play("block")
+	if mn:
+		mn.dust(global_position + Vector2(0, -4), 4)
+		mn.shake(1.0)
+	if bhp > 0:
+		return
+	dead = true
+	Sfx.play("hit")
+	Sfx.play("door")
+	if mn:
+		var d = preload("res://scripts/prop_debris.gd").new()
+		d.position = global_position
+		d.setup(kind == "barrel", dir.normalized())
+		mn.fx.add_child(d)
+		mn.dust(global_position, 12)
+		mn.shake(2.5)
+		if randf() < 0.5:
+			for i in 2 + randi() % 3:
+				mn.loot.append({"k": "gold", "n": 3 + randi() % 7, "p": global_position + Vector2(randf_range(-8, 8), randf_range(-3, 6)), "t": 0.0})
+		if randf() < 0.16:
+			mn.loot.append({"k": "item", "id": ["herb", "bread", "iron", "herb"][randi() % 4], "p": global_position, "t": 0.0})
+	queue_free()
+
 func _ready() -> void:
 	add_to_group("prop")
+	if kind in ["barrel", "crate"]:
+		add_to_group("breakable")
+		knock = preload("res://scripts/prop_knock.gd").new()
+		add_child(knock)
 	if KB.has(kind):
 		_kb_ready()
 		return
