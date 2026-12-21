@@ -1664,17 +1664,22 @@ func _draw_ride() -> void:
 	# the instant a rider's weight lands she dips a pixel
 	var dip := Vector2(0, 1) if (hop_on and hop_t > 0.0 and hop_t < 0.08) else Vector2.ZERO
 	var vw := ride_view if hop_t <= 0.0 else "e"
+	if vw == "e" and hop_t <= 0.0:
+		# side on: the painted rider-and-horse frames (Kael sits, bobs, leans into the gallop)
+		var fr2 := f % 4 if ride_anim == "idle" else f % 6
+		if HorseS.draw_rider(self, ride_anim, fr2, ride_side, dip, Color(1, 1, 1) if flash <= 0.0 else Color(2, 2, 2)):
+			return
 	if vw != "e" and HorseS.sheet(("gallop_" if ride_anim == "gallop" else "walk_") + vw) != null:
 		var b2 := 0.0
 		if ride_anim == "gallop": b2 = [0.0, -1.0, -2.0, -1.0, 0.0, 1.0][f % 6]
 		elif ride_anim == "walk": b2 = [0.0, -1.0, 0.0, 0.0, -1.0, 0.0][f % 6]
 		if vw == "s":
 			# riding toward the camera: her head and neck are in front of Kael
-			HeroArt.draw(self, Vector2(0, -30 + b2), 1.0, {"face": Vector2(0, 1), "zone": _zone(), "t": t, "flash": flash > 0.0})
+			HeroArt.draw(self, Vector2(0, -30 + b2), 1.0, {"face": Vector2(0, 1), "zone": _zone(), "t": t, "flash": flash > 0.0, "sq": 1.0 - 0.05 * absf(b2) / 2.0})
 			HorseS.draw_horse(self, ride_anim, f, ride_side, dip, Color(1, 1, 1), "s")
 		else:
 			HorseS.draw_horse(self, ride_anim, f, ride_side, dip, Color(1, 1, 1), "n")
-			HeroArt.draw(self, Vector2(0, -35 + b2), 1.0, {"face": Vector2(0, -1), "zone": _zone(), "t": t, "flash": flash > 0.0})
+			HeroArt.draw(self, Vector2(0, -35 + b2), 1.0, {"face": Vector2(0, -1), "zone": _zone(), "t": t, "flash": flash > 0.0, "sq": 1.0 - 0.05 * absf(b2) / 2.0})
 		return
 	HorseS.draw_horse(self, ride_anim, f, ride_side, dip, Color(1, 1, 1))
 	var bob := 0.0

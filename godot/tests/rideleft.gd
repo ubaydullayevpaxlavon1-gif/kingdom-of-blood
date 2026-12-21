@@ -22,6 +22,7 @@ func _process(dt: float) -> void:
 		2:
 			if t > 3.5:
 				Input.action_press("left")
+				Input.action_press("dodge")
 				st = 3; t = 2.5
 		3:
 			if t > 3.3:
@@ -29,6 +30,7 @@ func _process(dt: float) -> void:
 				print("riding ", main.player.riding, " side ", main.player.ride_side, " horse visible ", h.visible, " horse-player ", h.global_position - main.player.global_position, " pm ", h.process_mode)
 				_shot("left")
 				Input.action_release("left")
+				Input.action_release("dodge")
 				st = 4; t = 2.5
 		4:
 			if t > 4.0:

@@ -6,11 +6,27 @@ extends CharacterBody2D
 ## player draws her under him.
 
 const SHEETS := {"idle": "sm_idle", "walk": "sm_walk", "gallop": "sm_gallop",
+	"kr_idle": "kr_idle", "kr_walk": "kr_walk", "kr_gallop": "kr_gallop",
 	"walk_s": "sm_walk_s", "gallop_s": "sm_gallop_s", "walk_n": "sm_walk_n", "gallop_n": "sm_gallop_n"}
 const FW := 72
 const FH := 44
 const FBW := 44            # front / back frames
 const FBH := 48
+const KRH := 60            # Kael riding her, side view (painted together)
+
+## Kael in the saddle, side view: horse and rider drawn as one painted frame.
+static func draw_rider(ci: CanvasItem, a: String, f: int, side: float, off: Vector2, mod: Color) -> bool:
+	var tx := sheet("kr_" + a)
+	if tx == null:
+		return false
+	var src := Rect2(f * FW, 0, FW, KRH)
+	if side < 0.0:
+		ci.draw_set_transform(Vector2(off.x, 0), 0.0, Vector2(-1, 1))
+		ci.draw_texture_rect_region(tx, Rect2(-FW / 2.0, off.y - KRH + 1, FW, KRH), src, mod)
+		ci.draw_set_transform(Vector2.ZERO)
+	else:
+		ci.draw_texture_rect_region(tx, Rect2(off.x - FW / 2.0, off.y - KRH + 1, FW, KRH), src, mod)
+	return true
 
 var state := "graze"        # graze · wander · come · flee · ridden
 var anim := "idle"

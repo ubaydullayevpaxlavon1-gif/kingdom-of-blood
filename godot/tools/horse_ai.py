@@ -29,12 +29,16 @@ def bands_of(mask, min_h=60):
 
 
 def cut(src, names, scale, cw, ch):
-    im = np.array(Image.open(src).convert("RGB")).astype(np.int32)
+    raw = np.array(Image.open(src).convert("RGBA")).astype(np.int32)
+    im = raw[..., :3]
+    has_alpha = raw[..., 3].min() < 10
     bg = np.median(np.concatenate([im[:4].reshape(-1, 3), im[-4:].reshape(-1, 3), im[:, :4].reshape(-1, 3)]), axis=0)
     d = np.abs(im - bg).sum(2)
     mx, mn = im.max(2), im.min(2)
     sat = mx - mn
     mask = (d > 34) & ~((sat < 12) & (mx > 95))
+    if has_alpha:
+        mask = raw[..., 3] > 128
     mask = nd.binary_opening(mask, iterations=1)
     bands = bands_of(mask)
     assert len(bands) == len(names), (src, bands)
@@ -103,4 +107,6 @@ cut("assets/hero/src/shadowmane_sheet.png", ["sm_idle", "sm_walk", "sm_gallop"],
 import os
 if os.path.exists("assets/hero/src/shadowmane_fb.png"):
     cut("assets/hero/src/shadowmane_fb.png", ["sm_walk_s", "sm_gallop_s", "sm_walk_n", "sm_gallop_n"], 0.25, 44, 48)
+if os.path.exists("assets/hero/src/kael_riding.png"):
+    cut("assets/hero/src/kael_riding.png", ["kr_idle", "kr_walk", "kr_gallop"], 0.25, 72, 60)
 json.dump(OUT, open("assets/hero/sm.json", "w"))
