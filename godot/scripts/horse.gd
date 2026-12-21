@@ -217,7 +217,10 @@ static func draw_horse(ci: CanvasItem, a: String, f: int, side: float, off: Vect
 			return
 	var tx := sheet(a)
 	var src := Rect2(f * FW, 0, FW, FH)
-	var dst := Rect2(off.x - FW / 2.0, off.y - FH + 1, FW, FH)
+	# facing left: mirror around her own centre (a negative-width rect would shift her a whole frame over)
 	if side < 0.0:
-		dst = Rect2(off.x + FW / 2.0, off.y - FH + 1, -FW, FH)
-	ci.draw_texture_rect_region(tx, dst, src, mod)
+		ci.draw_set_transform(Vector2(off.x, 0), 0.0, Vector2(-1, 1))
+		ci.draw_texture_rect_region(tx, Rect2(-FW / 2.0, off.y - FH + 1, FW, FH), src, mod)
+		ci.draw_set_transform(Vector2.ZERO)
+	else:
+		ci.draw_texture_rect_region(tx, Rect2(off.x - FW / 2.0, off.y - FH + 1, FW, FH), src, mod)
