@@ -32,7 +32,8 @@ const BTN := [
 	["bag", Vector2(234, 11), 9.0, KEY_I, "tap"],
 	["journal", Vector2(258, 11), 9.0, KEY_N, "tap"],
 	["swap", Vector2(282, 11), 9.0, KEY_1, "tap"],
-	["mount", Vector2(306, 11), 9.0, KEY_H, "tap"]]
+	["mount", Vector2(306, 11), 9.0, KEY_H, "tap"],
+	["whistle", Vector2(330, 11), 9.0, KEY_G, "tap"]]
 const MENU_BTN := [
 	["ok", Vector2(440, 232), 17.0, KEY_E, "tap"],
 	["back", Vector2(398, 248), 12.0, KEY_ESCAPE, "tap"]]
@@ -555,6 +556,12 @@ func _icon(c: Node2D, id: String, p: Vector2, r: float, col: Color) -> void:
 			for j in 4:
 				c.draw_rect(Rect2(p + Vector2(-5 + j * 2.6, -8 + absf(j - 1.5)) * s, Vector2(1.8, 7) * s), col)
 			c.draw_rect(Rect2(p + Vector2(5, -2) * s, Vector2(3, 2) * s), col)
+		"whistle":
+			# a call: sound waves from a point
+			var q5 := 1.4 * s
+			c.draw_circle(p + Vector2(-3, 0) * q5, 1.6 * q5, col)
+			for j in 2:
+				c.draw_arc(p + Vector2(-3, 0) * q5, (3.5 + j * 3.0) * q5, -0.8, 0.8, 6, col, 1.0)
 		"mount":
 			# a horseshoe
 			var q4 := 1.4 * s

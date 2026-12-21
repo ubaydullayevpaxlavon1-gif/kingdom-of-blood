@@ -1,4 +1,5 @@
 extends Node
+## Shadowmane: whistle (G) -> she gallops in; H to mount; ride, gallop; H to dismount -> she stays and grazes.
 var main: Node
 var t := 0.0
 var st := 0
@@ -14,49 +15,59 @@ func _process(dt: float) -> void:
 	match st:
 		0:
 			Game.flags["prologue"] = 3
-			p0 = main.player.global_position
-			_hold("right", true)
+			main.player.global_position = main.uw_gate_pos + Vector2(0, 110)
+			main.player.whistle(main.hud)
 			st = 1; t = 2.5
 		1:
-			if t > 4.5:
-				_hold("right", false)
-				var walk: float = main.player.global_position.distance_to(p0)
-				print("walk 2s: ", int(walk))
-				main.player.call_horse(main.hud)
-				print("riding: ", main.player.riding)
+			if t > 3.6:
+				_shot("coming")
 				st = 2; t = 2.5
 		2:
-			if t > 3.2:
-				_shot("call")
-				p0 = main.player.global_position
-				_hold("left", true)
+			if t > 5.0:
+				var h = main.player.horse()
+				print("horse arrived: ", h.global_position.distance_to(main.player.global_position) < 36.0, " state ", h.state)
+				_shot("arrived")
+				main.player.try_mount(main.hud)
 				st = 3; t = 2.5
 		3:
-			if t > 4.5:
-				_hold("left", false)
-				print("ride 2s: ", int(main.player.global_position.distance_to(p0)))
-				_shot("side")
-				_hold("down", true)
+			if t > 2.7:
+				_shot("hop")
+			if t > 3.2:
+				print("riding: ", main.player.riding)
+				p0 = main.player.global_position
+				_hold("right", true)
 				st = 4; t = 2.5
 		4:
-			if t > 3.3:
-				_shot("down")
-				_hold("down", false)
-				_hold("up", true)
-				st = 5; t = 2.5
-		5:
-			if t > 3.3:
-				_shot("up")
-				_hold("up", false)
-				_hold("right", true)
+			if t > 4.5:
+				print("ride 2s: ", int(main.player.global_position.distance_to(p0)))
+				_shot("walk")
 				_hold("dodge", true)
 				p0 = main.player.global_position
+				st = 5; t = 2.5
+		5:
+			if t > 4.5:
+				print("gallop 2s: ", int(main.player.global_position.distance_to(p0)), " anim ", main.player.ride_anim)
+				_shot("gallop")
+				_hold("dodge", false); _hold("right", false)
 				st = 6; t = 2.5
 		6:
-			if t > 4.5:
-				_hold("right", false); _hold("dodge", false)
-				print("gallop 2s: ", int(main.player.global_position.distance_to(p0)), " stamina ", int(Game.st))
-				_shot("gallop")
-				main.player.dismount()
+			if t > 3.5:
+				main.player.try_mount(main.hud)
 				print("riding after H: ", main.player.riding)
+				_hold("left", true)
+				st = 7; t = 2.5
+		7:
+			if t > 3.5:
+				_hold("left", false)
+				var h = main.player.horse()
+				print("horse stayed behind: ", h.global_position.distance_to(main.player.global_position) > 60.0, " state ", h.state)
+				_shot("left")
+				st = 8; t = 2.5
+		8:
+			if t > 6.0:
+				main.player.global_position = main.player.horse().global_position + Vector2(30, 20)
+				st = 9; t = 2.5
+		9:
+			if t > 3.0:
+				_shot("graze")
 				get_tree().quit()

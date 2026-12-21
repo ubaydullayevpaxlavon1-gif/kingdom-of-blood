@@ -275,7 +275,7 @@ func _ready() -> void:
 func _inputs() -> void:
 	var keys := {"up": [KEY_W, KEY_UP], "down": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT],
 		"attack": [KEY_J], "dodge": [KEY_SPACE], "interact": [KEY_E], "restart": [KEY_R], "potion": [KEY_Q],
-		"pause": [KEY_ESCAPE], "confirm": [KEY_ENTER], "block": [KEY_K], "map": [KEY_M, KEY_TAB], "lock": [KEY_F], "heavy": [KEY_L], "art": [KEY_C, KEY_U], "blood": [KEY_V, KEY_X], "journal": [KEY_N], "mount": [KEY_H]}
+		"pause": [KEY_ESCAPE], "confirm": [KEY_ENTER], "block": [KEY_K], "map": [KEY_M, KEY_TAB], "lock": [KEY_F], "heavy": [KEY_L], "art": [KEY_C, KEY_U], "blood": [KEY_V, KEY_X], "journal": [KEY_N], "mount": [KEY_H], "whistle": [KEY_G]}
 	for a in keys:
 		if InputMap.has_action(a):
 			continue
@@ -966,8 +966,8 @@ func _m1_begin() -> void:
 		if is_instance_valid(companion):
 			companion.say("At your side, Sir Kael. The trackers marked the hole on your map.")
 			companion.bubble_t = 3.5
-		hud.toast("THE CROWN'S STABLES GIVE YOU SHADOWMANE - PRESS H TO RIDE")
-		hud.hint("horse", "SHADOWMANE", "H calls your warhorse wherever the sky is open, H again gets you down. Hold Space to gallop flat out (it burns stamina). Drawing your weapon, going indoors or underground also puts you on foot."))
+		hud.toast("THE CROWN'S STABLES GIVE YOU SHADOWMANE - PRESS G TO WHISTLE")
+		hud.hint("horse", "SHADOWMANE", "G whistles for your warhorse; she gallops to you from wherever she is. H beside her to ride, H again to climb down - she stays and grazes where you leave her. Shift: gallop (burns stamina). Drawing your weapon or going indoors also puts you on foot."))
 
 func _m1_companion() -> void:
 	if is_instance_valid(companion):
@@ -3209,6 +3209,11 @@ func _process(dt: float) -> void:
 			hud.prompt("The shaft has fallen in", uw_gate_pos + Vector2(0, -70))
 		else:
 			hud.prompt("A goblin hole · something stirs below", uw_gate_pos + Vector2(0, -70))
+	# Shadowmane standing nearby: offer the saddle
+	if not inside and not mine and not hud.talking and not player.dead and not player.riding:
+		var hs = get_tree().get_first_node_in_group("horse")
+		if hs and hs.visible and hs.global_position.distance_to(player.global_position) < 36.0:
+			hud.prompt("[H]  Ride Shadowmane", hs.global_position + Vector2(0, -52))
 	var dg_prompt: Array = []
 	if mine and mine.has_method("prompt") and not hud.talking and not player.dead:
 		dg_prompt = mine.prompt(player.global_position)

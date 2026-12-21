@@ -204,14 +204,18 @@ func _physics_process(dt: float) -> void:
 	if hud and hud.blocking():
 		inp = Vector2.ZERO
 	last_inp = inp
-	if Input.is_action_just_pressed("mount") and not (hud and hud.blocking()):
-		if riding:
-			dismount()
-		else:
-			call_horse(hud)
+	if not (hud and hud.blocking()):
+		if Input.is_action_just_pressed("mount"):
+			try_mount(hud)
+		elif Input.is_action_just_pressed("whistle"):
+			whistle(hud)
 	if riding:
 		_ride(dt, inp, hud)
+		if hop_t > 0.0:
+			_hop_update(dt)
 		return
+	if hop_t > 0.0:
+		_hop_update(dt)
 	if art_t > 0.0:
 		_art_update(dt)
 	elif knock_t > 0.0:
@@ -240,6 +244,11 @@ func _physics_process(dt: float) -> void:
 		var sp := SPEED * (0.3 if swing > 0.0 else (0.5 if drink > 0.0 or Input.is_action_pressed("block") else (0.78 if locked else 1.0)))
 		if swimming:
 			sp = SPEED * (0.5 if water == 1 else 0.42)
+		# Shift while moving: run (burns stamina)
+		if Input.is_key_pressed(KEY_SHIFT) and not swimming and swing <= 0.0 and inp.length() > 0.1 and not locked and Game.st > 2.0 and drink <= 0.0:
+			sp *= 1.55
+			Game.st = maxf(0.0, Game.st - 12.0 * dt)
+			st_regen_wait = 0.35
 		if slow_t > 0.0:
 			sp *= slow_k
 		if root_t > 0.0:
@@ -760,7 +769,7 @@ func _swim_update(dt: float) -> void:
 			if Game.hp <= 0.0:
 				Game.hp = 0.0
 				dead = true
-				riding = false
+				if riding: dismount(true)
 				died.emit()
 	# wake ripples behind a moving swimmer
 	wake_t -= dt
@@ -1318,7 +1327,7 @@ func take_hit(d: float, from: Vector2, attacker: Node = null, unblockable := fal
 	if Game.hp <= 0.0:
 		Game.hp = 0.0
 		dead = true
-		riding = false
+		if riding: dismount(true)
 		died.emit()
 
 ## Status from a foe's move: "slow" (webbed), "frost" (chilled), "root", "burn", "poison", "pull".
@@ -1416,140 +1425,174 @@ func revive(pos: Vector2) -> void:
 	queue_redraw()
 
 # ---------------------------------------------------------------- SHADOWMANE, the warhorse
-## H calls her out of a swirl of red smoke wherever the sky is open; H again (or drawing steel) gets Kael
-## down. She runs at better than twice his pace, flat out while Space is held (that burns stamina).
+## G whistles for her: she gallops over from wherever she was left. H next to her climbs into the saddle,
+## H on her back climbs down and leaves her to graze where she stands. Shift: gallop (burns stamina).
+## Drawing steel, going indoors or underground also puts Kael on foot.
 var riding := false
 var ride_ph := 0.0
-var ride_fx := 0.0
-var ride_step := 0
 var ride_side := 1.0
-static var horse_tex := {}
+var ride_anim := "idle"
+var hop_t := 0.0             # climbing on / off: a short hop
+var hop_on := true
+var hop_from := Vector2.ZERO
+var gallop_snd: AudioStreamPlayer
+const HOP := 0.32
+
+func horse() -> Node:
+	return get_tree().get_first_node_in_group("horse")
 
 func can_ride() -> String:
 	if main == null:
 		return "no"
 	if int(Game.flags.get("prologue", 3)) in [1, 2]:
-		return "Not yet - you have no horse of your own"
+		return "You have no horse of your own yet"
 	if main.inside or main.mine:
-		return "Your horse cannot come here"
+		return "Your horse cannot hear you here"
 	if swimming or dead:
-		return "Not here"
+		return "no"
 	return ""
 
-func call_horse(hud: Node) -> void:
+func whistle(hud: Node) -> void:
 	var why := can_ride()
 	if why != "":
 		if hud and why != "no": hud.toast(why.to_upper())
 		return
-	riding = true
-	ride_fx = 0.6
-	swing = 0.0
-	dodge = 0.0
-	Sfx.play("whinny")
-	if main:
-		main.dust(global_position, 14)
-		main.sparks(global_position + Vector2(0, -16), 8)
+	Sfx.play("whistle")
+	var h := horse()
+	if h == null and main:
+		h = preload("res://scripts/horse.gd").new()
+		main.ents.add_child(h)
+		h.global_position = global_position + Vector2(260, 0)
+	get_tree().create_timer(0.5).timeout.connect(func():
+		if is_instance_valid(h):
+			h.come()
+			Sfx.play("whinny"))
 	if hud:
-		hud.hint("horse", "SHADOWMANE", "H calls your warhorse wherever the sky is open, H again gets you down. Hold Space to gallop flat out (it burns stamina). Drawing your weapon, going indoors or underground also puts you on foot.")
+		hud.hint("horse", "SHADOWMANE", "G whistles for your warhorse; she gallops to you from wherever she is. H beside her to ride, H again to climb down - she stays and grazes where you leave her. Shift: gallop (burns stamina). Drawing your weapon or going indoors also puts you on foot.")
+
+func try_mount(hud: Node) -> void:
+	if riding:
+		dismount()
+		return
+	var why := can_ride()
+	var h := horse()
+	if why != "" or h == null or not h.visible or h.global_position.distance_to(global_position) > 36.0:
+		if hud:
+			hud.toast(why.to_upper() if why not in ["", "no"] else "SHADOWMANE IS NOT HERE - PRESS G TO WHISTLE")
+		return
+	# climb up
+	hop_on = true
+	hop_t = HOP
+	hop_from = global_position
+	ride_side = h.fs
+	global_position = h.global_position
+	h.set_ridden(true)
+	riding = true
+	swing = 0.0
+	velocity = Vector2.ZERO
+	Sfx.play("dodge")
 
 func dismount(quiet := false) -> void:
 	if not riding:
 		return
 	riding = false
-	velocity = velocity * 0.3
+	var h := horse()
+	if h:
+		h.set_ridden(false)
+		h.global_position = global_position
+		h.fs = ride_side
+	if gallop_snd:
+		gallop_snd.stop()
+	var side := Vector2(0, 14)
+	if main and main.water_at(global_position + side) > 0:
+		side = Vector2(0, -6)
 	if not quiet:
+		hop_on = false
+		hop_t = HOP
+		hop_from = global_position
 		Sfx.play("dodge")
-		if main:
-			main.dust(global_position, 10)
+	global_position += side
+	velocity = Vector2.ZERO
+
+func _gallop_snd(on: bool, k: float) -> void:
+	if gallop_snd == null:
+		gallop_snd = AudioStreamPlayer.new()
+		var st: AudioStreamWAV = load("res://assets/audio/sfx/gallop_loop.wav")
+		st = st.duplicate()
+		st.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		st.loop_end = int(st.data.size() / 2)
+		gallop_snd.stream = st
+		gallop_snd.bus = "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"
+		add_child(gallop_snd)
+	if on:
+		gallop_snd.volume_db = linear_to_db(clampf(k, 0.05, 1.0)) - 6.0
+		gallop_snd.pitch_scale = 0.85 + 0.3 * k
+		if not gallop_snd.playing:
+			gallop_snd.play()
+	elif gallop_snd.playing:
+		gallop_snd.stop()
 
 func _ride(dt: float, inp: Vector2, hud: Node) -> void:
-	ride_fx = maxf(0.0, ride_fx - dt)
 	if swimming or main.inside or main.mine:
 		dismount(true)
+		return
+	if hop_t > 0.0:
+		velocity = Vector2.ZERO
+		queue_redraw()
 		return
 	if not (hud and hud.blocking()) and (_atk_pressed() or Input.is_action_just_pressed("block") or Input.is_action_just_pressed("art")):
 		dismount()
 		return
-	var sprint: bool = Input.is_action_pressed("dodge") and Game.st > 1.0 and inp.length() > 0.1
-	var sp := 240.0 if sprint else 165.0
+	var sprint: bool = (Input.is_key_pressed(KEY_SHIFT) or Input.is_action_pressed("dodge") or (TouchUI.active and inp.length() > 0.92)) and Game.st > 1.0 and inp.length() > 0.1
+	var sp := 250.0 if sprint else 150.0
 	if sprint:
-		Game.st = maxf(0.0, Game.st - 16.0 * dt)
+		Game.st = maxf(0.0, Game.st - 14.0 * dt)
 		st_regen_wait = 0.4
 	if slow_t > 0.0:
 		sp *= slow_k
 	if inp.length() > 0.1:
 		face = inp.normalized()
+		if absf(inp.x) > 0.2:
+			ride_side = signf(inp.x)
 	var want := inp * sp
-	velocity = velocity.move_toward(want, (420.0 if want.length() >= velocity.length() else 520.0) * dt)
-	# she will not wade into deep water
-	if main.water_at(global_position + velocity.normalized() * 14.0) >= 2:
+	velocity = velocity.move_toward(want, (380.0 if want.length() >= velocity.length() else 480.0) * dt)
+	if main.water_at(global_position + velocity.normalized() * 16.0) >= 2:
 		velocity = Vector2.ZERO
-	moving = velocity.length() > 6.0
-	if moving:
-		var p0 := ride_ph
-		ride_ph += dt * (6.0 + velocity.length() * 0.045)
-		if int(p0 * 2.0 / PI) != int(ride_ph * 2.0 / PI):
-			ride_step += 1
-			Sfx.play("hoof")
-			if ride_step % 2 == 0:
-				main.dust(global_position + Vector2(randf_range(-6, 6), 1), 3 if sprint else 2)
-	else:
-		ride_ph = 0.0
+	var v := velocity.length()
+	moving = v > 6.0
+	ride_anim = "gallop" if v > 165.0 else ("walk" if v > 6.0 else "idle")
+	ride_ph += dt * (14.0 if ride_anim == "gallop" else (8.0 * clampf(v / 90.0, 0.7, 1.6) if ride_anim == "walk" else 3.0))
+	_gallop_snd(ride_anim == "gallop" or (ride_anim == "walk" and v > 90.0), clampf(v / 250.0, 0.2, 1.0))
+	if ride_anim == "walk" and v <= 90.0 and int(ride_ph) != int(ride_ph - dt * 8.0) and int(ride_ph) % 2 == 0:
+		Sfx.play("hoof")
+	if ride_anim == "gallop" and int(ride_ph) % 2 == 0:
+		main.dust(global_position + Vector2(-ride_side * 12.0, 1), 1)
 	move_and_slide()
 	queue_redraw()
 
-func _horse(n: String) -> Texture2D:
-	if not horse_tex.has(n):
-		horse_tex[n] = load("res://assets/hero/%s.png" % n)
-	return horse_tex[n]
+func _hop_update(dt: float) -> void:
+	hop_t = maxf(0.0, hop_t - dt)
+	queue_redraw()
 
 func _draw_ride() -> void:
-	var fr := 0 if not moving else 1 + int(ride_ph * 2.0 / PI) % 4
-	# she is always seen side-on (reads far better than end-on at this size); going straight up or down
-	# she keeps the side she last faced
-	var view := "e"
-	if absf(face.x) > 0.2:
-		ride_side = -1.0 if face.x < 0.0 else 1.0
-	var fx := ride_side < 0.0
-	# ground shadow
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.3))
-	draw_circle(Vector2.ZERO, 22.0 if view == "e" else 13.0, Color(0, 0, 0, 0.35))
+	var f := int(ride_ph) % (4 if ride_anim == "idle" else 6)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.28))
+	draw_circle(Vector2.ZERO, 20.0, Color(0, 0, 0, 0.32))
 	draw_set_transform(Vector2.ZERO)
-	var glow := Color(1, 1, 1, 1)
-	if ride_fx > 0.0:
-		glow = Color(1.0, 0.4 + 0.6 * (1.0 - ride_fx / 0.6), 0.4 + 0.6 * (1.0 - ride_fx / 0.6), 1.0 - ride_fx * 0.8)
-	var bob := float([0, -1, -2, 0, 1][fr]) * 2.0
-	match view:
-		"e":
-			var tx := _horse("horse_e")
-			var fw := tx.get_width() / 5.0
-			var src := Rect2(fw * fr, 0, fw, tx.get_height())
-			var dst := Rect2(-fw / 2.0, -tx.get_height() + 2, fw, tx.get_height())
-			if fx:
-				dst = Rect2(fw / 2.0, -tx.get_height() + 2, -fw, tx.get_height())
-			draw_texture_rect_region(tx, dst, src, glow)
-			HeroArt.draw(self, Vector2(-2.0 if not fx else 2.0, -36 + bob), 1.0, {"face": Vector2(-1 if fx else 1, 0), "zone": _zone(), "t": t, "flash": flash > 0.0})
-		"s":
-			var tb := _horse("horse_s_body")
-			var fw2 := tb.get_width() / 5.0
-			var src2 := Rect2(fw2 * fr, 0, fw2, tb.get_height())
-			var dst2 := Rect2(-fw2 / 2.0, -tb.get_height() + 4, fw2, tb.get_height())
-			draw_texture_rect_region(tb, dst2, src2, glow)
-			HeroArt.draw(self, Vector2(0, -34 + bob), 1.0, {"face": Vector2(0, 1), "zone": _zone(), "t": t, "flash": flash > 0.0})
-			draw_texture_rect_region(_horse("horse_s_head"), dst2, src2, glow)
-		"n":
-			var tn := _horse("horse_n")
-			var fw3 := tn.get_width() / 5.0
-			var src3 := Rect2(fw3 * fr, 0, fw3, tn.get_height())
-			draw_texture_rect_region(tn, Rect2(-fw3 / 2.0, -tn.get_height() + 4, fw3, tn.get_height()), src3, glow)
-			HeroArt.draw(self, Vector2(0, -38 + bob), 1.0, {"face": Vector2(0, -1), "zone": _zone(), "t": t, "flash": flash > 0.0})
-	# red smoke as she answers the call
-	if ride_fx > 0.0:
-		var k := ride_fx / 0.6
-		for i in 10:
-			var a := i * TAU / 10.0 + t * 2.0
-			var r := 8.0 + (1.0 - k) * 26.0
-			draw_circle(Vector2(cos(a) * r, -14.0 + sin(a) * r * 0.45), 3.0 + k * 3.0, Color(0.35, 0.03, 0.05, 0.55 * k))
+	var HorseS = preload("res://scripts/horse.gd")
+	HorseS.draw_horse(self, ride_anim, f, ride_side, Vector2.ZERO, Color(1, 1, 1))
+	var bob := 0.0
+	if ride_anim == "gallop":
+		bob = [0.0, -1.0, -2.0, -1.0, 0.0, 1.0][f]
+	elif ride_anim == "walk":
+		bob = [0.0, -1.0, 0.0, 0.0, -1.0, 0.0][f]
+	# climbing on: Kael rises from the ground into the saddle in a short arc
+	var seat := Vector2(-ride_side * 1.0, -27.0 + bob)
+	if hop_t > 0.0 and hop_on:
+		var k := 1.0 - hop_t / HOP
+		var from := hop_from - global_position
+		seat = from.lerp(seat, k) + Vector2(0, -sin(k * PI) * 10.0)
+	HeroArt.draw(self, Vector2(0, -10) + seat + Vector2(0, 10), 1.0, {"face": Vector2(ride_side, 0), "zone": _zone(), "t": t, "flash": flash > 0.0})
 
 func _draw() -> void:
 	if riding and not dead:

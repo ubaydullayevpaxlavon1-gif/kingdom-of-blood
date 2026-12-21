@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bbphuldrxsg5c"
-path="res://.godot/imported/horse_e.png-df1b2d62a35aeb67796478ce2c28d313.ctex"
+uid="uid://dxkp6dacib2ck"
+path="res://.godot/imported/sm_idle.png-8c02f7be3f87f9ef5c4c2d24aeb0bca0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/hero/horse_e.png"
-dest_files=["res://.godot/imported/horse_e.png-df1b2d62a35aeb67796478ce2c28d313.ctex"]
+source_file="res://assets/hero/sm_idle.png"
+dest_files=["res://.godot/imported/sm_idle.png-8c02f7be3f87f9ef5c4c2d24aeb0bca0.ctex"]
 
 [params]
 
