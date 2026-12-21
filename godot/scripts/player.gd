@@ -204,6 +204,14 @@ func _physics_process(dt: float) -> void:
 	if hud and hud.blocking():
 		inp = Vector2.ZERO
 	last_inp = inp
+	if Input.is_action_just_pressed("mount") and not (hud and hud.blocking()):
+		if riding:
+			dismount()
+		else:
+			call_horse(hud)
+	if riding:
+		_ride(dt, inp, hud)
+		return
 	if art_t > 0.0:
 		_art_update(dt)
 	elif knock_t > 0.0:
@@ -752,6 +760,7 @@ func _swim_update(dt: float) -> void:
 			if Game.hp <= 0.0:
 				Game.hp = 0.0
 				dead = true
+				riding = false
 				died.emit()
 	# wake ripples behind a moving swimmer
 	wake_t -= dt
@@ -1309,6 +1318,7 @@ func take_hit(d: float, from: Vector2, attacker: Node = null, unblockable := fal
 	if Game.hp <= 0.0:
 		Game.hp = 0.0
 		dead = true
+		riding = false
 		died.emit()
 
 ## Status from a foe's move: "slow" (webbed), "frost" (chilled), "root", "burn", "poison", "pull".
@@ -1405,7 +1415,146 @@ func revive(pos: Vector2) -> void:
 	lvl_fx = 1.2
 	queue_redraw()
 
+# ---------------------------------------------------------------- SHADOWMANE, the warhorse
+## H calls her out of a swirl of red smoke wherever the sky is open; H again (or drawing steel) gets Kael
+## down. She runs at better than twice his pace, flat out while Space is held (that burns stamina).
+var riding := false
+var ride_ph := 0.0
+var ride_fx := 0.0
+var ride_step := 0
+var ride_side := 1.0
+static var horse_tex := {}
+
+func can_ride() -> String:
+	if main == null:
+		return "no"
+	if int(Game.flags.get("prologue", 3)) in [1, 2]:
+		return "Not yet - you have no horse of your own"
+	if main.inside or main.mine:
+		return "Your horse cannot come here"
+	if swimming or dead:
+		return "Not here"
+	return ""
+
+func call_horse(hud: Node) -> void:
+	var why := can_ride()
+	if why != "":
+		if hud and why != "no": hud.toast(why.to_upper())
+		return
+	riding = true
+	ride_fx = 0.6
+	swing = 0.0
+	dodge = 0.0
+	Sfx.play("whinny")
+	if main:
+		main.dust(global_position, 14)
+		main.sparks(global_position + Vector2(0, -16), 8)
+	if hud:
+		hud.hint("horse", "SHADOWMANE", "H calls your warhorse wherever the sky is open, H again gets you down. Hold Space to gallop flat out (it burns stamina). Drawing your weapon, going indoors or underground also puts you on foot.")
+
+func dismount(quiet := false) -> void:
+	if not riding:
+		return
+	riding = false
+	velocity = velocity * 0.3
+	if not quiet:
+		Sfx.play("dodge")
+		if main:
+			main.dust(global_position, 10)
+
+func _ride(dt: float, inp: Vector2, hud: Node) -> void:
+	ride_fx = maxf(0.0, ride_fx - dt)
+	if swimming or main.inside or main.mine:
+		dismount(true)
+		return
+	if not (hud and hud.blocking()) and (_atk_pressed() or Input.is_action_just_pressed("block") or Input.is_action_just_pressed("art")):
+		dismount()
+		return
+	var sprint: bool = Input.is_action_pressed("dodge") and Game.st > 1.0 and inp.length() > 0.1
+	var sp := 240.0 if sprint else 165.0
+	if sprint:
+		Game.st = maxf(0.0, Game.st - 16.0 * dt)
+		st_regen_wait = 0.4
+	if slow_t > 0.0:
+		sp *= slow_k
+	if inp.length() > 0.1:
+		face = inp.normalized()
+	var want := inp * sp
+	velocity = velocity.move_toward(want, (420.0 if want.length() >= velocity.length() else 520.0) * dt)
+	# she will not wade into deep water
+	if main.water_at(global_position + velocity.normalized() * 14.0) >= 2:
+		velocity = Vector2.ZERO
+	moving = velocity.length() > 6.0
+	if moving:
+		var p0 := ride_ph
+		ride_ph += dt * (6.0 + velocity.length() * 0.045)
+		if int(p0 * 2.0 / PI) != int(ride_ph * 2.0 / PI):
+			ride_step += 1
+			Sfx.play("hoof")
+			if ride_step % 2 == 0:
+				main.dust(global_position + Vector2(randf_range(-6, 6), 1), 3 if sprint else 2)
+	else:
+		ride_ph = 0.0
+	move_and_slide()
+	queue_redraw()
+
+func _horse(n: String) -> Texture2D:
+	if not horse_tex.has(n):
+		horse_tex[n] = load("res://assets/hero/%s.png" % n)
+	return horse_tex[n]
+
+func _draw_ride() -> void:
+	var fr := 0 if not moving else 1 + int(ride_ph * 2.0 / PI) % 4
+	# she is always seen side-on (reads far better than end-on at this size); going straight up or down
+	# she keeps the side she last faced
+	var view := "e"
+	if absf(face.x) > 0.2:
+		ride_side = -1.0 if face.x < 0.0 else 1.0
+	var fx := ride_side < 0.0
+	# ground shadow
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.3))
+	draw_circle(Vector2.ZERO, 22.0 if view == "e" else 13.0, Color(0, 0, 0, 0.35))
+	draw_set_transform(Vector2.ZERO)
+	var glow := Color(1, 1, 1, 1)
+	if ride_fx > 0.0:
+		glow = Color(1.0, 0.4 + 0.6 * (1.0 - ride_fx / 0.6), 0.4 + 0.6 * (1.0 - ride_fx / 0.6), 1.0 - ride_fx * 0.8)
+	var bob := float([0, -1, -2, 0, 1][fr]) * 2.0
+	match view:
+		"e":
+			var tx := _horse("horse_e")
+			var fw := tx.get_width() / 5.0
+			var src := Rect2(fw * fr, 0, fw, tx.get_height())
+			var dst := Rect2(-fw / 2.0, -tx.get_height() + 2, fw, tx.get_height())
+			if fx:
+				dst = Rect2(fw / 2.0, -tx.get_height() + 2, -fw, tx.get_height())
+			draw_texture_rect_region(tx, dst, src, glow)
+			HeroArt.draw(self, Vector2(-2.0 if not fx else 2.0, -36 + bob), 1.0, {"face": Vector2(-1 if fx else 1, 0), "zone": _zone(), "t": t, "flash": flash > 0.0})
+		"s":
+			var tb := _horse("horse_s_body")
+			var fw2 := tb.get_width() / 5.0
+			var src2 := Rect2(fw2 * fr, 0, fw2, tb.get_height())
+			var dst2 := Rect2(-fw2 / 2.0, -tb.get_height() + 4, fw2, tb.get_height())
+			draw_texture_rect_region(tb, dst2, src2, glow)
+			HeroArt.draw(self, Vector2(0, -34 + bob), 1.0, {"face": Vector2(0, 1), "zone": _zone(), "t": t, "flash": flash > 0.0})
+			draw_texture_rect_region(_horse("horse_s_head"), dst2, src2, glow)
+		"n":
+			var tn := _horse("horse_n")
+			var fw3 := tn.get_width() / 5.0
+			var src3 := Rect2(fw3 * fr, 0, fw3, tn.get_height())
+			draw_texture_rect_region(tn, Rect2(-fw3 / 2.0, -tn.get_height() + 4, fw3, tn.get_height()), src3, glow)
+			HeroArt.draw(self, Vector2(0, -38 + bob), 1.0, {"face": Vector2(0, -1), "zone": _zone(), "t": t, "flash": flash > 0.0})
+	# red smoke as she answers the call
+	if ride_fx > 0.0:
+		var k := ride_fx / 0.6
+		for i in 10:
+			var a := i * TAU / 10.0 + t * 2.0
+			var r := 8.0 + (1.0 - k) * 26.0
+			draw_circle(Vector2(cos(a) * r, -14.0 + sin(a) * r * 0.45), 3.0 + k * 3.0, Color(0.35, 0.03, 0.05, 0.55 * k))
+
 func _draw() -> void:
+	if riding and not dead:
+		_draw_ride()
+		return
 	if swimming and not dead:
 		_draw_swim()
 		return

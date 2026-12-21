@@ -275,7 +275,7 @@ func _ready() -> void:
 func _inputs() -> void:
 	var keys := {"up": [KEY_W, KEY_UP], "down": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT],
 		"attack": [KEY_J], "dodge": [KEY_SPACE], "interact": [KEY_E], "restart": [KEY_R], "potion": [KEY_Q],
-		"pause": [KEY_ESCAPE], "confirm": [KEY_ENTER], "block": [KEY_K], "map": [KEY_M, KEY_TAB], "lock": [KEY_F], "heavy": [KEY_L], "art": [KEY_C, KEY_U], "blood": [KEY_V, KEY_X], "journal": [KEY_N]}
+		"pause": [KEY_ESCAPE], "confirm": [KEY_ENTER], "block": [KEY_K], "map": [KEY_M, KEY_TAB], "lock": [KEY_F], "heavy": [KEY_L], "art": [KEY_C, KEY_U], "blood": [KEY_V, KEY_X], "journal": [KEY_N], "mount": [KEY_H]}
 	for a in keys:
 		if InputMap.has_action(a):
 			continue
@@ -965,7 +965,9 @@ func _m1_begin() -> void:
 	get_tree().create_timer(6.0).timeout.connect(func():
 		if is_instance_valid(companion):
 			companion.say("At your side, Sir Kael. The trackers marked the hole on your map.")
-			companion.bubble_t = 3.5)
+			companion.bubble_t = 3.5
+		hud.toast("THE CROWN'S STABLES GIVE YOU SHADOWMANE - PRESS H TO RIDE")
+		hud.hint("horse", "SHADOWMANE", "H calls your warhorse wherever the sky is open, H again gets you down. Hold Space to gallop flat out (it burns stamina). Drawing your weapon, going indoors or underground also puts you on foot."))
 
 func _m1_companion() -> void:
 	if is_instance_valid(companion):
@@ -3453,6 +3455,8 @@ func _fade(cb: Callable, mode := "") -> void:
 	aim.call()
 	trans_rect.visible = true
 	if is_instance_valid(player):
+		if player.riding:
+			player.dismount(true)
 		player.set_physics_process(false)
 	var tw := create_tween()
 	tw.tween_method(func(v: float): m.set_shader_parameter("p", v), 0.0, 1.0, 0.32 if mode != "dither" else 0.4)

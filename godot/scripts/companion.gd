@@ -42,6 +42,8 @@ func _physics_process(dt: float) -> void:
 		target = want
 		wait = 0.0
 		speed = 96.0 if d > 40.0 else (56.0 if d > 10.0 else 0.0)
+		if pl.get("riding") and d > 30.0:
+			speed = 230.0       # he keeps up with the horse (a soldier of the Crown rides too)
 	super._physics_process(dt)
 
 func _revive() -> void:

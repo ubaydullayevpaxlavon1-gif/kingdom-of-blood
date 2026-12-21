@@ -31,7 +31,8 @@ const BTN := [
 	["map", Vector2(210, 11), 9.0, KEY_M, "tap"],
 	["bag", Vector2(234, 11), 9.0, KEY_I, "tap"],
 	["journal", Vector2(258, 11), 9.0, KEY_N, "tap"],
-	["swap", Vector2(282, 11), 9.0, KEY_1, "tap"]]
+	["swap", Vector2(282, 11), 9.0, KEY_1, "tap"],
+	["mount", Vector2(306, 11), 9.0, KEY_H, "tap"]]
 const MENU_BTN := [
 	["ok", Vector2(440, 232), 17.0, KEY_E, "tap"],
 	["back", Vector2(398, 248), 12.0, KEY_ESCAPE, "tap"]]
@@ -554,6 +555,12 @@ func _icon(c: Node2D, id: String, p: Vector2, r: float, col: Color) -> void:
 			for j in 4:
 				c.draw_rect(Rect2(p + Vector2(-5 + j * 2.6, -8 + absf(j - 1.5)) * s, Vector2(1.8, 7) * s), col)
 			c.draw_rect(Rect2(p + Vector2(5, -2) * s, Vector2(3, 2) * s), col)
+		"mount":
+			# a horseshoe
+			var q4 := 1.4 * s
+			c.draw_arc(p + Vector2(0, -1) * q4, 4.5 * q4, PI * 0.95, TAU + PI * 0.05, 10, col, 2.0)
+			c.draw_rect(Rect2(p + Vector2(-5.5, -1) * q4, Vector2(2, 6) * q4), col)
+			c.draw_rect(Rect2(p + Vector2(3.5, -1) * q4, Vector2(2, 6) * q4), col)
 		"pause":
 			c.draw_rect(Rect2(p + Vector2(-4, -4) * s * 1.4, Vector2(2.5, 8) * s * 1.4), col)
 			c.draw_rect(Rect2(p + Vector2(1.5, -4) * s * 1.4, Vector2(2.5, 8) * s * 1.4), col)

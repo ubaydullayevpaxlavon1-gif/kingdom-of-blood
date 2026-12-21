@@ -418,7 +418,7 @@ func _draw_hud() -> void:
 		bars.draw_texture_rect(crest, Rect2(212, 40, 56, 57), false)
 		_txt("PAUSED", Vector2(240 - _w("PAUSED", Game.font_big, 18) / 2.0, 116), Color("f3e6c0"), Game.font_big, 18)
 		_txt("SOUL LEVEL %d   ·   VIG %d  END %d  STR %d   ·   DEATHS %d" % [Game.lv, Game.vig, Game.endu, Game.strn, Game.deaths], Vector2(240 - _w("SOUL LEVEL %d   ·   VIG %d  END %d  STR %d   ·   DEATHS %d" % [Game.lv, Game.vig, Game.endu, Game.strn, Game.deaths]) / 2.0, 128), Color("a89a80"))
-		var keys := "LMB attack · Shift+LMB heavy · RMB parry · Space roll · C weapon art · F lock-on · Q estus"
+		var keys := "LMB attack · Shift+LMB heavy · RMB parry · Space roll · C weapon art · F lock-on · Q estus · H horse"
 		_txt(keys, Vector2(240 - _w(keys) / 2.0, 226), Color("6a5a4a"))
 		var opts := ["RESUME", "SAVE GAME", "QUIT TO TITLE"]
 		for i in 3:
@@ -1595,7 +1595,7 @@ func _draw_info() -> void:
 				["Health", "%d / %d" % [int(Game.hp), int(Game.mhp)]], ["Stamina", "%d / %d" % [int(Game.st), int(Game.mst)]], ["Souls", str(Game.gold)],
 				["Weapon", str(Game.weapon).capitalize()], ["Curse", "%d%%" % int(Game.curse)], ["Deaths", str(Game.deaths)]]
 		"skills":
-			rows = [["Attack", "LMB"], ["Heavy attack", "Shift + LMB"], ["Parry / block", "RMB"], ["Dodge dash", "Space"], ["Weapon art", "C  (half fury)"],
+			rows = [["Attack", "LMB"], ["Heavy attack", "Shift + LMB"], ["Parry / block", "RMB"], ["Dodge dash", "Space"], ["Call / leave horse", "H"], ["Weapon art", "C  (half fury)"],
 				["Blood rite", "V  (costs blood)"], ["Lock-on", "F"], ["Estus", "Q"], ["Quick item", "R"], ["Riposte", "strike a reeling foe"], ["Whirlwind", "heavy with the sword"]]
 		"quests":
 			var q := Game.quest_text()
