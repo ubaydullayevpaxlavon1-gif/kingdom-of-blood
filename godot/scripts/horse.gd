@@ -21,6 +21,7 @@ var snort_t := 8.0
 var t := 0.0
 var arrive_fx := 0.0
 var come_t := 0.0
+var stay_t := 0.0          # just called / just left: she waits right here instead of wandering off
 static var tex := {}
 
 static func sheet(a: String) -> Texture2D:
@@ -93,7 +94,11 @@ func _physics_process(dt: float) -> void:
 	match state:
 		"graze":
 			think -= dt
-			if think <= 0.0:
+			stay_t = maxf(0.0, stay_t - dt)
+			if think <= 0.0 and stay_t > 0.0:
+				think = randf_range(2.0, 4.0)
+				graze_t = randf_range(1.5, 3.0)
+			elif think <= 0.0:
 				think = randf_range(3.0, 7.0)
 				if randf() < 0.45:
 					state = "wander"
@@ -128,6 +133,7 @@ func _physics_process(dt: float) -> void:
 					home = global_position
 					think = 4.0
 					arrive_fx = 0.8
+					stay_t = 30.0
 					if OS.has_feature("editor") or OS.get_cmdline_user_args().size() > 0:
 						print("shadowmane arrived after %.2f s" % come_t)
 					velocity = Vector2.ZERO

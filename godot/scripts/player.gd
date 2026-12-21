@@ -247,7 +247,8 @@ func _physics_process(dt: float) -> void:
 		if swimming:
 			sp = SPEED * (0.5 if water == 1 else 0.42)
 		# Shift while moving: run (burns stamina)
-		if Input.is_key_pressed(KEY_SHIFT) and not swimming and swing <= 0.0 and inp.length() > 0.1 and not locked and Game.st > 2.0 and drink <= 0.0:
+		sprinting = Input.is_key_pressed(KEY_SHIFT) and not swimming and swing <= 0.0 and inp.length() > 0.1 and not locked and Game.st > 2.0 and drink <= 0.0
+		if sprinting:
 			sp *= 1.55
 			Game.st = maxf(0.0, Game.st - 12.0 * dt)
 			st_regen_wait = 0.35
@@ -362,7 +363,11 @@ func _physics_process(dt: float) -> void:
 			Sfx.play(sk)
 			if sk == "step_snow" or sk == "step_sand":
 				_footprint(sk == "step_snow")
-			if main and step_i % 2 == 0 and not swimming: main.dust(global_position + Vector2(0, 1), 2)
+			if main and not swimming:
+				if sprinting:
+					main.dust(global_position - velocity.normalized() * 4.0 + Vector2(0, 1), 3)
+				elif step_i % 2 == 0:
+					main.dust(global_position + Vector2(0, 1), 2)
 	move_and_slide()
 	if swing > 0.0:
 		swing -= dt
@@ -413,6 +418,12 @@ func _pose(dt: float) -> void:
 		"run":
 			tln = clampf(velocity.x / SPEED, -1.2, 1.2) * 1.8
 			tsq = 1.0 - 0.025 * absf(sin(ph))          # contact squash on every footfall
+			if sprinting and velocity.length() > 95.0:
+				# sprint: driven forward over the front foot, a bound between strides, hard landings
+				var mv := velocity.normalized()
+				tln = signf(mv.x) * 3.4 if absf(mv.x) > 0.3 else fs * 1.2
+				tsq = 1.0 - 0.07 * absf(sin(ph)) + 0.03 * absf(cos(ph))
+				toff = Vector2(0, -1.6 * absf(cos(ph))) + mv * 1.5
 			if low:
 				tln += sin(ph) * 0.9                    # a wounded hitch in the stride
 				tsq -= 0.03 * maxf(0.0, sin(ph))
@@ -1444,10 +1455,12 @@ var ride_side := 1.0
 var ride_anim := "idle"
 var hop_t := 0.0             # climbing on / off: a short hop
 var whistle_t := 0.0
+var sprinting := false
 var hop_on := true
 var hop_from := Vector2.ZERO
 var gallop_snd: AudioStreamPlayer
-const HOP := 0.32
+const MOUNT_LEN := 0.55
+const MOUNT_R := 48.0
 
 func horse() -> Node:
 	return get_tree().get_first_node_in_group("horse")
@@ -1484,48 +1497,69 @@ func whistle(hud: Node) -> void:
 		hud.hint("horse", "SHADOWMANE", "G whistles for your warhorse; she gallops to you from wherever she is. H beside her to ride, H again to climb down - she stays and grazes where you leave her. Shift: gallop (burns stamina). Drawing your weapon or going indoors also puts you on foot.")
 
 func try_mount(hud: Node) -> void:
+	if hop_t > 0.0:
+		return
 	if riding:
 		dismount()
 		return
 	var why := can_ride()
 	var h := horse()
-	if why != "" or h == null or not h.visible or h.global_position.distance_to(global_position) > 36.0:
+	if why != "" or h == null or not h.visible or h.global_position.distance_to(global_position) > MOUNT_R:
 		if hud:
 			hud.toast(why.to_upper() if why not in ["", "no"] else "SHADOWMANE IS NOT HERE - PRESS G TO WHISTLE")
 		return
-	# climb up
+	# climb up: step to her flank, hand on the saddle, foot in the stirrup, swing up
 	hop_on = true
-	hop_t = HOP
+	hop_t = MOUNT_LEN
 	hop_from = global_position
 	ride_side = h.fs
 	global_position = h.global_position
 	h.set_ridden(true)
 	riding = true
+	ride_anim = "idle"
 	swing = 0.0
 	velocity = Vector2.ZERO
-	Sfx.play("dodge")
+	Sfx.play("equip")
 
+## Climbing down plays out on her back first (riding stays on until Kael's boots touch the ground).
 func dismount(quiet := false) -> void:
 	if not riding:
 		return
+	if quiet:
+		_finish_dismount()
+		return
+	if hop_t > 0.0:
+		return
+	hop_on = false
+	hop_t = MOUNT_LEN * 0.8
+	velocity = Vector2.ZERO
+	if gallop_snd:
+		gallop_snd.stop()
+	Sfx.play("equip")
+
+func _dis_side() -> Vector2:
+	var side := Vector2(0, 14)
+	if main and main.water_at(global_position + side) > 0:
+		side = Vector2(0, -8)
+	return side
+
+func _finish_dismount() -> void:
 	riding = false
+	hop_t = 0.0
 	var h := horse()
 	if h:
 		h.set_ridden(false)
 		h.global_position = global_position
 		h.fs = ride_side
+		h.stay_t = 25.0
 	if gallop_snd:
 		gallop_snd.stop()
-	var side := Vector2(0, 14)
-	if main and main.water_at(global_position + side) > 0:
-		side = Vector2(0, -6)
-	if not quiet:
-		hop_on = false
-		hop_t = HOP
-		hop_from = global_position
-		Sfx.play("dodge")
-	global_position += side
+	global_position += _dis_side()
 	velocity = Vector2.ZERO
+	pz_sq = 0.86             # land on bent knees
+	if main:
+		main.dust(global_position, 6)
+	Sfx.play("step_dirt")
 
 func _gallop_snd(on: bool, k: float) -> void:
 	if gallop_snd == null:
@@ -1551,6 +1585,8 @@ func _ride(dt: float, inp: Vector2, hud: Node) -> void:
 		return
 	if hop_t > 0.0:
 		velocity = Vector2.ZERO
+		moving = false
+		ride_anim = "idle"
 		queue_redraw()
 		return
 	if not (hud and hud.blocking()) and (_atk_pressed() or Input.is_action_just_pressed("block") or Input.is_action_just_pressed("art")):
@@ -1584,7 +1620,17 @@ func _ride(dt: float, inp: Vector2, hud: Node) -> void:
 	queue_redraw()
 
 func _hop_update(dt: float) -> void:
+	var was := hop_t
 	hop_t = maxf(0.0, hop_t - dt)
+	if hop_on:
+		# the leap off the ground and the landing in the saddle
+		if was > MOUNT_LEN * 0.55 and hop_t <= MOUNT_LEN * 0.55 and main:
+			main.dust(hop_from, 4)
+		if was > 0.0 and hop_t <= 0.0:
+			Sfx.play("snort")
+			if main: main.dust(global_position + Vector2(0, 1), 5)
+	elif was > 0.0 and hop_t <= 0.0:
+		_finish_dismount()
 	queue_redraw()
 
 func _draw_ride() -> void:
@@ -1593,19 +1639,48 @@ func _draw_ride() -> void:
 	draw_circle(Vector2.ZERO, 20.0, Color(0, 0, 0, 0.32))
 	draw_set_transform(Vector2.ZERO)
 	var HorseS = preload("res://scripts/horse.gd")
-	HorseS.draw_horse(self, ride_anim, f, ride_side, Vector2.ZERO, Color(1, 1, 1))
+	# the instant a rider's weight lands she dips a pixel
+	var dip := Vector2(0, 1) if (hop_on and hop_t > 0.0 and hop_t < 0.08) else Vector2.ZERO
+	HorseS.draw_horse(self, ride_anim, f, ride_side, dip, Color(1, 1, 1))
 	var bob := 0.0
 	if ride_anim == "gallop":
 		bob = [0.0, -1.0, -2.0, -1.0, 0.0, 1.0][f]
 	elif ride_anim == "walk":
 		bob = [0.0, -1.0, 0.0, 0.0, -1.0, 0.0][f]
-	# climbing on: Kael rises from the ground into the saddle in a short arc
 	var seat := Vector2(-ride_side * 1.0, -27.0 + bob)
-	if hop_t > 0.0 and hop_on:
-		var k := 1.0 - hop_t / HOP
-		var from := hop_from - global_position
-		seat = from.lerp(seat, k) + Vector2(0, -sin(k * PI) * 10.0)
-	HeroArt.draw(self, Vector2(0, -10) + seat + Vector2(0, 10), 1.0, {"face": Vector2(ride_side, 0), "zone": _zone(), "t": t, "flash": flash > 0.0})
+	var sq := 1.0
+	var ln := 0.0
+	var kface := Vector2(ride_side, 0)
+	if hop_t > 0.0:
+		var ground := (hop_from - global_position if hop_on else _dis_side()) + Vector2(0, -10)
+		var flank := Vector2(ride_side * -3.0, -6.0)         # standing at her side, a little in front
+		if hop_on:
+			var k := 1.0 - hop_t / MOUNT_LEN
+			if k < 0.45:
+				# step in to her flank, then sink low on the bent leg (foot in the stirrup)
+				var k1 := k / 0.45
+				seat = ground.lerp(flank, smoothstep(0.0, 0.7, k1))
+				sq = 1.0 - 0.14 * smoothstep(0.55, 1.0, k1)
+				ln = -ride_side * 1.5 * smoothstep(0.55, 1.0, k1)
+			else:
+				# swing up: stretch on the push, arc over, settle with a squash
+				var k2 := (k - 0.45) / 0.55
+				var e := 1.0 - pow(1.0 - k2, 2.2)
+				var top := Vector2(-ride_side * 1.0, -27.0)
+				seat = flank.lerp(top, e) + Vector2(0, -sin(k2 * PI) * 9.0)
+				sq = 1.12 if k2 < 0.35 else (0.9 if k2 > 0.85 else 1.0)
+				ln = ride_side * 2.0 * sin(k2 * PI)
+		else:
+			# climbing down: lean, swing the leg over, drop to the ground and bend the knees
+			var k := 1.0 - hop_t / (MOUNT_LEN * 0.8)
+			var e := k * k
+			seat = seat.lerp(ground, e) + Vector2(0, -sin(k * PI) * 7.0)
+			sq = 1.08 if k < 0.4 else (0.88 if k > 0.85 else 1.0)
+			ln = -ride_side * 2.0 * sin(k * PI)
+			kface = Vector2(ride_side * 0.6, 0.8).normalized() if k > 0.5 else kface
+	var stepping := hop_t > 0.0 and hop_on and (1.0 - hop_t / MOUNT_LEN) < 0.3
+	HeroArt.draw(self, seat, 1.0, {"face": kface, "zone": _zone(), "t": t, "flash": flash > 0.0, "sq": sq, "ln": ln,
+		"walk": stepping, "ph": t * 12.0, "speed": 70.0})
 
 func _draw() -> void:
 	if riding and not dead:
@@ -1671,6 +1746,12 @@ func _draw() -> void:
 			HeroArt.draw(self, Vector2(0, -10) + po - face * (3.0 + smear_t * 40.0), 1.0, {"face": face, "zone": _zone(), "t": t,
 				"anim": anim, "pr": pr, "alpha": smear_t * 6.0, "tint": Color(0.35, 0.06, 0.08), "sq": pz_sq, "ln": pz_ln,
 				"pose": P, "rev": rev, "body": not isw, "blade": isw})
+		if sprinting and moving and anim == "" and velocity.length() > 95.0:
+			# speed: two crimson-dark afterimages trailing the run
+			for gi in [2, 1]:
+				HeroArt.draw(self, Vector2(0, -10) + po - velocity.normalized() * (4.0 * gi), 1.0, {"face": face, "zone": _zone(), "t": t,
+					"walk": true, "ph": ph - 0.35 * gi, "speed": velocity.length(), "alpha": 0.16 / gi, "tint": Color(0.3, 0.05, 0.07),
+					"sq": pz_sq, "ln": pz_ln, "pose": P, "body": not isw, "blade": isw})
 		HeroArt.draw(self, Vector2(0, -10 - roundf(lift)) + po, 1.0, {"face": face, "flash": flash > 0.0, "zone": _zone(),
 			"walk": moving and anim == "" and not P.has("fi"), "ph": ph, "speed": velocity.length(), "t": t, "x": global_position.x,
 			"anim": anim, "k": 1.0 - dodge / 0.26, "pr": pr, "dk": dead_t if dead else 1.0 - knock_t / KNOCK_LEN, "dr": drink,
@@ -1685,6 +1766,14 @@ func _draw() -> void:
 		HeroArt.draw(self, Vector2(0, -10 + br + (1.0 if hurt_t > 0.25 else 0.0)), 1.0, {"face": face, "flash": flash > 0.0, "zone": _zone(),
 			"walk": moving, "ph": ph, "speed": velocity.length(), "t": t, "x": global_position.x})
 	draw_set_transform(Vector2.ZERO)
+	if sprinting and moving and velocity.length() > 95.0 and Game.hero8 and dodge <= 0.0:
+		var bk := -velocity.normalized()
+		var sd := bk.orthogonal()
+		for i in 3:
+			var off := sd * float([-6, 1, 7][i]) + Vector2(0, -12 + i * 3)
+			var ln := 6.0 + float((i * 5 + int(t * 30.0)) % 7)
+			var st := off + bk * (8.0 + float(i % 2) * 3.0)
+			draw_line(st.round(), (st + bk * ln).round(), Color(0.85, 0.82, 0.78, 0.28), 1.0)
 	if dodge > 0.0 and Game.hero8:
 		# speed streaks: thin hard lines torn off the body, opposite the dash
 		var kd := 1.0 - dodge / 0.26
