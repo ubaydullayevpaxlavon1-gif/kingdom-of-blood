@@ -14,6 +14,14 @@ const FBW := 44            # front / back frames
 const FBH := 48
 const KRH := 60            # Kael riding her, side view (painted together)
 
+## Part of a front/back frame (rows y0..y1), for layering the rider between her head and her rump.
+static func draw_fb_rows(ci: CanvasItem, a: String, vw: String, f: int, off: Vector2, mod: Color, y0: int, y1: int) -> void:
+	var t2 := sheet(("gallop_" if a == "gallop" else "walk_") + vw)
+	if t2 == null:
+		return
+	var ff := f % 6 if a != "idle" else 0
+	ci.draw_texture_rect_region(t2, Rect2(off.x - FBW / 2.0, off.y - FBH + 1 + y0, FBW, y1 - y0), Rect2(ff * FBW, y0, FBW, y1 - y0), mod)
+
 ## Kael in the saddle, side view: horse and rider drawn as one painted frame.
 static func draw_rider(ci: CanvasItem, a: String, f: int, side: float, off: Vector2, mod: Color) -> bool:
 	var tx := sheet("kr_" + a)

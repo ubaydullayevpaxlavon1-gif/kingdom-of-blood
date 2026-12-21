@@ -1678,8 +1678,10 @@ func _draw_ride() -> void:
 			HeroArt.draw(self, Vector2(0, -30 + b2), 1.0, {"face": Vector2(0, 1), "zone": _zone(), "t": t, "flash": flash > 0.0, "sq": 1.0 - 0.05 * absf(b2) / 2.0})
 			HorseS.draw_horse(self, ride_anim, f, ride_side, dip, Color(1, 1, 1), "s")
 		else:
-			HorseS.draw_horse(self, ride_anim, f, ride_side, dip, Color(1, 1, 1), "n")
-			HeroArt.draw(self, Vector2(0, -35 + b2), 1.0, {"face": Vector2(0, -1), "zone": _zone(), "t": t, "flash": flash > 0.0, "sq": 1.0 - 0.05 * absf(b2) / 2.0})
+			# riding away: her head beyond Kael, Kael's back in the saddle, her rump and tail over his legs
+			HorseS.draw_fb_rows(self, ride_anim, "n", f, dip, Color(1, 1, 1), 0, 21)
+			HeroArt.draw(self, Vector2(0, -24 + b2), 1.0, {"face": Vector2(0, -1), "zone": _zone(), "t": t, "flash": flash > 0.0, "sq": 1.0 - 0.05 * absf(b2) / 2.0})
+			HorseS.draw_fb_rows(self, ride_anim, "n", f, dip, Color(1, 1, 1), 21, 48)
 		return
 	HorseS.draw_horse(self, ride_anim, f, ride_side, dip, Color(1, 1, 1))
 	var bob := 0.0
