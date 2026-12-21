@@ -1361,73 +1361,85 @@ func _key_tab(s: String, cx: float, y: float) -> void:
 	bars.draw_rect(r, GOLD_D, false, 1.0)
 	_ctxt(s, cx, y + 7, Color("f0d890"))
 
+var hb_tex := {}
+func _hb(n: String) -> Texture2D:
+	if not hb_tex.has(n):
+		hb_tex[n] = load("res://assets/ui/hotbar/%s.png" % n)
+	return hb_tex[n]
+
+## A number in the slot's corner with a dark backing so it reads over any icon.
+func _slot_count(s: String, r: Rect2, col: Color) -> void:
+	var w := _w(s)
+	var p := Vector2(r.end.x - w - 3, r.end.y - 3)
+	for o in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)]:
+		_txt(s, p + o, Color(0, 0, 0, 0.9))
+	_txt(s, p, col)
+
 func _draw_hotbar(pl: Node) -> void:
 	var n := 6
-	var sz := 22.0
+	var sz := 24.0
 	var gap := 3.0
 	var tw := n * sz + (n - 1) * gap
 	var x0 := roundf(240.0 - tw / 2.0)
-	var y0 := 243.0
-	_orn(Rect2(x0 - 5, y0 - 4, tw + 10, sz + 7), 0.95, Color(0.06, 0.04, 0.045, 0.85))
+	var y0 := 240.0
+	var plate := _hb("plate")
+	bars.draw_texture(plate, Vector2(roundf(240.0 - plate.get_width() / 2.0), y0 - 7))
 	var keys := ["LMB", "SPC", "C", "Q", "R", "I"]
 	for i in n:
 		var r := Rect2(x0 + i * (sz + gap), y0, sz, sz)
+		var ip := r.position + Vector2(2, 2)
 		var hot := false
 		match i:
 			0:
-				_slot_frame(r)
-				WeaponArt.icon(bars, Game.weapon, r.position + Vector2(1, 1))
+				bars.draw_texture(_hb("slot"), r.position)
+				var wn := "w_" + Game.weapon
+				bars.draw_texture(_hb(wn) if ResourceLoader.exists("res://assets/ui/hotbar/%s.png" % wn) else _hb("w_sword"), ip)
 			1:
 				var dk := 1.0 - clampf(pl.dodge_cd / 0.5, 0.0, 1.0)
-				_slot_frame(r)
-				var cc := Color(0.78, 0.88, 1.0) if dk >= 1.0 else Color(0.55, 0.62, 0.75)
-				for j in 3:
-					var bx := r.position.x + 4 + j * 5
-					for k2 in 5:
-						bars.draw_rect(Rect2(bx + k2, r.position.y + 6 + k2, 2, 1), cc)
-						bars.draw_rect(Rect2(bx + k2, r.position.y + 16 - k2, 2, 1), cc)
+				bars.draw_texture(_hb("slot"), r.position)
+				bars.draw_texture(_hb("dash") if dk >= 1.0 else _hb("dash_cd"), ip)
 				if dk < 1.0:
-					bars.draw_rect(Rect2(r.position.x + 1, r.end.y - 1 - (sz - 2) * (1.0 - dk), sz - 2, (sz - 2) * (1.0 - dk)), Color(0, 0, 0, 0.4))
+					var hh := (sz - 6) * (1.0 - dk)
+					bars.draw_rect(Rect2(r.position.x + 3, r.end.y - 3 - hh, sz - 6, hh), Color(0, 0, 0, 0.5))
 			2:
 				hot = Game.fury >= 50.0
-				_slot_frame(r, hot)
-				var c := r.get_center()
-				var col := Color(1.0, 0.35 + 0.2 * sin(t * 6.0), 0.2) if hot else Color(0.45, 0.2, 0.18)
-				for j in 8:
-					var a := j * TAU / 8.0 + (t * 0.8 if hot else 0.0)
-					bars.draw_line(c + Vector2.from_angle(a) * 2.0, c + Vector2.from_angle(a) * (8.0 if j % 2 == 0 else 5.0), col, 1.0)
-				bars.draw_circle(c, 2.0, Color(1, 0.9, 0.7) if hot else Color(0.35, 0.25, 0.22))
-				bars.draw_rect(Rect2(r.position.x + 1, r.end.y - 3, (sz - 2) * Game.fury / 100.0, 2), Color(0.95, 0.5, 0.15))
+				bars.draw_texture(_hb("slot_hot") if hot else _hb("slot"), r.position)
+				var pul := 0.85 + 0.15 * sin(t * 6.0) if hot else 1.0
+				bars.draw_texture(_hb("art_hot") if hot else _hb("art"), ip, Color(pul, pul, pul))
+				# fury gauge along the bottom of the slot
+				bars.draw_rect(Rect2(r.position.x + 3, r.end.y - 5, sz - 6, 2), Color(0.05, 0.02, 0.02))
+				bars.draw_rect(Rect2(r.position.x + 3, r.end.y - 5, (sz - 6) * Game.fury / 100.0, 2), Color(1.0, 0.55, 0.15) if hot else Color(0.7, 0.25, 0.12))
+				bars.draw_rect(Rect2(r.position.x + 3 + (sz - 6) * 0.5, r.end.y - 6, 1, 4), Color(1, 0.9, 0.6, 0.7))
 			3:
-				_slot_frame(r)
-				var px := r.position.x + 1
-				var py := r.position.y
-				bars.draw_rect(Rect2(px + 8, py + 3, 4, 3), Color("8a6a3a"))
-				bars.draw_rect(Rect2(px + 7, py + 6, 6, 2), Color("c8b48a"))
-				bars.draw_circle(Vector2(px + 10, py + 12), 5, Color("e8a030") if Game.potions > 0 else Color("3a3028"))
-				if Game.potions > 0:
-					bars.draw_circle(Vector2(px + 10, py + 13), 3, Color(1.0, 0.82, 0.4, 0.6 + 0.2 * sin(t * 4.0)))
-				bars.draw_rect(Rect2(px + 7, py + 9, 2, 2), Color(1, 1, 1, 0.5))
-				_txt(str(Game.potions), Vector2(r.end.x - _w(str(Game.potions)) - 1, r.end.y - 1), CREAM if Game.potions > 0 else Color("8a6a5a"))
+				bars.draw_texture(_hb("slot"), r.position)
+				var full := Game.potions > 0
+				bars.draw_texture(_hb("estus") if full else _hb("estus_empty"), ip, Color(1, 1, 1, 1) if not full else Color(1.0, 0.92 + 0.08 * sin(t * 3.0), 0.92 + 0.08 * sin(t * 3.0)))
+				_slot_count(str(Game.potions), r, CREAM if full else Color("8a6a5a"))
 			4:
-				_slot_frame(r)
+				bars.draw_texture(_hb("slot"), r.position)
 				if Game.count(Game.quick) > 0:
-					ItemArt.draw(bars, Game.quick, r.position + Vector2(3, 2), 16.0)
-					var cs := str(Game.count(Game.quick))
-					_txt(cs, Vector2(r.end.x - _w(cs) - 1, r.end.y - 1), CREAM)
+					if ResourceLoader.exists("res://assets/ui/hotbar/i_%s.png" % Game.quick):
+						bars.draw_texture(_hb("i_" + Game.quick), ip)
+					else:
+						ItemArt.draw(bars, Game.quick, r.position + Vector2(4, 3), 16.0)
+					_slot_count(str(Game.count(Game.quick)), r, CREAM)
 			5:
-				_slot_frame(r)
-				var b := r.position + Vector2(5, 4)
-				bars.draw_rect(Rect2(b + Vector2(3, 0), Vector2(6, 3)), Color("6a4a2a"))
-				bars.draw_rect(Rect2(b + Vector2(1, 3), Vector2(10, 10)), Color("8a6234"))
-				bars.draw_rect(Rect2(b + Vector2(1, 3), Vector2(10, 10)), Color("3a2414"), false, 1.0)
-				bars.draw_rect(Rect2(b + Vector2(1, 6), Vector2(10, 2)), Color("5a3a1e"))
-				bars.draw_rect(Rect2(b + Vector2(5, 6), Vector2(2, 3)), Color("d8b060"))
+				bars.draw_texture(_hb("slot"), r.position)
+				bars.draw_texture(_hb("bag"), ip)
 				var tot := 0
 				for k in Game.inv:
 					tot += int(Game.inv[k])
-				_txt(str(tot), Vector2(r.end.x - _w(str(tot)) - 1, r.end.y - 1), CREAM)
-		_key_tab(keys[i], r.get_center().x, y0 - 6)
+				_slot_count(str(tot), r, CREAM)
+		_keycap(keys[i], r.get_center().x, y0 - 5, hot)
+
+func _keycap(s: String, cx: float, y: float, hot := false) -> void:
+	var w := maxf(10.0, _w(s) + 6.0)
+	var r := Rect2(roundf(cx - w / 2.0), y, w, 9)
+	bars.draw_rect(r, Color(0.03, 0.02, 0.02, 1.0))
+	bars.draw_rect(r.grow(-1), Color(0.16, 0.11, 0.09, 1.0))
+	bars.draw_rect(Rect2(r.position.x + 1, r.position.y + 1, r.size.x - 2, 1), Color(1, 0.9, 0.7, 0.12))
+	bars.draw_rect(r, Color("8a1c22") if hot else GOLD, false, 1.0)
+	_ctxt(s, cx, y + 8, Color("ffd890") if not hot else Color("ffb090"))
 
 func _draw_log() -> void:
 	var r := Rect2(4, 222, 122, 44)
