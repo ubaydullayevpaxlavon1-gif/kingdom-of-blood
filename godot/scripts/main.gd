@@ -3212,7 +3212,7 @@ func _process(dt: float) -> void:
 	# Shadowmane standing nearby: offer the saddle
 	if not inside and not mine and not hud.talking and not player.dead and not player.riding:
 		var hs = get_tree().get_first_node_in_group("horse")
-		if hs and hs.visible and hs.global_position.distance_to(player.global_position) < 48.0:
+		if hs and hs.visible and hs.global_position.distance_to(player.global_position) < player.REACH_R:
 			hud.prompt("[E]  Ride Shadowmane", hs.global_position + Vector2(0, -52))
 	var dg_prompt: Array = []
 	if mine and mine.has_method("prompt") and not hud.talking and not player.dead:
@@ -3239,7 +3239,7 @@ func _process(dt: float) -> void:
 			player.dismount()
 			return
 		var hs2 = get_tree().get_first_node_in_group("horse")
-		if hs2 and hs2.visible and not inside and not mine and hs2.global_position.distance_to(player.global_position) < 48.0:
+		if hs2 and hs2.visible and not inside and not mine and hs2.global_position.distance_to(player.global_position) < player.REACH_R:
 			player.try_mount(hud)
 			return
 		if near_door2:

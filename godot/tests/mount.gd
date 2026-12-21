@@ -43,6 +43,7 @@ func _process(dt: float) -> void:
 				st = 2; t = 2.5
 		2:
 			if t > 6.5:
+				main.player.global_position = main.player.horse().global_position + Vector2(-85, 10)
 				_tap("interact")
 				st = 3; t = 2.5
 		3:
@@ -52,9 +53,21 @@ func _process(dt: float) -> void:
 				set_meta("b", 1); _shot("m2")
 			if t > 2.95 and not has_meta("c"):
 				set_meta("c", 1); _shot("m3")
-			if t > 3.6:
-				print("riding after E: ", main.player.riding)
+			if t > 5.0:
+				print("riding after E (walked over first): ", main.player.riding)
 				_shot("m4")
+				Input.action_press("down")
+				st = 40; t = 2.5
+		40:
+			if t > 3.4:
+				_shot("down")
+				Input.action_release("down")
+				Input.action_press("up")
+				st = 41; t = 2.5
+		41:
+			if t > 3.4:
+				_shot("up")
+				Input.action_release("up")
 				_tap("interact")
 				st = 4; t = 2.5
 		4:

@@ -5,12 +5,16 @@ extends CharacterBody2D
 ## Whistle (G) and she gallops to Kael from wherever she is. While Kael rides her she hides here and the
 ## player draws her under him.
 
-const SHEETS := {"idle": "sm_idle", "walk": "sm_walk", "gallop": "sm_gallop"}
+const SHEETS := {"idle": "sm_idle", "walk": "sm_walk", "gallop": "sm_gallop",
+	"walk_s": "sm_walk_s", "gallop_s": "sm_gallop_s", "walk_n": "sm_walk_n", "gallop_n": "sm_gallop_n"}
 const FW := 72
 const FH := 44
+const FBW := 44            # front / back frames
+const FBH := 48
 
 var state := "graze"        # graze · wander · come · flee · ridden
 var anim := "idle"
+var view := "e"            # e side · s toward the camera · n away from it
 var fr := 0.0
 var fs := 1.0
 var home := Vector2.ZERO
@@ -26,8 +30,17 @@ static var tex := {}
 
 static func sheet(a: String) -> Texture2D:
 	if not tex.has(a):
-		tex[a] = load("res://assets/hero/%s.png" % SHEETS[a])
+		var pth := "res://assets/hero/%s.png" % SHEETS.get(a, "sm_idle")
+		tex[a] = load(pth) if ResourceLoader.exists(pth) else null
 	return tex[a]
+
+## Which way she is seen from, for a movement vector (keeps the last one when standing).
+static func view_for(v: Vector2, last: String) -> String:
+	if v.length() < 3.0:
+		return last
+	if absf(v.y) > absf(v.x) * 1.25:
+		return "s" if v.y > 0.0 else "n"
+	return "e"
 
 func _ready() -> void:
 	add_to_group("horse")
@@ -103,8 +116,8 @@ func _physics_process(dt: float) -> void:
 				if randf() < 0.45:
 					state = "wander"
 					target = home + Vector2(randf_range(-60, 60), randf_range(-36, 36))
-				else:
-					graze_t = randf_range(2.0, 4.5)
+				elif randf() < 0.5:
+					graze_t = randf_range(1.5, 3.0)
 		"wander":
 			spd = 26.0
 			if global_position.distance_to(target) < 4.0:
@@ -161,6 +174,7 @@ func _physics_process(dt: float) -> void:
 	else:
 		velocity = Vector2.ZERO
 	var v := velocity.length()
+	view = view_for(velocity, view)
 	anim = "gallop" if v > 110.0 else ("walk" if v > 4.0 else "idle")
 	var fps := 14.0 if anim == "gallop" else (9.0 * clampf(v / 40.0, 0.6, 1.6) if anim == "walk" else 3.0)
 	fr += dt * fps
@@ -188,12 +202,19 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.28))
 	draw_circle(Vector2(0, 0), 20.0, Color(0, 0, 0, 0.32))
 	draw_set_transform(Vector2.ZERO)
-	draw_horse(self, anim, _frame(), fs, Vector2.ZERO, Color(1, 1, 1))
+	draw_horse(self, anim, _frame(), fs, Vector2.ZERO, Color(1, 1, 1), view)
 	if arrive_fx > 0.0:
 		var k := arrive_fx / 0.8
 		draw_arc(Vector2(0, -20), 26.0 * (1.2 - k * 0.4), 0, TAU, 20, Color(0.8, 0.1, 0.12, 0.35 * k), 1.0)
 
-static func draw_horse(ci: CanvasItem, a: String, f: int, side: float, off: Vector2, mod: Color) -> void:
+static func draw_horse(ci: CanvasItem, a: String, f: int, side: float, off: Vector2, mod: Color, vw := "e") -> void:
+	if vw != "e":
+		var key := ("gallop_" if a == "gallop" else "walk_") + vw
+		var t2 := sheet(key)
+		if t2 != null:
+			var ff := f % 6 if a != "idle" else 0
+			ci.draw_texture_rect_region(t2, Rect2(off.x - FBW / 2.0, off.y - FBH + 1, FBW, FBH), Rect2(ff * FBW, 0, FBW, FBH), mod)
+			return
 	var tx := sheet(a)
 	var src := Rect2(f * FW, 0, FW, FH)
 	var dst := Rect2(off.x - FW / 2.0, off.y - FH + 1, FW, FH)

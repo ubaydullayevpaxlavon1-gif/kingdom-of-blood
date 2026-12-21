@@ -216,6 +216,18 @@ func _physics_process(dt: float) -> void:
 		return
 	if whistle_t > 0.0:
 		inp = Vector2.ZERO
+	if approach_t > 0.0:
+		var hz := horse()
+		approach_t -= dt
+		if inp.length() > 0.1 or hz == null or not hz.visible:
+			approach_t = 0.0              # the player took over
+		else:
+			var dv: Vector2 = hz.global_position + Vector2(-hz.fs * 16.0, 4.0) - global_position
+			if dv.length() < 12.0 or global_position.distance_to(hz.global_position) < MOUNT_R - 8.0:
+				approach_t = 0.0
+				try_mount(hud)
+				return
+			inp = dv.normalized()
 	if hop_t > 0.0:
 		_hop_update(dt)
 	if art_t > 0.0:
@@ -288,7 +300,7 @@ func _physics_process(dt: float) -> void:
 							main.popup(global_position + Vector2(0, -30), Game.ITEMS[q].name.to_upper(), false, Game.RAR_COL[Game.ITEMS[q].rar])
 					elif hud and r != "":
 						hud.toast(r.to_upper())
-			if Input.is_action_just_pressed("interact") and swing <= 0.0 and not moving:
+			if Input.is_action_just_pressed("interact") and swing <= 0.0 and not moving and approach_t <= 0.0 and not (horse() != null and horse().visible and horse().global_position.distance_to(global_position) < REACH_R):
 				crouch_t = 0.34
 			if Input.is_action_just_pressed("blood") and swing <= 0.0 and art_t <= 0.0:
 				_try_blood(hud)
@@ -1453,6 +1465,7 @@ var riding := false
 var ride_ph := 0.0
 var ride_side := 1.0
 var ride_anim := "idle"
+var ride_view := "e"
 var hop_t := 0.0             # climbing on / off: a short hop
 var whistle_t := 0.0
 var sprinting := false
@@ -1460,7 +1473,9 @@ var hop_on := true
 var hop_from := Vector2.ZERO
 var gallop_snd: AudioStreamPlayer
 const MOUNT_LEN := 0.55
-const MOUNT_R := 48.0
+const MOUNT_R := 40.0
+const REACH_R := 110.0      # E within this: Kael goes to her himself, then climbs up
+var approach_t := 0.0
 
 func horse() -> Node:
 	return get_tree().get_first_node_in_group("horse")
@@ -1504,6 +1519,12 @@ func try_mount(hud: Node) -> void:
 		return
 	var why := can_ride()
 	var h := horse()
+	if why == "" and h != null and h.visible and h.global_position.distance_to(global_position) > MOUNT_R and h.global_position.distance_to(global_position) < REACH_R:
+		approach_t = 2.0          # walk over to her, then mount
+		h.stay_t = maxf(h.stay_t, 5.0)
+		if h.state != "come" and h.state != "ridden":
+			h.state = "graze"
+		return
 	if why != "" or h == null or not h.visible or h.global_position.distance_to(global_position) > MOUNT_R:
 		if hud:
 			hud.toast(why.to_upper() if why not in ["", "no"] else "SHADOWMANE IS NOT HERE - PRESS G TO WHISTLE")
@@ -1609,6 +1630,7 @@ func _ride(dt: float, inp: Vector2, hud: Node) -> void:
 		velocity = Vector2.ZERO
 	var v := velocity.length()
 	moving = v > 6.0
+	ride_view = preload("res://scripts/horse.gd").view_for(velocity, ride_view)
 	ride_anim = "gallop" if v > 165.0 else ("walk" if v > 6.0 else "idle")
 	ride_ph += dt * (14.0 if ride_anim == "gallop" else (8.0 * clampf(v / 90.0, 0.7, 1.6) if ride_anim == "walk" else 3.0))
 	_gallop_snd(ride_anim == "gallop" or (ride_anim == "walk" and v > 90.0), clampf(v / 250.0, 0.2, 1.0))
@@ -1641,6 +1663,19 @@ func _draw_ride() -> void:
 	var HorseS = preload("res://scripts/horse.gd")
 	# the instant a rider's weight lands she dips a pixel
 	var dip := Vector2(0, 1) if (hop_on and hop_t > 0.0 and hop_t < 0.08) else Vector2.ZERO
+	var vw := ride_view if hop_t <= 0.0 else "e"
+	if vw != "e" and HorseS.sheet(("gallop_" if ride_anim == "gallop" else "walk_") + vw) != null:
+		var b2 := 0.0
+		if ride_anim == "gallop": b2 = [0.0, -1.0, -2.0, -1.0, 0.0, 1.0][f % 6]
+		elif ride_anim == "walk": b2 = [0.0, -1.0, 0.0, 0.0, -1.0, 0.0][f % 6]
+		if vw == "s":
+			# riding toward the camera: her head and neck are in front of Kael
+			HeroArt.draw(self, Vector2(0, -30 + b2), 1.0, {"face": Vector2(0, 1), "zone": _zone(), "t": t, "flash": flash > 0.0})
+			HorseS.draw_horse(self, ride_anim, f, ride_side, dip, Color(1, 1, 1), "s")
+		else:
+			HorseS.draw_horse(self, ride_anim, f, ride_side, dip, Color(1, 1, 1), "n")
+			HeroArt.draw(self, Vector2(0, -35 + b2), 1.0, {"face": Vector2(0, -1), "zone": _zone(), "t": t, "flash": flash > 0.0})
+		return
 	HorseS.draw_horse(self, ride_anim, f, ride_side, dip, Color(1, 1, 1))
 	var bob := 0.0
 	if ride_anim == "gallop":
