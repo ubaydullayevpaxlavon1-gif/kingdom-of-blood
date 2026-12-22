@@ -54,12 +54,12 @@ func to_world(q: Vector2) -> Vector2:
 	return center + (q - R.get_center()) * _scale()
 
 func _clamp_center() -> void:
-	var W: Vector2 = main.WORLD
-	center = Vector2(clampf(center.x, 0, W.x), clampf(center.y, 0, W.y))
+	var S: Rect2 = main.ocean.OPEN
+	center = center.clamp(S.position, S.end)
 
 func _zoom_at(q: Vector2, f: float) -> void:
 	var before := to_world(q)
-	zoom = clampf(zoom * f, 1.0, 40.0)
+	zoom = clampf(zoom * f, 0.7, 40.0)
 	var after := to_world(q)
 	center += before - after
 	_clamp_center()
@@ -194,6 +194,38 @@ static func marker_icon(ci: CanvasItem, q: Vector2, k: int, big := false) -> voi
 			ci.draw_rect(Rect2(q + Vector2(-3, -7) * s, Vector2(6, 1.5) * s), c)
 			ci.draw_rect(Rect2(q + Vector2(-0.5, -5) * s, Vector2(1, 1) * s), Color("f0d050"))
 
+## The sea chart: the lost isle (a smudge in the mist until someone has stood on it) and Kael's ships.
+func _draw_sea() -> void:
+	var S: Node2D = main.ocean
+	var a := to_screen(S.isle.position)
+	var b := to_screen(S.isle.end)
+	var box := Rect2(a, b - a)
+	if box.intersects(R):
+		var known: bool = S.seen()
+		var cut := box.intersection(R)
+		var tk: Vector2 = S.tmap.get_size() / box.size
+		draw_texture_rect_region(S.tmap, cut, Rect2((cut.position - a) * tk, cut.size * tk), Color.WHITE if known else Color(0.24, 0.36, 0.48, 0.32))
+		var c := box.get_center()
+		if not known:
+			for i in 9:
+				var q := c + Vector2(cos(i * 2.4 + t * 0.07) * box.size.x * 0.36, sin(i * 1.7 + t * 0.05) * box.size.y * 0.3)
+				if R.grow(-box.size.x * 0.2).has_point(q):
+					draw_circle(q, box.size.x * 0.17, Color(0.62, 0.74, 0.82, 0.10))
+		if R.grow(-20).has_point(c):
+			var nm := "YS-MAREN" if known else "UNCHARTED WATERS"
+			_txt(nm, Vector2(c.x - _w(nm) / 2.0, c.y + (2 if known else 8)), Color(0.7, 1.0, 0.94, 0.95) if known else Color(0.75, 0.85, 0.95, 0.75))
+			if not known:
+				_txt("?", Vector2(c.x - _w("?", Game.font_h, 14) / 2.0, c.y - 3), Color(0.85, 0.95, 1.0, 0.8), Game.font_h, 14)
+	for s in S.ships:
+		var q := to_screen(s.global_position)
+		if R.grow(-4).has_point(q) and (zoom >= 3.0 or s.kind == "carrack"):
+			draw_colored_polygon(PackedVector2Array([q + Vector2(-4, 0), q + Vector2(4, 0), q + Vector2(2, 2.5), q + Vector2(-2, 2.5)]), Color("e8d8b0"))
+			draw_colored_polygon(PackedVector2Array([q + Vector2(0, -5), q + Vector2(3, -1), q + Vector2(0, -1)]), Color("d84040"))
+	if zoom >= 1.6:
+		var gq := to_screen(S.GATE + Vector2(0, -900))
+		if R.grow(-24).has_point(gq):
+			_txt("to Sunscar by the canal", gq - Vector2(_w("to Sunscar by the canal") / 2.0, 0), Color(0.7, 0.85, 0.95, 0.7))
+
 func _draw() -> void:
 	if main == null:
 		return
@@ -213,6 +245,7 @@ func _draw() -> void:
 		var a := to_screen(vis.position)
 		var b := to_screen(vis.end)
 		draw_texture_rect_region(main.minimap, Rect2(a, b - a).intersection(R), Rect2(vis.position * tk, vis.size * tk))
+	_draw_sea()
 	draw_rect(R, Color(0.25, 0.15, 0.05, 0.12))
 	# faint grid
 	var step := 4000.0 if zoom < 6.0 else 1000.0
@@ -235,7 +268,7 @@ func _draw() -> void:
 			if R.has_point(c):
 				var nm: String = main.ZTITLE[z]
 				_txt(nm, Vector2(c.x - _w(nm) / 2.0, c.y - 6), Color(0.95, 0.88, 0.7, 0.9))
-	var kc := {"town": Color("f0d890"), "hamlet": Color("c8b08a"), "shrine": Color("8ac8ff"), "mine": Color("a89080"), "village": Color("ffffff"), "lair": Color("ff4040"), "dungeon": Color("c88aff"), "city": Color("6af0d0"), "mission": Color("ff4a2a"), "arena": Color("ffb040")}
+	var kc := {"town": Color("f0d890"), "hamlet": Color("c8b08a"), "shrine": Color("8ac8ff"), "mine": Color("a89080"), "village": Color("ffffff"), "lair": Color("ff4040"), "dungeon": Color("c88aff"), "city": Color("6af0d0"), "mission": Color("ff4a2a"), "arena": Color("ffb040"), "port": Color("bfe6ff"), "gate": Color("8fc8e8")}
 	for p in main.pois:
 		var key: String = "%s@%d,%d" % [p[1], int(p[0].x), int(p[0].y)]
 		if not Game.discovered.has(key):
@@ -251,6 +284,12 @@ func _draw() -> void:
 			"dungeon", "city":
 				draw_colored_polygon(PackedVector2Array([q + Vector2(0, -3), q + Vector2(3, 0), q + Vector2(0, 3), q + Vector2(-3, 0)]), col)
 				draw_rect(Rect2(q - Vector2(0.5, 0.5), Vector2(1, 1)), Color.BLACK)
+			"port", "gate":
+				# an anchor
+				draw_circle(q, 5.0, Color(0, 0, 0, 0.6))
+				draw_line(q + Vector2(0, -3), q + Vector2(0, 3), col, 1.0)
+				draw_line(q + Vector2(-2, -1), q + Vector2(2, -1), col, 1.0)
+				draw_arc(q + Vector2(0, 0.5), 3.0, 0.2, PI - 0.2, 8, col, 1.0)
 			"arena":
 				# crossed swords
 				draw_circle(q, 4.0, Color(0, 0, 0, 0.7))
@@ -262,7 +301,7 @@ func _draw() -> void:
 				draw_circle(q, 2.5, col)
 				draw_arc(q, 4.0, 0, TAU, 12, Color(0, 0, 0, 0.8), 1.0)
 			_: draw_rect(Rect2(q - Vector2(1, 1), Vector2(2, 2)), col)
-		if zoom >= 8.0 or (zoom >= 4.0 and p[2] in ["town", "village", "shrine", "dungeon", "city", "mission", "arena"]):
+		if zoom >= 8.0 or (zoom >= 4.0 and p[2] in ["town", "village", "shrine", "dungeon", "city", "mission", "arena", "port", "gate"]):
 			_txt(p[1], Vector2(q.x + 4, q.y + 3), Color(col.r, col.g, col.b, 0.9))
 	for id in main.fires:
 		if Game.lit.has(id):

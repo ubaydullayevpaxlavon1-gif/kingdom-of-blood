@@ -6,7 +6,7 @@ extends Node
 
 const LAYERS := ["wind", "rain", "snow", "water", "birds", "crickets", "frogs", "cave"]
 const GAIN := {"wind": -9.0, "rain": -7.0, "snow": -8.0, "water": -8.0, "birds": -12.0, "crickets": -13.0, "frogs": -12.0, "cave": -9.0}
-const WIND := {"high": 0.75, "snow": 0.8, "desert": 0.55, "lava": 0.35, "blood": 0.4, "hollow": 0.4, "sunken": 0.35, "capital": 0.22, "town": 0.22, "forest": 0.16, "swamp": 0.14, "japan": 0.24}
+const WIND := {"high": 0.75, "snow": 0.8, "desert": 0.55, "lava": 0.35, "blood": 0.4, "hollow": 0.4, "sunken": 0.35, "capital": 0.22, "town": 0.22, "forest": 0.16, "swamp": 0.14, "japan": 0.24, "sea": 0.6, "veil": 0.45, "isle": 0.35}
 
 var main: Node
 var p := {}
@@ -38,7 +38,7 @@ func _water_near() -> float:
 	var pl: Node2D = main.player
 	if pl == null:
 		return 0.0
-	if pl.get("swimming"):
+	if pl.get("swimming") or pl.get("sailing"):
 		return 1.0
 	var c := Vector2i(pl.global_position / 16.0)
 	var n := 0
@@ -47,9 +47,11 @@ func _water_near() -> float:
 		for ox in range(-7, 8):
 			var tx := c.x + ox
 			var ty := c.y + oy
+			var m := 0
 			if tx < 0 or ty < 0 or tx >= main.MW or ty >= main.MH:
-				continue
-			var m: int = main.mat[ty * main.MW + tx]
+				m = 17 if main.ocean.water_out(Vector2(tx * 16 + 8, ty * 16 + 8)) > 0 else 0
+			else:
+				m = main.mat[ty * main.MW + tx]
 			if m >= 17 and m <= 19:
 				n += 1
 				best = minf(best, Vector2(ox, oy).length())
@@ -83,7 +85,7 @@ func _process(dt: float) -> void:
 	want["water"] = water_k
 	var calm := 1.0 - clampf(wk * 1.2, 0.0, 1.0)
 	want["birds"] = (1.0 - night) * calm * (0.8 if z in ["town", "forest", "japan", "capital", "swamp"] else 0.0)
-	want["crickets"] = smoothstep(0.35, 0.8, night) * calm * (0.9 if z in ["town", "forest", "japan", "capital", "high"] else 0.0)
+	want["crickets"] = smoothstep(0.35, 0.8, night) * calm * (0.9 if z in ["town", "forest", "japan", "capital", "high", "isle"] else 0.0)
 	want["frogs"] = (0.35 + 0.65 * night) * (1.0 if z == "swamp" else 0.0)
 	want["cave"] = 0.0
 	if cave:

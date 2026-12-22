@@ -12,14 +12,15 @@ const WORLD := Vector2(MW * T, MH * T)
 const ZN := ["town", "forest", "snow", "high", "swamp", "hollow", "desert", "japan", "lava", "sunken", "blood", "capital"]
 const ZTITLE := {"town": "GREENVALE", "forest": "BLACKWOOD FOREST", "snow": "FROSTMOURNE EXPANSE", "high": "IRONFANG HIGHLANDS",
 	"swamp": "MIRE OF WHISPERS", "hollow": "HOLLOWVEIL", "desert": "SUNSCAR DESERT", "japan": "SAKURAGAWA",
-	"lava": "ASHEN REACH", "sunken": "THE SUNKEN KINGDOM", "blood": "BLOODFALL WASTES", "capital": "VALDORIA CAPITAL"}
+	"lava": "ASHEN REACH", "sunken": "THE SUNKEN KINGDOM", "blood": "BLOODFALL WASTES", "capital": "VALDORIA CAPITAL",
+	"sea": "THE CRIMSON SEA", "veil": "THE VEIL", "isle": "YS-MAREN"}
 ## the four biomes of the art-direction document, named under the region title
-const ZEPI := {"town": "Crimson Hollow", "forest": "Bloodroot Wilds", "swamp": "Bloodroot Wilds", "desert": "Scarlet Dunes", "snow": "Frostfang Reach"}
-const ZLV := {"town": 1, "forest": 2, "swamp": 3, "high": 4, "snow": 5, "desert": 5, "hollow": 6, "japan": 7, "sunken": 8, "lava": 9, "blood": 10, "capital": 12}
+const ZEPI := {"town": "Crimson Hollow", "forest": "Bloodroot Wilds", "swamp": "Bloodroot Wilds", "desert": "Scarlet Dunes", "snow": "Frostfang Reach", "isle": "The Lost Isle", "veil": "No chart goes further"}
+const ZLV := {"town": 1, "forest": 2, "swamp": 3, "high": 4, "snow": 5, "desert": 5, "hollow": 6, "japan": 7, "sunken": 8, "lava": 9, "blood": 10, "capital": 12, "sea": 1, "veil": 9, "isle": 9}
 const ZAMB := {"town": Color(1, 1, 1), "forest": Color(0.9, 0.96, 0.9), "snow": Color(0.96, 0.98, 1.06), "high": Color(0.96, 0.97, 0.98),
 	"swamp": Color(0.9, 0.95, 0.86), "hollow": Color(0.88, 0.82, 1.0), "desert": Color(1.05, 1.0, 0.92), "japan": Color(1.0, 0.97, 0.99),
-	"lava": Color(1.0, 0.8, 0.72), "sunken": Color(0.84, 0.94, 0.96), "blood": Color(1.0, 0.78, 0.78), "capital": Color(0.98, 0.97, 0.98)}
-const ZFOG := {"forest": 0.18, "swamp": 0.34, "hollow": 0.3, "sunken": 0.22, "blood": 0.2, "lava": 0.14, "snow": 0.12, "high": 0.1}
+	"lava": Color(1.0, 0.8, 0.72), "sunken": Color(0.84, 0.94, 0.96), "blood": Color(1.0, 0.78, 0.78), "capital": Color(0.98, 0.97, 0.98), "sea": Color(0.95, 0.99, 1.03), "veil": Color(0.72, 0.84, 0.92), "isle": Color(0.78, 0.86, 0.98)}
+const ZFOG := {"forest": 0.18, "swamp": 0.34, "hollow": 0.3, "sunken": 0.22, "blood": 0.2, "lava": 0.14, "snow": 0.12, "high": 0.1, "sea": 0.06, "veil": 0.4, "isle": 0.24}
 const ZMUSIC := {"town": "village", "japan": "village", "capital": "village", "desert": "village"}
 const PATHMAT := {"snow": 14, "desert": 15, "lava": 16, "capital": 13, "sunken": 13}
 const PATCH := {"town": 11, "forest": 0, "swamp": 18, "japan": 11, "sunken": 19, "capital": 11}
@@ -196,7 +197,7 @@ func _ready() -> void:
 		_generate()
 	_spawn_live()
 	for c in ents.get_children():
-		if c != castle:   # far too big to cull by its corner; the renderer clips it anyway
+		if c != castle and not c.is_in_group("ship"):   # far too big to cull by its corner; the renderer clips it anyway
 			_register_static(c)
 	print("world built in ", Time.get_ticks_msec() - t0, " ms")
 	player = preload("res://scripts/player.gd").new()
@@ -215,10 +216,10 @@ func _ready() -> void:
 		add_child(tg)
 	_make_stain()
 	var cam: Camera2D = player.get_node("Cam")
-	cam.limit_left = 0
-	cam.limit_top = 0
-	cam.limit_right = int(WORLD.x)
-	cam.limit_bottom = int(WORLD.y)
+	cam.limit_left = int(ocean.OPEN.position.x)
+	cam.limit_top = int(ocean.OPEN.position.y)
+	cam.limit_right = int(ocean.OPEN.end.x)
+	cam.limit_bottom = int(ocean.OPEN.end.y)
 	_weather()
 	_atmosphere()
 	var ksky = preload("res://scripts/kob_sky.gd").new()
@@ -237,6 +238,7 @@ func _ready() -> void:
 	hud = preload("res://scripts/hud.gd").new()
 	add_child(hud)
 	minimap = ImageTexture.create_from_image(mini_img)
+	ocean.restore()
 	Game.quest_changed.connect(func():
 		Game.save_game(world_pos())
 		hud.toast("QUEST UPDATED · AUTOSAVED"))
@@ -320,7 +322,10 @@ func _zones() -> void:
 			elif d < 66.0:
 				mat[k] = 6
 
+var ocean: Node2D = null       # everything beyond the coast
 func zone_at(p: Vector2) -> String:
+	if ocean and (p.x < 0.0 or p.y < 0.0 or p.x >= WORLD.x or p.y >= WORLD.y):
+		return ocean.zone_out(p)
 	var tx := clampi(int(p.x / T), 0, MW - 1)
 	var ty := clampi(int(p.y / T), 0, MH - 1)
 	return ZN[zmap[ty * MW + tx]]
@@ -369,7 +374,8 @@ func _layers() -> void:
 
 func _bounds() -> void:
 	var sb := StaticBody2D.new()
-	for r in [Rect2(-20, 0, 20, WORLD.y), Rect2(WORLD.x, 0, 20, WORLD.y), Rect2(0, -20, WORLD.x, 20), Rect2(0, WORLD.y, WORLD.x, 20)]:
+	var O: Rect2 = preload("res://scripts/sea.gd").OPEN      # the edge of the world lies far out at sea
+	for r in [Rect2(O.position.x - 20, O.position.y, 20, O.size.y), Rect2(O.end.x, O.position.y, 20, O.size.y), Rect2(O.position.x, O.position.y - 20, O.size.x, 20), Rect2(O.position.x, O.end.y, O.size.x, 20)]:
 		var cs := CollisionShape2D.new()
 		var sh := RectangleShape2D.new()
 		sh.size = r.size
@@ -2357,6 +2363,8 @@ func _detail_chunk(bk: Vector2i) -> Node2D:
 			if meadow > 0.35 and b == 0 and not paved and z in ["town", "japan", "capital"] and r.randf() < 0.55:
 				name = ["flowers_red", "flowers_yellow", "meadow_a", "flowers_white", "meadow_b", "flowers_blue", "lavender", "flowers_purple"][(tx / 7 + ty / 5) % 8] if z != "japan" else "flowers_pink"
 			ch.add(name, Vector2(tx * T + r.randf_range(5, 11), ty * T + r.randf_range(10, 15)), r.randf() < 0.5)
+	if bk.x < 0 or bk.y < 0:
+		ocean.details(ch, bk)
 	add_child(ch)
 	return ch
 
@@ -2376,9 +2384,9 @@ var atmos: ShaderMaterial
 var atmos_rect: ColorRect
 var clouds: Parallax2D
 var moon: DirectionalLight2D
-const ZATM := {"forest": [0.32, 0.4, 0.3], "swamp": [0.4, 0.1, 0.12], "hollow": [0.36, 0.25, 0.15], "sunken": [0.3, 0.15, 0.0], "blood": [0.26, 0.1, 0.0],
+const ZATM := {"veil": [0.62, 0.0, 0.0], "isle": [0.3, 0.3, 0.1], "sea": [0.05, 0.0, 0.0], "forest": [0.32, 0.4, 0.3], "swamp": [0.4, 0.1, 0.12], "hollow": [0.36, 0.25, 0.15], "sunken": [0.3, 0.15, 0.0], "blood": [0.26, 0.1, 0.0],
 	"lava": [0.26, 0.0, 0.0], "snow": [0.22, 0.12, 0.0], "high": [0.18, 0.18, 0.0], "japan": [0.14, 0.35, 0.14], "town": [0.12, 0.2, 0.04], "capital": [0.14, 0.12, 0.0], "desert": [0.06, 0.1, 0.0]}
-const ZFOGC := {"forest": Color(0.42, 0.62, 0.5), "swamp": Color(0.55, 0.62, 0.45), "hollow": Color(0.55, 0.45, 0.75), "sunken": Color(0.45, 0.6, 0.65), "blood": Color(0.6, 0.25, 0.25),
+const ZFOGC := {"veil": Color(0.62, 0.76, 0.84), "isle": Color(0.36, 0.66, 0.72), "sea": Color(0.7, 0.8, 0.88), "forest": Color(0.42, 0.62, 0.5), "swamp": Color(0.55, 0.62, 0.45), "hollow": Color(0.55, 0.45, 0.75), "sunken": Color(0.45, 0.6, 0.65), "blood": Color(0.6, 0.25, 0.25),
 	"lava": Color(0.62, 0.22, 0.14), "snow": Color(0.7, 0.8, 1.0), "high": Color(0.66, 0.72, 0.86), "japan": Color(0.85, 0.75, 0.8), "town": Color(0.8, 0.8, 0.75), "capital": Color(0.6, 0.6, 0.68), "desert": Color(0.9, 0.78, 0.55)}
 
 func _atmosphere() -> void:
@@ -2814,17 +2822,25 @@ func _floor_bytes() -> PackedByteArray:
 		i += 3
 	return d
 
+var floor_rect: ColorRect
 func _floor(rgb: PackedByteArray) -> void:
 	var img := Image.create_from_data(MW, MH, false, Image.FORMAT_RGB8, rgb)
 	var fl := ColorRect.new()
-	fl.size = WORLD
+	var O: Rect2 = ocean.OPEN
+	fl.position = O.position
+	fl.size = O.size
 	fl.z_index = -10
 	fl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sm := ShaderMaterial.new()
 	sm.shader = preload("res://shaders/ground.gdshader")
 	sm.set_shader_parameter("atlas", preload("res://assets/tiles/ground.png"))
 	sm.set_shader_parameter("mat_map", ImageTexture.create_from_image(img))
-	sm.set_shader_parameter("world", WORLD)
+	sm.set_shader_parameter("world", O.size)
+	sm.set_shader_parameter("origin", O.position)
+	sm.set_shader_parameter("isl_map", ImageTexture.create_from_image(Image.create_from_data(ocean.iw, ocean.ih, false, Image.FORMAT_RGB8, ocean.irgb)))
+	sm.set_shader_parameter("isl_o", Vector2(ocean.ox, ocean.oy))
+	sm.set_shader_parameter("isl_n", Vector2(ocean.iw, ocean.ih))
+	floor_rect = fl
 	sm.set_shader_parameter("tiles", Vector2(MW, MH))
 	fl.material = sm
 	floor_mat = sm
@@ -3189,14 +3205,20 @@ func _process(dt: float) -> void:
 	var want_look: Vector2 = player.velocity * 0.25
 	if lock and is_instance_valid(lock):
 		want_look = (lock.global_position - player.global_position) * 0.4
-	look = look.lerp(want_look, minf(1.0, dt * 3.0))
+	if player.sailing == null:
+		look = look.lerp(want_look, minf(1.0, dt * 3.0))
 	var zm := 1.0
 	if mine and mine.has_method("view"):
 		var vw: Array = mine.view(player)       # the Coliseum: wide shots, and an eye on the opponent
 		zm = vw[0]
 		look = look.lerp(vw[1], minf(1.0, dt * 4.0))
+	elif player.sailing:
+		zm = player.sailing.SPEC[player.sailing.kind][4]
+		want_look = player.sailing.vel * Vector2(0.42, 0.40) + Vector2(0, -26)
+		look = look.lerp(want_look, minf(1.0, dt * 1.4))
 	if absf(cam.zoom.x - zm) > 0.001:
-		cam.zoom = Vector2.ONE * (zm if absf(cam.zoom.x - zm) < 0.01 or mine == null else lerpf(cam.zoom.x, zm, minf(1.0, dt * 4.5)))
+		var ease_z: bool = mine != null or player.sailing != null or ocean.zoom_t > 0.0
+		cam.zoom = Vector2.ONE * (zm if absf(cam.zoom.x - zm) < 0.004 or not ease_z else lerpf(cam.zoom.x, zm, minf(1.0, dt * 4.5)))
 	cam.offset = (Vector2(0, -12) + look + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake_amt).round()
 	if floor_mat:
 		floor_mat.set_shader_parameter("player", player.global_position.floor())
@@ -3287,6 +3309,10 @@ func _process(dt: float) -> void:
 	loot = loot.filter(func(l): return not l.has("dead"))
 	fx.loot = loot
 	hud.prompt("", Vector2.ZERO)
+	floor_rect.visible = mine == null and inside == null
+	if zone == "isle" and not Game.flags.get("isle_seen", false):
+		Game.flags["isle_seen"] = true
+		hud.lore("Ys-Maren", "Sailors swear the isle moves. Four stones stand on it, each cut with a different moon, and a door that opens for none of them alone. No one has come back to say what the door is for.")
 	_souls_update(dt)
 	var near_door: Node = null
 	if not inside and not hud.talking:
@@ -3370,7 +3396,11 @@ func _process(dt: float) -> void:
 			if player.global_position.distance_to(m.global_position + Vector2(0, 12)) < 26.0:
 				near_shop = m
 				hud.prompt("Trade" if m.is_open() else "Closed until dawn", m.global_position + Vector2(0, -46))
+	if not inside and not mine and not hud.talking and not player.dead:
+		ocean.prompt()
 	if Input.is_action_just_pressed("interact") and not hud.paused and not hud.fire and hud.menu == "" and not player.dead and not hud.talking:
+		if not inside and not mine and not (player.riding and ocean._near_ship(player.global_position) == null) and ocean.interact():
+			return
 		# E: into Shadowmane's saddle when she stands close, out of it when riding
 		if player.riding:
 			player.dismount()
@@ -3495,7 +3525,7 @@ var wx_off := false
 # Each region has its own climate; rain falls as snow in the cold north, as dust in the desert.
 # Showers build up and die away slowly; storms bring lightning and late thunder.
 const WX_STATES := ["clear", "cloudy", "light", "heavy", "storm"]
-const WX_CLIMATE := {
+const WX_CLIMATE := {"sea": [0.55, 0.27, 0.12, 0.05, 0.01], "veil": [0.6, 0.4, 0.0, 0.0, 0.0], "isle": [0.6, 0.3, 0.1, 0.0, 0.0],
 	"town": [0.46, 0.26, 0.17, 0.08, 0.03], "capital": [0.46, 0.26, 0.17, 0.08, 0.03],
 	"forest": [0.32, 0.26, 0.22, 0.13, 0.07], "swamp": [0.22, 0.26, 0.25, 0.18, 0.09],
 	"sunken": [0.25, 0.27, 0.24, 0.16, 0.08], "japan": [0.5, 0.26, 0.16, 0.07, 0.01],
@@ -3632,7 +3662,7 @@ func _enter_house(h: Node) -> void:
 	_fade(func():
 		var home := _is_home(h)
 		var room = preload("res://scripts/home.gd").new() if home else preload("res://scripts/interior.gd").new()
-		room.position = Vector2(-4000, -3000 + houses.find(h) * 0.0)
+		room.position = Vector2(-44000, -3000 + houses.find(h) * 0.0)
 		room.build(h, h.get_meta("role", "idler"), h.get_meta("zone", "town"), h.seed_v)
 		ents.add_child(room)
 		inside = room
@@ -4024,7 +4054,7 @@ var mine: Node = null
 var mine_idx := 0
 var mine_from := Vector2.ZERO
 var mine_lim: Array = []
-const MINE_AT := Vector2(-14000, -9000)
+const MINE_AT := Vector2(-54000, -9000)
 
 ## Cut a cave mouth into one long cliff in each rocky region.
 func _mine_entrances() -> void:
@@ -4368,6 +4398,10 @@ func _spawn_live() -> void:
 	_kob_scatter()
 	_uw_place()
 	_ar_place()
+	ocean = preload("res://scripts/sea.gd").new()
+	ocean.main = self
+	add_child(ocean)
+	ocean.place()
 	_floor(floor_rgb)
 	for z in lairs:
 		if not Game.bosses.get(LAIRS[z], false):
@@ -4625,7 +4659,7 @@ func _make_door(sp: Array) -> void:
 	doors.append(d)
 
 var doors: Array = []
-const DUNGEON_AT := Vector2(-30000, -22000)
+const DUNGEON_AT := Vector2(-60000, -22000)
 
 func enter_dungeon(sp: Array) -> void:
 	Sfx.play("door")
@@ -4861,6 +4895,8 @@ func _night_hunt(dt: float) -> void:
 		return
 	night_t = 3.0 if blood_moon else 7.0
 	var z := zone_at(player.global_position)
+	if not villages.has(z) or player.sailing:
+		return
 	# villages are safe ground... except under the Blood Moon
 	if not blood_moon and (z == "town" or Vector2(villages[z].c).distance_to(player.global_position) < 360.0):
 		return
@@ -4910,7 +4946,12 @@ func _activate(b: Vector2i) -> void:
 	for v in buckets.get(b, []):
 		if v >= SPEC_BASE:
 			var sp: Array = specs[v - SPEC_BASE]
-			if sp[0] == "p":
+			if sp[0] == "s":
+				var sp2 := preload("res://scripts/sea_prop.gd").new()
+				sp2.setup(sp[1], sp[2])
+				ents.add_child(sp2)
+				nodes.append(sp2)
+			elif sp[0] == "p":
 				var p := preload("res://scripts/props.gd").new()
 				p.setup(sp[1], sp[2], sp[3], sp[4])
 				for m in sp[5]:
@@ -4940,6 +4981,8 @@ func _activate(b: Vector2i) -> void:
 	nodes.append(_detail_chunk(b))
 	if b.x >= 0 and b.y >= 0:
 		nodes.append(_make_col(b))
+	elif ocean.isle.intersects(Rect2(Vector2(b) * BK, Vector2(BK, BK))):
+		nodes.append(ocean.make_col(b))
 	b_nodes[b] = nodes
 
 func _spawn_enemies(b: Vector2i) -> void:
@@ -5025,6 +5068,9 @@ func _cull(dt: float) -> void:
 	for b in new_win:
 		nodes.append_array(static_b.get(b, []))
 		nodes.append_array(b_nodes.get(b, []))
+	var vz: float = player.get_node("Cam").zoom.x
+	var kx: float = maxf(1.0, Game.VW / 480.0 / vz)
+	var ky: float = maxf(1.0, Game.VH / 270.0 / vz)
 	var cand: Array = []
 	for c in nodes:
 		if not is_instance_valid(c) or c == player:
@@ -5033,13 +5079,13 @@ func _cull(dt: float) -> void:
 		if c is DetailChunk:
 			# a chunk's origin is its top-left corner: test the whole 512-px square against the view
 			dv = (c.global_position + Vector2(BK, BK) * 0.5 - cp)
-			var vis := absf(dv.x) < 256.0 + 300.0 and absf(dv.y) < 256.0 + 220.0
+			var vis := absf(dv.x) < 256.0 + 300.0 * kx and absf(dv.y) < 256.0 + 220.0 * ky
 			if c.visible != vis:
 				c.visible = vis
 			continue
 		# things grow upward from their feet, so keep more margin below the screen than above
-		var on_screen := absf(dv.x) < 340.0 and dv.y > -200.0 and dv.y < 400.0
-		var near := absf(dv.x) < 420.0 and dv.y > -300.0 and dv.y < 460.0
+		var on_screen := absf(dv.x) < 366.0 * kx and dv.y > -200.0 * ky and dv.y < 400.0 * ky
+		var near := absf(dv.x) < 420.0 * kx and dv.y > -300.0 * ky and dv.y < 460.0 * ky
 		if c.is_in_group("enemy") and (c.aggro or c.is_boss or c.raider):
 			near = near or (absf(dv.x) < 900.0 and absf(dv.y) < 700.0)
 		var pm := Node.PROCESS_MODE_INHERIT if near else Node.PROCESS_MODE_DISABLED
@@ -5061,6 +5107,8 @@ func _cull(dt: float) -> void:
 
 ## A save made before the land changed may sit inside a cliff or a pond: step out to the nearest open tile.
 func _free_spot(p: Vector2) -> Vector2:
+	if p.x < 0.0 or p.y < 0.0 or p.x >= WORLD.x or p.y >= WORLD.y:
+		return p      # out at sea or on the isle: ocean.restore() sees to it
 	var t0 := Vector2i(p / T)
 	for r in 30:
 		for dy in range(-r, r + 1):
@@ -5079,6 +5127,8 @@ func _free_spot(p: Vector2) -> Vector2:
 func water_at(p: Vector2) -> int:
 	if inside or mine:
 		return 0
+	if p.x < 0.0 or p.y < 0.0:
+		return ocean.water_out(p)
 	var tx := int(p.x / T)
 	var ty := int(p.y / T)
 	if tx < 0 or ty < 0 or tx >= MW or ty >= MH:

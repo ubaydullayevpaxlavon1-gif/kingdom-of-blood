@@ -195,6 +195,19 @@ func _physics_process(dt: float) -> void:
 	if dead:
 		queue_redraw()
 		return
+	if sailing:
+		var hd = get_tree().get_first_node_in_group("hud")
+		var iv := Input.get_vector("left", "right", "up", "down")
+		if hd and hd.blocking():
+			iv = Vector2.ZERO
+		sailing.steer(dt, iv, Input.is_key_pressed(KEY_SHIFT) or Input.is_action_pressed("dodge") or (TouchUI.active and iv.length() > 0.92))
+		global_position = sailing.global_position
+		velocity = Vector2.ZERO
+		face = sailing.fwd()
+		swimming = false
+		moving = false
+		Game.st = minf(Game.mst, Game.st + dt * 32.0)
+		return
 	_swim_update(dt)
 	_afflictions(dt)
 	if st_regen_wait <= 0.0 and not swimming:
@@ -728,6 +741,8 @@ func _step_kind() -> String:
 		return "step_wood"
 	if main.mine:
 		return "step_stone"
+	if main.ocean and main.ocean.on_pier(global_position):
+		return "step_wood"
 	var tp := Vector2i(global_position / 16.0)
 	if tp.x < 0 or tp.y < 0 or tp.x >= main.MW or tp.y >= main.MH:
 		return "step_grass"
@@ -1289,7 +1304,7 @@ func _bark(id: String, chance: float) -> void:
 		hd.subtitle("Kael", txt, 2.6)
 
 func take_hit(d: float, from: Vector2, attacker: Node = null, unblockable := false) -> void:
-	if dead:
+	if dead or sailing:
 		return
 	if dodge > 0.0 and (0.26 - dodge) < 0.17 and perfect_cd <= 0.0 and attacker != null:
 		# rolled through the blow at the last instant: time slows, the attacker is left open
@@ -1465,6 +1480,7 @@ func revive(pos: Vector2) -> void:
 ## H on her back climbs down and leaves her to graze where she stands. Shift: gallop (burns stamina).
 ## Drawing steel, going indoors or underground also puts Kael on foot.
 var riding := false
+var sailing: Node2D = null     # the ship whose helm he holds (scripts/ship.gd)
 var ride_ph := 0.0
 var ride_side := 1.0
 var ride_anim := "idle"

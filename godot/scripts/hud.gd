@@ -596,6 +596,8 @@ func _draw_mini() -> void:
 	var me: Vector2 = main.world_pos()
 	# zoomed far out the whole kingdom is centred; zoomed in the map follows you
 	var follow := clampf((W.x - span.x) / (W.x * 0.5), 0.0, 1.0)
+	if me.x < 0.0 or me.y < 0.0 or me.x > W.x or me.y > W.y:
+		follow = 1.0          # out at sea the map always follows
 	var o: Vector2 = (W / 2.0).lerp(me, follow) - span / 2.0
 	var k: float = MM.size.x / span.x            # minimap px per world px
 	var tk: float = main.minimap.get_width() / W.x  # texture px per world px
@@ -604,13 +606,15 @@ func _draw_mini() -> void:
 	var vis := Rect2(o, span).intersection(Rect2(Vector2.ZERO, W))
 	mini.draw_texture_rect_region(main.minimap, Rect2((vis.position - o) * k, vis.size * k), Rect2(vis.position * tk, vis.size * tk))
 	var to := func(p: Vector2) -> Vector2: return (p - o) * k
+	if main.ocean.seen():
+		mini.draw_texture_rect(main.ocean.tmap, Rect2((main.ocean.isle.position - o) * k, main.ocean.isle.size * k), false)
 	# discovered places and lit bonfires
 	for p in main.pois:
 		var key: String = "%s@%d,%d" % [p[1], int(p[0].x), int(p[0].y)]
 		if Game.discovered.has(key):
 			var q: Vector2 = to.call(p[0])
 			if Rect2(Vector2.ZERO, MM.size).has_point(q):
-				var col: Color = {"town": Color("f0d890"), "village": Color("ffffff"), "shrine": Color("8ac8ff"), "lair": Color("ff4040"), "dungeon": Color("c88aff"), "city": Color("6af0d0")}.get(p[2], Color("c8b08a"))
+				var col: Color = {"town": Color("f0d890"), "village": Color("ffffff"), "shrine": Color("8ac8ff"), "lair": Color("ff4040"), "dungeon": Color("c88aff"), "city": Color("6af0d0"), "port": Color("9fd8ff"), "gate": Color("9fd8ff")}.get(p[2], Color("c8b08a"))
 				mini.draw_rect(Rect2(q - Vector2(1, 1), Vector2(2, 2)), col)
 	for id in main.fires:
 		if Game.lit.has(id):

@@ -1,0 +1,249 @@
+extends Node2D
+## A ship on the sea: a voxel model rendered to 32 headings (tools/ship_vox.py) in two layers, hull and rig,
+## so the helmsman stands between them. Moored she rides at her pier with furled sails; with Kael at the helm
+## the stick or WASD gives the course and she comes round to it with her own weight, leaving a wake.
+const A := "res://assets/sea/"
+const DIRS := 32
+static var S: Dictionary = {}
+static var tx := {}
+## [cruise speed, full sail, turn rate, acceleration, camera zoom, reach for going ashore]
+const SPEC := {"carrack": [215.0, 380.0, 1.05, 75.0, 0.74, 120.0], "sloop": [190.0, 300.0, 2.1, 120.0, 0.86, 74.0]}
+
+var id := ""
+var kind := "carrack"
+var title := "Ship"
+var trader := false             # sails lanes on her own
+var main: Node
+var head := -PI / 2.0
+var spd := 0.0
+var vel := Vector2.ZERO
+var helm := false
+var sails := false
+var full := false
+var t := 0.0
+var home := []                  # [pos, heading]
+var hull: Sprite2D
+var shade: Sprite2D
+var rig: Sprite2D
+var crew: Node2D
+var wake: Node2D
+var trail: Array = []
+var trail_d := 0.0
+var creak_t := 4.0
+var bump_t := 0.0
+var lamp: PointLight2D
+var len_ := 200.0
+var beam_ := 60.0
+
+static func tex(n: String) -> Texture2D:
+	if not tx.has(n):
+		tx[n] = load(A + n + ".png")
+	return tx[n]
+
+func setup(i: String, k: String, nm: String, pos: Vector2, h: float) -> void:
+	id = i; kind = k; title = nm; position = pos; head = h
+	home = [pos, h]
+
+func _ready() -> void:
+	if S.is_empty():
+		S = JSON.parse_string(FileAccess.get_file_as_string(A + "ships.json"))
+	add_to_group("ship")
+	len_ = float(S[kind].len); beam_ = float(S[kind].beam)
+	wake = Node2D.new()
+	wake.z_index = -6
+	wake.draw.connect(_draw_wake)
+	add_child(wake)
+	shade = _layer("%s_hull" % kind)
+	shade.modulate = Color(0.01, 0.03, 0.08, 0.42)
+	shade.z_index = -5
+	hull = _layer("%s_hull" % kind)
+	rig = _layer("%s_furl" % kind)
+	crew = Node2D.new()
+	crew.draw.connect(_draw_crew)
+	add_child(crew)
+	lamp = Game.light(Color(1.0, 0.76, 0.4), 0.0, 1.7 if kind == "carrack" else 0.9)
+	add_child(lamp)
+	_pose()
+
+func _layer(n: String) -> Sprite2D:
+	var s := Sprite2D.new()
+	s.texture = tex(n)
+	s.centered = false
+	s.region_enabled = true
+	add_child(s)
+	return s
+
+func fwd() -> Vector2:
+	return Vector2(cos(head), sin(head))
+
+func dir_i() -> int:
+	return posmod(int(round(head / TAU * DIRS)), DIRS)
+
+## a point of the ship (forward, starboard, up) on the screen, from her waterline centre
+func local(f: float, s: float, z: float) -> Vector2:
+	var a := dir_i() * TAU / DIRS
+	return Vector2(f * cos(a) - s * sin(a), (f * sin(a) + s * cos(a)) * 0.84 - z * 0.80)
+
+func _pose() -> void:
+	var I: Dictionary = S[kind]
+	var i := dir_i()
+	var r := Rect2((i % int(I.cols)) * int(I.fw), (i / int(I.cols)) * int(I.fh), int(I.fw), int(I.fh))
+	var bob := roundf(sin(t * (1.1 if kind == "carrack" else 1.7) + position.x * 0.01) * (1.0 + minf(1.0, spd / 260.0)))
+	var o := Vector2(-int(I.ox), -int(I.oy) + bob)
+	hull.region_rect = r; rig.region_rect = r; shade.region_rect = r
+	hull.position = o; rig.position = o; shade.position = o + Vector2(7, 9)
+	var want := ("trader_set" if trader else kind + "_set") if sails else kind + "_furl"
+	if rig.texture != tex(want):
+		rig.texture = tex(want)
+	crew.position = (local(-0.33 * len_, 0, 37.0) if kind == "carrack" else local(-0.27 * len_, 0, 8.0)) + Vector2(0, bob)
+	# steering toward the camera the sails stand in front of the helmsman, otherwise he is nearer
+	var behind := sin(i * TAU / DIRS) > 0.3
+	if behind != (crew.get_index() < rig.get_index()):
+		move_child(rig, crew.get_index()) if not behind else move_child(crew, rig.get_index())
+	lamp.position = local(-0.5 * len_, 0, 46.0 if kind == "carrack" else 16.0)
+	lamp.energy = Game.night() * 0.9
+	lamp.visible = lamp.energy > 0.05
+
+func _draw_crew() -> void:
+	if helm and main and main.player:
+		HeroArt.draw(crew, Vector2(0, -10), 1.0, {"face": Vector2.from_angle(dir_i() * TAU / DIRS), "zone": main.player._zone(), "t": t})
+
+## Is this spot under the hull (for prompts, bumps between ships)?
+func hull_dist(p: Vector2) -> float:
+	var d := p - global_position
+	var f := fwd()
+	var along := clampf(d.dot(f), -len_ * 0.42, len_ * 0.42)
+	return (d - f * along).length() - beam_ * 0.5
+
+func take_helm(on: bool) -> void:
+	helm = on
+	if sails != on:
+		sails = on
+		Sfx.play("sail")
+	if on:
+		Sfx.play("ship_bell")
+	else:
+		spd = 0.0
+		vel = Vector2.ZERO
+	crew.queue_redraw()
+
+func steer(dt: float, inp: Vector2, sprint: bool) -> void:
+	var Q: Array = SPEC[kind]
+	full = sprint and inp.length() > 0.1
+	var want := 0.0
+	if inp.length() > 0.1:
+		var da := wrapf(inp.angle() - head, -PI, PI)
+		var rate: float = Q[2] * (0.5 + 0.5 * clampf(spd / 90.0, 0.0, 1.0)) * (0.8 if full else 1.0)
+		head = wrapf(head + clampf(da, -rate * dt, rate * dt), -PI, PI)
+		want = (Q[1] if full else Q[0]) * clampf(0.35 + 0.65 * cos(da), 0.12, 1.0) * clampf(inp.length(), 0.4, 1.0)
+	spd = move_toward(spd, want, (Q[3] if want > spd else Q[3] * 0.62) * dt)
+	vel = fwd() * spd
+	var was := global_position
+	global_position += vel * dt
+	_keep_off(dt, was)
+
+## The hull never runs up a beach or through a pier: every probe along her side that touches something
+## pushes her off it, and she loses way.
+func _keep_off(dt: float, was: Vector2) -> void:
+	bump_t = maxf(0.0, bump_t - dt)
+	var f := fwd()
+	var s := Vector2(-f.y, f.x)
+	var push := Vector2.ZERO
+	var nose := false
+	for a in [-0.44, -0.22, 0.0, 0.22, 0.42, 0.5]:
+		var w: float = beam_ * (0.44 if absf(a) < 0.4 else 0.22)
+		for b in [-1.0, 1.0]:
+			var q: Vector2 = global_position + f * len_ * a + s * w * b
+			if not main.ocean.open_water(q):
+				push += (global_position - q).normalized() * 0.6 - s * b * 0.7
+				nose = nose or a > 0.3
+	for o in get_tree().get_nodes_in_group("ship"):
+		if o == self or o.global_position.distance_squared_to(global_position) > 90000.0:
+			continue
+		for a in [-0.4, 0.0, 0.45]:
+			var q: Vector2 = global_position + f * len_ * a
+			if o.hull_dist(q) < beam_ * 0.42:
+				push += (global_position - o.global_position).normalized()
+				nose = nose or a > 0.3
+	if push == Vector2.ZERO:
+		return
+	if spd > 90.0 and bump_t <= 0.0:
+		bump_t = 1.2
+		main.shake(3.0 + spd * 0.012)
+		Sfx.play("ship_creak")
+		Sfx.play("block")
+	spd *= pow(0.04 if nose else 0.35, dt)
+	global_position += push.limit_length(1.0) * (40.0 + spd * 0.9) * dt
+	if nose and not main.ocean.open_water(global_position + f * len_ * 0.3):
+		global_position = was + push.limit_length(1.0) * 40.0 * dt
+		spd = minf(spd, 20.0)
+
+func _process(dt: float) -> void:
+	t += dt
+	var pl: Node2D = main.player if main else null
+	if pl == null:
+		return
+	var near := absf(global_position.x - pl.global_position.x) < 900.0 and absf(global_position.y - pl.global_position.y) < 700.0 and main.mine == null and main.inside == null
+	visible = near
+	wake.visible = near
+	if not near:
+		trail.clear()
+		return
+	_pose()
+	if helm:
+		crew.queue_redraw()
+	if spd > 8.0:
+		creak_t -= dt
+		if creak_t <= 0.0:
+			creak_t = randf_range(4.0, 9.0)
+			if helm: Sfx.play("ship_creak")
+	# the wake
+	for p in trail:
+		p.l -= dt
+	while not trail.is_empty() and trail[0].l <= 0.0:
+		trail.pop_front()
+	if spd > 14.0:
+		trail_d += spd * dt
+		if trail_d > 6.0:
+			trail_d = 0.0
+			trail.append({"p": global_position, "h": head, "l": 2.6, "v": spd, "r": randf()})
+	if not trail.is_empty() or spd > 14.0:
+		wake.queue_redraw()
+
+func _draw_wake() -> void:
+	wake.draw_set_transform(-global_position)      # the trail stays where it was laid
+	var foam := Color(0.88, 0.96, 1.0)
+	var glass := Color(0.36, 0.60, 0.70)
+	for p in trail:
+		var a: float = p.l / 2.6
+		var f := Vector2(cos(p.h), sin(p.h))
+		var s := Vector2(-f.y, f.x)
+		var k := clampf(p.v / 220.0, 0.3, 1.3)
+		var age := 1.0 - a
+		var stern: Vector2 = p.p - f * len_ * 0.44
+		var bow: Vector2 = p.p + f * len_ * 0.40
+		# the smooth green road she leaves, then churned foam on it
+		var w := beam_ * (0.30 + 0.20 * age)
+		wake.draw_circle(stern, w * 0.62, Color(glass, 0.085 * a * k))
+		for i in 3:
+			var j := fposmod(p.r * 7.3 + i * 0.37, 1.0) - 0.5
+			var z := 6.0 - 3.5 * age
+			wake.draw_rect(Rect2((stern + s * j * w * 1.5 + f * (i * 3.0)).round(), Vector2(z, 2.0 + float(a > 0.7))), Color(foam, (0.85 - 0.2 * i) * a * k))
+		# the two arms of the V running out from the bow
+		for b: float in [-1.0, 1.0]:
+			var q: Vector2 = bow - f * len_ * 0.30 * age + s * b * (beam_ * 0.36 + 80.0 * age * k)
+			var r1 := fposmod(p.r * 13.7 + b * 0.31, 1.0)
+			q += s * (r1 - 0.5) * (5.0 + 16.0 * age) + f * (fposmod(p.r * 5.1, 1.0) - 0.5) * 9.0
+			if r1 > 0.22:
+				wake.draw_rect(Rect2(q.round(), Vector2((4.0 + r1 * 8.0) * (1.0 - 0.5 * age), 3.0 if a > 0.55 and r1 > 0.5 else 2.0)), Color(foam, (0.55 + 0.4 * r1) * a * minf(1.0, k)))
+			wake.draw_rect(Rect2((q - s * b * 6.0 + f * 3.0).round(), Vector2(5, 2)), Color(glass, 0.55 * a * k))
+	if spd > 40.0:
+		var f2 := fwd()
+		var s2 := Vector2(-f2.y, f2.x)
+		var k2 := clampf(spd / 260.0, 0.3, 1.2)
+		for i in 14:
+			var u := fmod(t * 2.4 + i * 0.0714, 1.0)
+			for b: float in [-1.0, 1.0]:
+				var jt := sin(i * 12.9 + b * 4.1)
+				var q := global_position + f2 * (len_ * (0.52 - u * 0.30) + jt * 4.0) + s2 * b * (2.0 + u * beam_ * 0.72 + jt * 3.0)
+				wake.draw_rect(Rect2(q.round(), Vector2(5.0 - u * 2.0, 3)), Color(foam, (1.0 - u * 0.8) * k2))

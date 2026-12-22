@@ -8,6 +8,10 @@ uniform sampler2D atlas : filter_nearest;
 uniform sampler2D mat_map : filter_nearest;
 uniform vec2 world = vec2(5120.0, 2880.0);
 uniform vec2 tiles = vec2(320.0, 180.0);
+uniform vec2 origin = vec2(0.0);       // the floor reaches far out to sea on every side of the kingdom
+uniform sampler2D isl_map : filter_nearest;   // the lost isle: its own tile map, out in the north-west
+uniform vec2 isl_o = vec2(-9999.0);
+uniform vec2 isl_n = vec2(1.0);
 uniform float detail = 1.0;
 uniform vec2 player = vec2(-9999.0);   // tall grass bends away from the player's feet
 uniform float grass = 1.0;
@@ -26,7 +30,11 @@ float vnoise(vec2 p) {
 	return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y);
 }
 vec3 texel(vec2 t) {
-	t = clamp(t, vec2(0.0), tiles - 1.0);
+	if (t.x < 0.0 || t.y < 0.0 || t.x >= tiles.x || t.y >= tiles.y) {
+		vec2 q = t - isl_o;
+		if (q.x >= 0.0 && q.y >= 0.0 && q.x < isl_n.x && q.y < isl_n.y) return texelFetch(isl_map, ivec2(q), 0).rgb;
+		return vec3(19.0 / 255.0, 0.0, 13.0 * 16.0 / 255.0);
+	}
 	return texelFetch(mat_map, ivec2(t), 0).rgb;
 }
 int mat_at(vec2 px) { return int(texel(floor(px / 16.0)).r * 255.0 + 0.5); }
@@ -183,6 +191,7 @@ vec3 rock_base(int zone) {
 	if (zone == 8) return vec3(0.22, 0.19, 0.19);   // lava: basalt
 	if (zone == 9) return vec3(0.28, 0.42, 0.44);   // sunken: sea rock
 	if (zone == 10) return vec3(0.40, 0.20, 0.20);  // blood: red rock
+	if (zone == 12) return vec3(0.30, 0.36, 0.46);  // the lost isle: blue slate
 	return vec3(0.48, 0.47, 0.46);                  // capital: dressed stone
 }
 
@@ -237,8 +246,36 @@ vec3 stairs(vec2 px, float d, vec3 ground) {
 	return mix(c, ground, 0.06);
 }
 
+// The open sea: long swells crossing, their backs dark and their faces catching the sky, crests that break into
+// short runs of foam, a net of light near the surface. h = how deep it is here (0 shallows .. 1 open sea).
+vec3 sea(vec2 px, float h) {
+	vec2 p = floor(px / 2.0) * 2.0;
+	float T = TIME;
+	vec2 w = vec2(vnoise(p * 0.011 + vec2(T * 0.05, 0.0)), vnoise(p * 0.011 + vec2(31.0, T * 0.04))) - 0.5;
+	vec2 q = p + w * 46.0;
+	float s1 = sin(dot(q, vec2(0.031, 0.064)) - T * 0.95);
+	float s2 = sin(dot(q, vec2(-0.052, 0.041)) - T * 0.7 + 1.7);
+	float s3 = sin(dot(q, vec2(0.098, 0.151)) - T * 1.7);
+	float hgt = s1 * 0.5 + s2 * 0.32 + s3 * 0.18;
+	vec3 deepc = mix(vec3(0.13, 0.31, 0.39), vec3(0.052, 0.150, 0.255), h);
+	vec3 lit = mix(vec3(0.25, 0.50, 0.56), vec3(0.120, 0.300, 0.420), h);
+	float st = floor(clamp(hgt * 0.5 + 0.5, 0.0, 0.999) * 6.0) / 5.0;
+	vec3 c = mix(deepc, lit, st);
+	c *= 0.90 + 0.2 * vnoise(p * 0.0045 + 5.0);
+	// net of light on the slopes
+	vec2 g = p * 0.052 + w * 2.0;
+	float cs = abs(sin(g.x + sin(g.y * 1.3 + T * 0.6)) * sin(g.y * 0.8 + sin(g.x * 1.1 - T * 0.5)));
+	c += vec3(0.05, 0.09, 0.10) * step(cs, 0.075) * (1.0 - 0.35 * h) * smoothstep(-0.2, 0.7, hgt);
+	// breaking crests
+	float br = vnoise(vec2(p.x * 0.045, p.y * 0.16) + vec2(T * 0.16, -T * 0.10));
+	if (hgt > 0.60 && br > 0.66) c = mix(c, vec3(0.74, 0.84, 0.88), 0.62 * step(0.35, hash(floor(px / vec2(3.0, 2.0)))));
+	else if (hgt > 0.5 && br > 0.62) c = mix(c, vec3(0.42, 0.58, 0.66), 0.5);
+	if (hash(floor(px / 2.0) + floor(T * 2.0)) > 0.9982) c += mix(vec3(0.4, 0.42, 0.42), vec3(0.42, 0.14, 0.16), night_k);
+	return c;
+}
+
 void fragment() {
-	vec2 px = floor(UV * world);
+	vec2 px = floor(UV * world) + origin;
 	vec2 t = floor(px / 16.0);
 	vec3 tx = texel(t);
 	int fc = int(tx.g * 255.0 + 0.5);
@@ -303,26 +340,48 @@ void fragment() {
 			// shallow band that mirrors the sky, the far (north) bank mirrored dark into it, a creeping
 			// waterline with lapping dashes, glints, and lily pads drifting in calm water.
 			float shore = 99.0;
-			for (int r = 1; r <= 5; r++) {
+			bool open_sea = zone == 13;
+			for (int r = 1; r <= (open_sea ? 0 : 5); r++) {
 				float d = float(r) * 5.0;
 				if (!is_water(mat_at(warp(px + vec2(d, 0.0)))) || !is_water(mat_at(warp(px + vec2(-d, 0.0)))) ||
 					!is_water(mat_at(warp(px + vec2(0.0, d)))) || !is_water(mat_at(warp(px + vec2(0.0, -d))))) { shore = d; break; }
 			}
 			float north_bank = 0.0;
-			for (int r = 1; r <= 4; r++) {
+			for (int r = 1; r <= (open_sea ? 0 : 4); r++) {
 				if (!is_water(mat_at(warp(px + vec2(0.0, -float(r) * 4.0))))) { north_bank = 1.0 - float(r - 1) / 4.0; break; }
 			}
 			float deep = smoothstep(4.0, 26.0, shore);
 			vec3 shallow = c * 1.28 + vec3(0.03, 0.05, 0.06);
 			vec3 abyss = c * 0.62 + vec3(0.0, 0.01, 0.03);
 			c = mix(shallow, abyss, deep);
+			// salt water: the sea round the coast and beyond it, blending smoothly from the shallows out
+			bool salt = open_sea || zone == 12 || (id == 19 && zone != 9);
+			float sd = 1.0;
+			if (!open_sea) {
+				// how much of the neighbourhood is deep: a soft edge between the two waters
+				sd = 0.0;
+				for (int j = 0; j < 8; j++) {
+					vec2 o8 = vec2(cos(float(j) * 0.785), sin(float(j) * 0.785));
+					int m1 = mat_at(px + o8 * 30.0), m2 = mat_at(px + o8 * 74.0);
+					sd += (m1 == 19 ? 0.07 : 0.0) + (m2 == 19 ? 0.055 : 0.0);
+					if (zone != 9 && m2 == 19) salt = true;
+				}
+			}
+			if (salt) {
+				c = mix(c, sea(px, clamp(sd, 0.0, 1.0)), smoothstep(2.0, 14.0, shore));
+				// surf: two slow lines of foam rolling in
+				if (shore < 26.0) {
+					float sf = sin(shore * 0.32 + TIME * 1.1 + vnoise(px * 0.03) * 5.0);
+					if (sf > 0.86 && hash(floor(px / 2.0)) > 0.3) c = mix(c, vec3(0.80, 0.88, 0.90), 0.55);
+				}
+			}
 			// the bank above throws its dark reflection, rows shifted by whole pixels as the water moves
 			float wob = floor(sin(px.y * 0.6 + TIME * 1.3) * 1.5);
 			c = mix(c, c * vec3(0.55, 0.62, 0.6), north_bank * 0.6 * step(0.5, fract((px.x + wob) * 0.25 + 0.3) + 0.4));
 			// slow ripple bands
 			vec2 g = floor(px / 3.0);
 			float b = sin(g.x * 0.21 + g.y * 0.35 + TIME * 1.6) * sin(g.y * 0.17 - TIME * 1.1);
-			c += smoothstep(0.78, 1.0, b) * 0.07 * (1.0 - deep * 0.5);
+			if (!salt) c += smoothstep(0.78, 1.0, b) * 0.07 * (1.0 - deep * 0.5);
 			// glints
 			if (hash(g + floor(TIME * 2.0)) > 0.996) c += mix(vec3(0.32, 0.34, 0.36), vec3(0.5, 0.1, 0.12), night_k);
 			// the cursed swamp: the water holds a red reflection
@@ -391,6 +450,15 @@ void fragment() {
 			vec4 tg = tall_grass(px, SCREEN_UV * scr, zone);
 			if (tg.a > 0.0) c = tg.rgb;
 			else if (is_grassy(id)) c *= 0.92;   // the earth between the blades sits in their shade
+		}
+		if (zone == 12 && !is_water(id) && !is_path(id)) {
+			// Ys-Maren breathes: threads of cold light run through the turf and sparks wake and die in it
+			vec3 inv12 = mix(vec3(1.0), vec3(1.0) / max(amb, vec3(0.25)), 0.8);
+			float vein = abs(vnoise(floor(px / 2.0) * 0.022 + 60.0) - 0.5);
+			float pulse = 0.5 + 0.5 * sin(TIME * 0.8 + vnoise(px * 0.006) * 12.0);
+			if (id != 6 && vein < 0.010) c = mix(c, vec3(0.18, 0.72, 0.66) * inv12, 0.22 + 0.40 * pulse);
+			float sp12 = hash(floor(px / 2.0) + 71.0);
+			if (id != 6 && sp12 > 0.9962) c = mix(c, (sp12 > 0.9982 ? vec3(0.55, 1.0, 0.92) : vec3(0.72, 0.52, 1.0)) * inv12, smoothstep(0.1, 1.0, sin(TIME * 1.1 + sp12 * 9000.0)));
 		}
 		// ---- seasons (temperate zones only)
 		bool temper = zone == 0 || zone == 1 || zone == 3 || zone == 4 || zone == 7 || zone == 11;
