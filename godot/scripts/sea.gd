@@ -1,13 +1,11 @@
 extends Node2D
-## THE CRIMSON SEA: everything beyond the coast. Cuts four harbours into the baked kingdom (tools/sea_world.py),
-## holds the lost isle of Ys-Maren, the ships and who sails them, the Drowned Gate that carries ships under the
-## land to the desert lake, the four moonstones and the temple they open.
+## THE CRIMSON SEA: everything beyond the coast. Cuts three harbours into the baked kingdom (tools/sea_world.py),
+## holds the lost isle of Ys-Maren, the ships and who sails them, the four moonstones and the temple they open.
 const Prop = preload("res://scripts/sea_prop.gd")
 const Ship = preload("res://scripts/ship.gd")
 const D := "res://assets/sea/"
 const T := 16
 const OPEN := Rect2(-27000, -21000, 27000 + 76800 + 5000, 21000 + 43200 + 5000)   # how far one can sail
-const GATE := Vector2(39600, -1500)          # the Drowned Gate, north of the border of the forest and the snow
 const STONES := ["stone_wreck", "stone_crystal", "stone_tree", "stone_face"]
 const STONE_LORE := {"stone_wreck": "\"We came for its silver. It let us land.\"", "stone_crystal": "\"The rock here grows toward the moon, as we once did.\"",
 	"stone_tree": "\"It drinks the light and remembers every name.\"", "stone_face": "\"He closed his eyes so that the thing below would sleep.\""}
@@ -22,7 +20,6 @@ var imat := PackedByteArray()
 var iblk := PackedByteArray()
 var irgb := PackedByteArray()
 var isle := Rect2()
-var solids: Array = []           # rocks of the sea gates
 var ships: Array = []
 var traders: Array = []
 var stones := {}                 # id -> prop
@@ -30,7 +27,6 @@ var temple: Node2D
 var bells: Array = []            # [pos, port]
 var tmap: Texture2D
 var t := 0.0
-var gate_cd := 0.0
 var zoom_t := 0.0
 var flot: Array = []             # floating wreckage: {p, l, r}
 var flot_t := 6.0
@@ -89,8 +85,6 @@ func patch() -> void:
 	for z in J.ports:
 		var p: Dictionary = J.ports[z]
 		rects.append(Rect2(p.x - 41 * T, p.y - 30 * T, 82 * T, 49 * T))
-		if p.arch != null:
-			rects.append(Rect2(p.arch[0] - 230, p.arch[1] - 300, 460, 330))
 	var hit := func(q: Vector2, g: float) -> bool:
 		if q.x < 0.0 or q.y < 0.0:
 			return false
@@ -134,18 +128,12 @@ func in_grid(p: Vector2) -> bool:
 func open_water(p: Vector2) -> bool:
 	if not OPEN.has_point(p):
 		return false
-	for r in solids:
-		if r.has_point(p):
-			return false
 	if in_grid(p):
 		return main.mat[int(p.y / T) * main.MW + int(p.x / T)] >= 17
 	return water_out(p) > 0
 
 ## Can a man stand here?
 func dry(p: Vector2) -> bool:
-	for r in solids:
-		if r.has_point(p):
-			return false
 	if in_grid(p):
 		var k: int = int(p.y / T) * main.MW + int(p.x / T)
 		return main.mat[k] < 17 and main.blocked[k] in [0, 1] and main.face[k] == 0
@@ -203,7 +191,6 @@ func place() -> void:
 	add_child(fx)
 	for z in J.ports:
 		_harbour(z, J.ports[z])
-	_gates()
 	_isle()
 	_traders()
 
@@ -256,12 +243,12 @@ func _harbour(z: String, P: Dictionary) -> void:
 		var at: Vector2 = o + [Vector2(-388, -90), Vector2(-200, 110), Vector2(372, -190), Vector2(20, 120), Vector2(250, 130), Vector2(-60, 236), Vector2(-520, 110), Vector2(0, 40), Vector2(430, 150)][i]
 		var door: Vector2 = o + [Vector2(-118, 224), Vector2(560, 224)][i % 2]
 		main.specs.append(["v", VillArt.look(r, role, {}, z), at, door, ["Old Harl", "Bram", "Sela", "Quill", "Dunstan", "Mara", "Joss", "Warden Pike", "Pip"][i], 26.0, gid])
-	main.merchant_specs.append([o + Vector2(30, 176), {"town": Color("7a2a2a"), "desert": Color("b8782a"), "snow": Color("3a5a6a"), "forest": Color("3a6a2a")}[z]])
+	main.merchant_specs.append([o + Vector2(30, 176), {"town": Color("7a2a2a"), "snow": Color("3a5a6a"), "forest": Color("3a6a2a")}[z]])
 	main.fire_spots.append(["port_" + z, P.title, o + Vector2(-20, 118), z])
 	_poi(o + Vector2(0, 40), P.title, "port", true)
 	bells.append([o + Vector2(0, 26), z])
 	# the ships that lie here
-	var N: Array = {"town": ["The Crimson Widow", "Little Wren", "Bracken"], "forest": ["The Black Stag", "Nettle", "Alder"], "snow": ["The White Bear", "Ptarmigan", "Rime"], "desert": ["The Sun of Sarrakh", "Scarab", "Dune Lark"]}[z]
+	var N: Array = {"town": ["The Crimson Widow", "Little Wren", "Bracken"], "forest": ["The Black Stag", "Nettle", "Alder"], "snow": ["The White Bear", "Ptarmigan", "Rime"]}[z]
 	_ship(z + "_0", "carrack", N[0], o + Vector2(91, -205), -PI / 2.0)
 	_ship(z + "_1", "sloop", N[1], o + Vector2(-316, -120), -PI / 2.0)
 	_ship(z + "_2", "sloop", N[2], o + Vector2(318, -120), -PI / 2.0)
@@ -271,24 +258,12 @@ func _ship(id: String, k: String, nm: String, p: Vector2, h: float) -> Node:
 	s.main = main
 	s.setup(id, k, nm, p, h)
 	var sv: Dictionary = Game.flags.get("boats", {})
-	if sv.has(id):
+	if sv.has(id) and open_water(Vector2(sv[id][0], sv[id][1])):
 		s.position = Vector2(sv[id][0], sv[id][1])
 		s.head = float(sv[id][2])
 	main.ents.add_child(s)
 	ships.append(s)
 	return s
-
-func _gates() -> void:
-	var lake := Vector2(J.ports.desert.arch[0], J.ports.desert.arch[1])
-	for g in [GATE, lake]:
-		var p = Prop.new()
-		p.setup("arch", g)
-		main.ents.add_child(p)
-		solids.append(Rect2(g + Vector2(-208, -190), Vector2(140, 196)))
-		solids.append(Rect2(g + Vector2(68, -190), Vector2(140, 196)))
-		solids.append(Rect2(g + Vector2(-70, -190), Vector2(140, 100)))
-	_poi(GATE + Vector2(0, 40), "The Drowned Gate", "gate", true)
-	_poi(lake + Vector2(0, 40), "The Drowned Gate of Sarrakh", "gate", true)
 
 func _isle() -> void:
 	var fire: Array = J.lm.pier
@@ -362,7 +337,6 @@ func _process(dt: float) -> void:
 	if pl == null:
 		return
 	zoom_t = maxf(0.0, zoom_t - dt)
-	gate_cd = maxf(0.0, gate_cd - dt)
 	var shown: bool = main.mine == null and main.inside == null
 	visible = shown
 	for tr in traders:
@@ -373,8 +347,6 @@ func _process(dt: float) -> void:
 		var u: float = tr[1]
 		var x: float = u if u < 58000.0 else 116000.0 - u
 		var np := Vector2(-3000.0 + x, -820.0 - (260.0 if tr[2] > 0.0 else 0.0) + sin(u * 0.0011) * 90.0)
-		if np.distance_to(GATE) < 640.0:
-			np.y -= 420.0 * (1.0 - np.distance_to(GATE) / 640.0)
 		var v: Vector2 = np - s.global_position
 		if v.length() > 0.01 and v.length() < 40.0:
 			s.head = lerp_angle(s.head, v.angle(), minf(1.0, dt * 0.8))
@@ -390,27 +362,6 @@ func _process(dt: float) -> void:
 	_flotsam(dt)
 	_gulls(dt)
 	fx.queue_redraw()
-	if pl.sailing and gate_cd <= 0.0 and shown:
-		var lake := Vector2(J.ports.desert.arch[0], J.ports.desert.arch[1])
-		var q: Vector2 = pl.sailing.global_position
-		for g in [[GATE, lake], [lake, GATE]]:
-			var bow: Vector2 = q + pl.sailing.fwd() * pl.sailing.len_ * 0.45
-			if absf(bow.x - g[0].x) < 66.0 and bow.y < g[0].y - 34.0 and bow.y > g[0].y - 150.0:
-				_through(pl.sailing, g[1])
-
-func _through(s, to: Vector2) -> void:
-	gate_cd = 6.0
-	Sfx.play("fog")
-	Sfx.play("ship_bell")
-	main.fade_mode = "dither"
-	main._fade(func():
-		s.global_position = to + Vector2(0, 40.0 + s.len_ * 0.5)
-		s.head = PI / 2.0
-		s.spd = 90.0
-		s.trail.clear()
-		main.player.global_position = s.global_position
-		main.player.get_node("Cam").reset_smoothing()
-		main.hud.zone_banner("THE DROWNED GATE", "The old kings' canal, under the whole of Valdoria"))
 
 func _flotsam(dt: float) -> void:
 	var s = main.player.sailing
@@ -443,7 +394,7 @@ func _gulls(dt: float) -> void:
 	for z in J.ports:
 		if Vector2(J.ports[z].x, J.ports[z].y).distance_to(pl) < 900.0:
 			by_sea = true
-	by_sea = by_sea or main.player.sailing != null and main.zone in ["town", "forest", "snow", "desert", "sea"]
+	by_sea = by_sea or main.player.sailing != null and main.zone in ["town", "forest", "snow", "sea"]
 	by_sea = by_sea and Game.night() < 0.5
 	while birds.size() < 6 and by_sea:
 		birds.append({"c": pl + Vector2(randf_range(-300, 300), randf_range(-240, 60)), "a": randf() * TAU, "r": randf_range(50, 130), "s": randf_range(0.5, 0.9) * (1 if randf() < 0.5 else -1), "h": randf_range(40, 90), "f": randf() * 9.0})
@@ -643,7 +594,7 @@ func restore() -> void:
 			return
 	Game.flags.erase("helm")
 	var p: Vector2 = pl.global_position
-	if not in_grid(p) and not dry(p):
+	if (id != "" or not in_grid(p)) and not dry(p):
 		pl.global_position = Vector2(J.lm.pier[0], J.lm.pier[1] - 40) if isle.grow(1700).has_point(p) else main.fire_pos("port_town")
 
 ## Tiny icons on the world map and the minimap.

@@ -221,10 +221,6 @@ func _draw_sea() -> void:
 		if R.grow(-4).has_point(q) and (zoom >= 3.0 or s.kind == "carrack"):
 			draw_colored_polygon(PackedVector2Array([q + Vector2(-4, 0), q + Vector2(4, 0), q + Vector2(2, 2.5), q + Vector2(-2, 2.5)]), Color("e8d8b0"))
 			draw_colored_polygon(PackedVector2Array([q + Vector2(0, -5), q + Vector2(3, -1), q + Vector2(0, -1)]), Color("d84040"))
-	if zoom >= 1.6:
-		var gq := to_screen(S.GATE + Vector2(0, -900))
-		if R.grow(-24).has_point(gq):
-			_txt("to Sunscar by the canal", gq - Vector2(_w("to Sunscar by the canal") / 2.0, 0), Color(0.7, 0.85, 0.95, 0.7))
 
 func _draw() -> void:
 	if main == null:
@@ -284,7 +280,7 @@ func _draw() -> void:
 			"dungeon", "city":
 				draw_colored_polygon(PackedVector2Array([q + Vector2(0, -3), q + Vector2(3, 0), q + Vector2(0, 3), q + Vector2(-3, 0)]), col)
 				draw_rect(Rect2(q - Vector2(0.5, 0.5), Vector2(1, 1)), Color.BLACK)
-			"port", "gate":
+			"port":
 				# an anchor
 				draw_circle(q, 5.0, Color(0, 0, 0, 0.6))
 				draw_line(q + Vector2(0, -3), q + Vector2(0, 3), col, 1.0)
@@ -301,7 +297,7 @@ func _draw() -> void:
 				draw_circle(q, 2.5, col)
 				draw_arc(q, 4.0, 0, TAU, 12, Color(0, 0, 0, 0.8), 1.0)
 			_: draw_rect(Rect2(q - Vector2(1, 1), Vector2(2, 2)), col)
-		if zoom >= 8.0 or (zoom >= 4.0 and p[2] in ["town", "village", "shrine", "dungeon", "city", "mission", "arena", "port", "gate"]):
+		if zoom >= 8.0 or (zoom >= 4.0 and p[2] in ["town", "village", "shrine", "dungeon", "city", "mission", "arena", "port"]):
 			_txt(p[1], Vector2(q.x + 4, q.y + 3), Color(col.r, col.g, col.b, 0.9))
 	for id in main.fires:
 		if Game.lit.has(id):

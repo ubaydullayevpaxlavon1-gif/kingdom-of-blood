@@ -293,7 +293,7 @@ if __name__ == '__main__':
     J = {}
     only = sys.argv[1:]
     if only: J = json.load(open(OUT+"props.json"))
-    for t, d in ({} if only else TH).items():
+    for t, d in ({} if only else {k: v for k, v in TH.items() if k != 'desert'}).items():
         for f in (lighthouse, warehouse, tavern, crane, cargo, rack, boatrep, post): J['%s_%s' % (f.__name__, t)] = render('%s_%s' % (f.__name__, t), f(d), d['snow'])
     for f in [q for q in (temple, face, tree, mono, arch, crystal, shroom) if not only or q.__name__ in only]: J[f.__name__] = render(f.__name__, f())
     V.KY, V.KZ = 0.84, 0.80

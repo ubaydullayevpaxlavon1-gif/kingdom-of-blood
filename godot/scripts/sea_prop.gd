@@ -10,7 +10,7 @@ const K := {"lighthouse": [104, 38, Color(1.0, 0.8, 0.45), 176, 2.2, true], "war
 	"cargo": [58, 20, null, 0, 0, true], "rack": [66, 8, null, 0, 0, true], "boatrep": [70, 14, null, 0, 0, true], "post": [8, 5, Color(1.0, 0.78, 0.42), 42, 1.1, true],
 	"temple": [196, 66, Color(0.4, 1.0, 0.88), 80, 2.6, false], "face": [104, 34, Color(0.35, 1.0, 0.85), 40, 1.5, false], "tree": [40, 14, Color(0.4, 0.8, 1.0), 110, 2.6, false],
 	"mono": [30, 10, Color(0.35, 1.0, 0.85), 50, 0.9, false], "crystal": [52, 14, Color(0.65, 0.5, 1.0), 26, 1.2, false], "shroom": [34, 10, Color(0.35, 0.7, 1.0), 26, 1.0, false],
-	"arch": [0, 0, Color(1.0, 0.7, 0.35), 90, 1.8, false], "wreck": [130, 40, null, 0, 0, true]}
+	"wreck": [130, 40, null, 0, 0, true]}
 var kind := ""
 var base := ""
 var glow: Sprite2D

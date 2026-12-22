@@ -74,6 +74,8 @@ for z, p in PORTS.items():
                 yy, xx = y+dy, x+dx
                 if m[yy, xx] < 12 and f[yy, xx] == 0 and b[yy, xx] in (0, 3): m[yy, xx] = p['road']; b[yy, xx] = 1; rgbm[y0+yy, x0+xx] = p['road']
     print(z, 'shore', p['sy'], 'road', n, 'reached', D[min(gy-y0, m.shape[0]-1), gx-x0] < 1e17 or abs(y+y0-gy) < 9)
+# the desert stays dry: its harbour and lake were taken out again (kept above so the isle's dice fall the same)
+q = np.s_[800:, :]; mat[q] = mat0[q]; blk[q] = blk0[q]; rgbm[q] = mat0[q]
 ch = np.nonzero(((mat != mat0) | (blk != blk0) | (rgbm != mat0)).ravel())[0].astype(np.uint32)
 body = ch.tobytes()+mat.ravel()[ch].tobytes()+rgbm.ravel()[ch].tobytes()+blk.ravel()[ch].tobytes()
 z_ = zlib.compress(body, 9); open(O+'patch.dat', 'wb').write(np.array([len(ch), len(body)], np.uint32).tobytes()+z_); print('patch tiles', len(ch), len(z_))
@@ -125,7 +127,7 @@ def harbour(z, wood, st, snow):
     if snow:
         n = fbm((Ht, Wd), 32, 9)+0.12*hsh(x, y)*0.4; e = (im[..., 3] > 200) & (n > 0.56); w = np.array([214, 226, 242.]); im[e, :3] = im[e, :3]*0.15+w*0.85*(0.94+.1*hsh(x/2, y/2)[e][:, None]); e2 = (im[..., 3] > 200) & (n > 0.545) & ~e; im[e2, :3] *= 0.8
     q = im.copy(); q[..., :3] = np.round(q[..., :3]/9)*9; Image.fromarray(np.clip(q, 0, 255).astype(np.uint8)).save(O+'harbour_%s.png' % z)
-harbour('town', (150, 108, 72), (122, 116, 114), 0); harbour('forest', (112, 86, 60), (92, 98, 90), 0); harbour('snow', (118, 96, 84), (128, 140, 158), 1); harbour('desert', (176, 124, 76), (198, 160, 112), 0)
+harbour('town', (150, 108, 72), (122, 116, 114), 0); harbour('forest', (112, 86, 60), (92, 98, 90), 0); harbour('snow', (118, 96, 84), (128, 140, 158), 1)
 
 # ================================================================== the lost isle
 SC = 1.6; IW, IH = 1024, 768; OX, OY = -1370, -1040
@@ -252,7 +254,7 @@ for i in rng2.permutation(len(ys)):
     if all(np.hypot(p[0]-q[0], p[1]-q[1]) > 70 for q in chests): chests.append(p)
     if len(chests) >= 26: break
 J = {'ox': OX, 'oy': OY, 'w': IW, 'h': IH, 'lm': {k: wx(v_) for k, v_ in LM.items()}, 'items': items, 'spawns': sp, 'chests': [wx(c) for c in chests],
-     'ports': {z: {'x': p['cx']*16+8, 'y': p['sy']*16, 'title': p['title'], 'arch': p.get('arch')} for z, p in PORTS.items()}}
+     'ports': {z: {'x': p['cx']*16+8, 'y': p['sy']*16, 'title': p['title'], 'arch': p.get('arch')} for z, p in PORTS.items() if z != 'desert'}}
 json.dump(J, open(O+'isle.json', 'w'), separators=(',', ':')); print({k: J[k] for k in ('lm', 'ports')}, len(items), len(sp), 'elev', np.bincount(E[land]))
 g = Image.open('assets/tiles/ground.png').convert('RGB'); av = np.array([np.array(g.crop(((m % 8)*64, (m//8)*64, (m % 8)*64+64, (m//8)*64+64))).reshape(-1, 3).mean(0) for m in range(20)])
 mm = av[RG]; mm[M == 13] = (118, 116, 124); mm[(F > 0)] *= .5; mm *= (1+.10*E)[..., None]

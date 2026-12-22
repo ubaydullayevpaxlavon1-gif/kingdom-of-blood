@@ -50,15 +50,8 @@ func _process(dt: float) -> void:
 		7:
 			if u > 5.0:
 				_ck("quay stops her", pl.global_position.y < S.J.ports.town.y - 60); print("y ", pl.global_position.y - S.J.ports.town.y); _shot("bump")
-				_keys([]); pl.sailing.global_position = S.GATE + Vector2(0, 560); pl.sailing.head = -PI / 2; pl.global_position = pl.sailing.global_position; _go(8)
-		8:
-			if u > 0.4: _keys(["up"])
-			if pl.global_position.y < S.GATE.y + 70 and not has_meta("g"): set_meta("g", 1); _shot("gate"); print("arch ", main.ents.get_children().filter(func(c): return c.get("kind") == "arch").map(func(c): return [c.position, c.visible]))
-			if u > 7.5:
-				_keys(["down"]); _ck("through the gate", main.zone_at(pl.global_position) == "desert"); _go(9)
-		9:
-			if u > 2.5:
-				_shot("lake"); _keys([]); pl.sailing.global_position = Vector2(S.J.lm.pier[0] + 170, S.J.lm.pier[1] + 700); pl.sailing.head = -PI / 2; _keys(["up"]); _go(10)
+				_keys([]); _ck("no port in the desert", not S.J.ports.has("desert") and not main.fires.has("port_desert") and main.water_at(Vector2(46984, 22800)) == 0)
+				pl.sailing.global_position = Vector2(S.J.lm.pier[0] + 170, S.J.lm.pier[1] + 700); pl.sailing.head = -PI / 2; _keys(["up"]); _go(10)
 		10:
 			if u > 2.4: _shot("isle1")
 			if u > 3.2:
@@ -94,7 +87,7 @@ func _process(dt: float) -> void:
 		26:
 			if u > 1.0:
 				_ck("bell brings ships home", Game.flags.get("boats", {}).is_empty()); Game.tod = 0.42
-				_at(Vector2(S.J.ports.desert.x, S.J.ports.desert.y + 60)); _go(27)
+				_at(Vector2(46984, 22900)); _go(27)
 		27:
 			if u > 1.5: _shot("desert"); _at(Vector2(S.J.ports.forest.x - 250, S.J.ports.forest.y + 60)); _go(28)
 		28:
