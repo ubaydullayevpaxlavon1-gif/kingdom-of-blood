@@ -180,7 +180,7 @@ func _physics_process(dt: float) -> void:
 	lantern.energy = Game.night() * (0.5 if main and main.zone in ["snow", "high"] else 0.9) + (0.25 if main and main.zone == "forest" else 0.0)
 	lantern.visible = lantern.energy > 0.03 or (main != null and (main.mine != null or main.inside != null))
 	if main and main.mine:
-		lantern.energy = 1.05
+		lantern.energy = 1.05 if not main.mine.has_method("view") else 0.3
 		lantern.texture_scale = 2.2
 		lantern.shadow_enabled = false
 	else:
@@ -1357,6 +1357,9 @@ func take_hit(d: float, from: Vector2, attacker: Node = null, unblockable := fal
 		_bark("h_bleed", 0.5)
 	elif randf() < 0.1:
 		_bark(["h_back", "h_slow"][randi() % 2], 1.0)
+	if Game.hp <= 0.0 and main and main.mine and main.mine.has_method("ko_player"):
+		main.mine.ko_player(self)       # on the Coliseum's sand a man is beaten, not buried
+		return
 	if Game.hp <= 0.0:
 		Game.hp = 0.0
 		dead = true

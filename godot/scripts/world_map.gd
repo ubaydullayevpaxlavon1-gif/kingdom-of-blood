@@ -235,7 +235,7 @@ func _draw() -> void:
 			if R.has_point(c):
 				var nm: String = main.ZTITLE[z]
 				_txt(nm, Vector2(c.x - _w(nm) / 2.0, c.y - 6), Color(0.95, 0.88, 0.7, 0.9))
-	var kc := {"town": Color("f0d890"), "hamlet": Color("c8b08a"), "shrine": Color("8ac8ff"), "mine": Color("a89080"), "village": Color("ffffff"), "lair": Color("ff4040"), "dungeon": Color("c88aff"), "city": Color("6af0d0"), "mission": Color("ff4a2a")}
+	var kc := {"town": Color("f0d890"), "hamlet": Color("c8b08a"), "shrine": Color("8ac8ff"), "mine": Color("a89080"), "village": Color("ffffff"), "lair": Color("ff4040"), "dungeon": Color("c88aff"), "city": Color("6af0d0"), "mission": Color("ff4a2a"), "arena": Color("ffb040")}
 	for p in main.pois:
 		var key: String = "%s@%d,%d" % [p[1], int(p[0].x), int(p[0].y)]
 		if not Game.discovered.has(key):
@@ -251,13 +251,18 @@ func _draw() -> void:
 			"dungeon", "city":
 				draw_colored_polygon(PackedVector2Array([q + Vector2(0, -3), q + Vector2(3, 0), q + Vector2(0, 3), q + Vector2(-3, 0)]), col)
 				draw_rect(Rect2(q - Vector2(0.5, 0.5), Vector2(1, 1)), Color.BLACK)
+			"arena":
+				# crossed swords
+				draw_circle(q, 4.0, Color(0, 0, 0, 0.7))
+				draw_line(q + Vector2(-3, -3), q + Vector2(3, 3), col, 1.0)
+				draw_line(q + Vector2(3, -3), q + Vector2(-3, 3), col, 1.0)
 			"mission":
 				var pu := 0.6 + 0.4 * sin(Time.get_ticks_msec() / 250.0)
 				draw_circle(q, 4.0, Color(col.r, col.g, col.b, 0.35 * pu))
 				draw_circle(q, 2.5, col)
 				draw_arc(q, 4.0, 0, TAU, 12, Color(0, 0, 0, 0.8), 1.0)
 			_: draw_rect(Rect2(q - Vector2(1, 1), Vector2(2, 2)), col)
-		if zoom >= 8.0 or (zoom >= 4.0 and p[2] in ["town", "village", "shrine", "dungeon", "city", "mission"]):
+		if zoom >= 8.0 or (zoom >= 4.0 and p[2] in ["town", "village", "shrine", "dungeon", "city", "mission", "arena"]):
 			_txt(p[1], Vector2(q.x + 4, q.y + 3), Color(col.r, col.g, col.b, 0.9))
 	for id in main.fires:
 		if Game.lit.has(id):

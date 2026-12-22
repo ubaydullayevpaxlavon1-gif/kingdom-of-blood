@@ -945,6 +945,132 @@ func _uw_place() -> void:
 	if int(Game.flags.get("m1", 0)) >= 1:
 		Game.discovered["%s@%d,%d" % ["The Goblin Hole", int(best.x), int(best.y)]] = true
 
+# ---------------------------------------------------------------- THE COLISEUM OF BLOOD
+var coliseum: Node2D = null
+const AR_POS := Vector2(11136, 2240)     # north edge of Greenvale (found offline: open ground, reachable on foot)
+const AR_AT := Vector2(-36000, -20000)
+const AR_BOUTS := 2                      # bouts a day
+## souls a tier lets you stake, and what a win pays on top of the stake
+const AR_STAKES := [[50, 100, 150], [100, 200, 300, 400], [250, 500, 750, 1000], [500, 1000, 1750, 2500]]
+const AR_ODDS := [0.6, 1.2, 2.5, 5.0]
+const AR_FIRST := ["ember", "soul_s", "silver", "soul_l"]      # the first win over each man also brings a trophy
+const AR_WORTH := {"bone": 15, "cloth": 15, "iron": 80, "silver": 250, "crystal": 700, "ashen": 900, "soul_s": 300, "soul_l": 1500, "blood_crystal": 400, "ring_life": 1800, "ring_fury": 1800, "ring_guard": 1800, "ring_viper": 2500}
+
+func _ar_place() -> void:
+	var r := Rect2(AR_POS + Vector2(-290, -300), Vector2(580, 440))
+	for i in scatter_pos.size():
+		if r.has_point(scatter_pos[i]):
+			scatter_kind[i] = 255
+	specs = specs.filter(func(sp): return not (sp[0] == "p" and r.has_point(sp[2])))
+	spawns = spawns.filter(func(sp): return not r.grow(160).has_point(sp[1]))
+	chest_specs = chest_specs.filter(func(c): return not (c is Array and c.size() > 1 and c[1] is Vector2 and r.has_point(c[1])))
+	# swept stone: nothing sprouts on the steps, little on the forecourt
+	for ty in range(int(r.position.y / T), int(r.end.y / T) + 1):
+		for tx in range(int(r.position.x / T), int(r.end.x / T) + 1):
+			var k := ty * MW + tx
+			var py := ty * T - AR_POS.y
+			if absf(tx * T + 8 - AR_POS.x) < 262.0 and py < 28.0:
+				blocked[k] = 2
+			elif face[k] == 0 and mat[k] < 17:
+				blocked[k] = 1
+	coliseum = preload("res://scripts/coliseum.gd").new()
+	coliseum.position = AR_POS
+	ents.add_child(coliseum)
+	pois.append([AR_POS, "The Coliseum of Blood", "arena"])
+	Game.discovered["%s@%d,%d" % ["The Coliseum of Blood", int(AR_POS.x), int(AR_POS.y)]] = true
+	fire_spots.append(["arena", "Coliseum Forecourt", AR_POS + Vector2(150, 74), "town"])
+
+## Bouts still open today.
+func arena_left() -> int:
+	var a: Dictionary = Game.flags.get("arena", {})
+	return AR_BOUTS if int(a.get("day", -1)) != Game.day else maxi(0, AR_BOUTS - int(a.get("n", 0)))
+
+func arena_worth(id: String) -> int:
+	var it: Dictionary = Game.ITEMS.get(id, {})
+	if it.is_empty() or it.cat == "key":
+		return 0
+	return int(it.price) if int(it.price) > 0 else int(AR_WORTH.get(id, 0))
+
+## Everything Kael could put on the table against this man: [{"gold": n}] and [{"id": item, "v": worth}].
+func arena_stakes(tr: int) -> Array:
+	var out: Array = []
+	for g in AR_STAKES[tr]:
+		if Game.gold >= g:
+			out.append({"gold": g, "v": g})
+	var ids: Array = Game.inv.keys()
+	ids.sort_custom(func(a, b): return arena_worth(a) < arena_worth(b))
+	for id in ids:
+		var w := arena_worth(id)
+		if Game.count(id) > 0 and w >= int(AR_STAKES[tr][0]) * 0.6:
+			out.append({"id": id, "v": w})
+	return out
+
+func arena_prize(tr: int, stk: Dictionary) -> int:
+	return int(round(float(stk.v) * float(AR_ODDS[tr])))
+
+func enter_arena(tr: int, stk: Dictionary) -> void:
+	if arena_left() <= 0 or mine or inside:
+		return
+	# the stake is on the table and the bout is counted from this moment
+	if stk.has("gold"):
+		Game.gold -= int(stk.gold)
+	else:
+		Game.inv[stk.id] = Game.count(stk.id) - 1
+		if Game.count(stk.id) <= 0:
+			Game.inv.erase(stk.id)
+	var a: Dictionary = Game.flags.get("arena", {})
+	Game.flags["arena"] = {"day": Game.day, "n": (int(a.get("n", 0)) if int(a.get("day", -1)) == Game.day else 0) + 1}
+	Game.save_game(world_pos())
+	Sfx.play("door")
+	lock = null
+	fade_mode = "dither"
+	_fade(func():
+		mine_from = AR_POS + Vector2(0, 40)
+		var cam: Camera2D = player.get_node("Cam")
+		mine_lim = [cam.limit_left, cam.limit_top, cam.limit_right, cam.limit_bottom]
+		mine = preload("res://scripts/arena.gd").new()
+		mine.position = AR_AT
+		ents.add_child(mine)
+		mine.build(tr, stk, arena_prize(tr, stk))
+		player.global_position = mine.to_global(Vector2(640, 512))
+		player.face = Vector2.UP
+		Game.hp = Game.mhp          # the healers see to every fighter before the gate opens
+		Game.st = Game.mst
+		if is_instance_valid(companion):
+			companion.process_mode = Node.PROCESS_MODE_DISABLED
+			companion.visible = false
+		var b: Rect2 = mine.bounds()
+		cam.limit_left = int(b.position.x); cam.limit_top = int(b.position.y)
+		cam.limit_right = int(b.end.x); cam.limit_bottom = int(b.end.y)
+		cam.reset_smoothing()
+		wx_off = true)
+
+func arena_pay(ar: Node) -> void:
+	var trn: int = ar.tier
+	if ar.stake.has("gold"):
+		Game.gold += int(ar.stake.gold)
+	else:
+		Game.add_item(ar.stake.id)
+	Game.gold += int(ar.prize)
+	var wins: Dictionary = Game.flags.get("arena_w", {})
+	var first := not wins.has(str(trn))
+	wins[str(trn)] = int(wins.get(str(trn), 0)) + 1
+	Game.flags["arena_w"] = wins
+	var sub := "+%d souls and your stake returned" % int(ar.prize)
+	if first:
+		Game.add_item(AR_FIRST[trn])
+		sub += "  ·  " + str(Game.ITEMS[AR_FIRST[trn]].name)
+	hud.big_text("CHAMPION OF THE SAND" if trn == 3 else "VICTORY", sub, Color("f0c060"), 4.2, "felled")
+	hud.toast("BOUTS LEFT TODAY  %d / %d" % [arena_left(), AR_BOUTS])
+	Sfx.play("buy")
+	Game.save_game(world_pos())
+
+func arena_lost(_ar: Node) -> void:
+	Game.hp = maxf(1.0, Game.mhp * 0.35)
+	player.hurt_t = 0.5
+	player.knock_t = 0.0
+	leave_mine()
+
 func _m1_begin() -> void:
 	Game.flags["m1"] = 1
 	if uw_gate_pos != Vector2.INF:
@@ -3064,6 +3190,13 @@ func _process(dt: float) -> void:
 	if lock and is_instance_valid(lock):
 		want_look = (lock.global_position - player.global_position) * 0.4
 	look = look.lerp(want_look, minf(1.0, dt * 3.0))
+	var zm := 1.0
+	if mine and mine.has_method("view"):
+		var vw: Array = mine.view(player)       # the Coliseum: wide shots, and an eye on the opponent
+		zm = vw[0]
+		look = look.lerp(vw[1], minf(1.0, dt * 4.0))
+	if absf(cam.zoom.x - zm) > 0.001:
+		cam.zoom = Vector2.ONE * (zm if absf(cam.zoom.x - zm) < 0.01 or mine == null else lerpf(cam.zoom.x, zm, minf(1.0, dt * 4.5)))
 	cam.offset = (Vector2(0, -12) + look + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake_amt).round()
 	if floor_mat:
 		floor_mat.set_shader_parameter("player", player.global_position.floor())
@@ -3199,6 +3332,10 @@ func _process(dt: float) -> void:
 			if absf(d.global_position.x - player.global_position.x) < 60.0 and player.global_position.distance_to(d.global_position + Vector2(0, 10)) < 26.0:
 				near_door2 = d
 				hud.prompt("Enter " + d.spec[1], d.global_position + Vector2(0, -74))
+	var near_ar := false
+	if not inside and not mine and not hud.talking and not player.dead and coliseum != null and hud.menu == "" and absf(player.global_position.x - AR_POS.x) < 44.0 and player.global_position.y > AR_POS.y - 40.0 and player.global_position.y < AR_POS.y + 26.0:
+		near_ar = true
+		hud.prompt("Enter the Coliseum" if arena_left() > 0 else "The Coliseum · closed until dawn", AR_POS + Vector2(0, -92))
 	var near_gate := false
 	if not inside and not mine and not hud.talking and not player.dead and uw_gate != null and player.global_position.distance_to(uw_gate_pos + Vector2(0, -6)) < 30.0:
 		var m1 := int(Game.flags.get("m1", 0))
@@ -3247,6 +3384,12 @@ func _process(dt: float) -> void:
 			return
 		if near_gate:
 			enter_underworld()
+			return
+		if near_ar:
+			if int(Game.flags.get("prologue", 0)) in [1, 2]:
+				hud.toast("THE GATE IS NOT OPEN TO YOU YET")
+			else:
+				hud.open_arena()
 			return
 		if mine and mine.has_method("interact") and mine.interact(player.global_position):
 			return
@@ -3969,6 +4112,11 @@ func leave_mine() -> void:
 	_fade(func():
 		if uw_won:
 			mine_from = uw_gate_pos + Vector2(64, 40)
+		if is_instance_valid(companion) and companion.process_mode == Node.PROCESS_MODE_DISABLED:
+			companion.process_mode = Node.PROCESS_MODE_INHERIT
+			companion.visible = true
+			companion.global_position = mine_from + Vector2(-16, 12)
+		hud.boss = null
 		mine.queue_free()
 		mine = null
 		player.global_position = mine_from
@@ -4219,6 +4367,7 @@ func _spawn_live() -> void:
 	_dense_flora()
 	_kob_scatter()
 	_uw_place()
+	_ar_place()
 	_floor(floor_rgb)
 	for z in lairs:
 		if not Game.bosses.get(LAIRS[z], false):

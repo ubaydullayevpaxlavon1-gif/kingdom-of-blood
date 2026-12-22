@@ -470,7 +470,7 @@ func _draw_world_map(pl: Node2D) -> void:
 		var nm: String = main.ZTITLE[z]
 		_txt(nm, Vector2(c.x - _w(nm) / 2.0, c.y - 5), Color(0.95, 0.88, 0.7, 0.9))
 	# discovered places: towns, hamlets, shrines, mines
-	var kc := {"town": Color("f0d890"), "hamlet": Color("c8b08a"), "shrine": Color("8ac8ff"), "mine": Color("a89080"), "village": Color("e9dcbd"), "lair": Color("c0202a"), "dungeon": Color("c88aff"), "city": Color("6af0d0"), "rift": Color("b070ff"), "home": Color("ffb060"), "mission": Color("ff4a2a")}
+	var kc := {"town": Color("f0d890"), "hamlet": Color("c8b08a"), "shrine": Color("8ac8ff"), "mine": Color("a89080"), "village": Color("e9dcbd"), "lair": Color("c0202a"), "dungeon": Color("c88aff"), "city": Color("6af0d0"), "rift": Color("b070ff"), "home": Color("ffb060"), "mission": Color("ff4a2a"), "arena": Color("ffb040")}
 	var nd := 0
 	for p in main.pois:
 		var key: String = "%s@%d,%d" % [p[1], int(p[0].x), int(p[0].y)]
@@ -980,6 +980,147 @@ func open_shop() -> void:
 	menu_t = 0.0
 	Sfx.play("ui")
 
+# ---------------------------------------------------------------- the Coliseum: pick a man, put down a stake
+const AR_DIFF := [["EASY", Color("8ac070")], ["HARD", Color("7ab0e0")], ["BRUTAL", Color("e06050")], ["DEADLY", Color("ffb040")]]
+var ar_stake := 0
+var ar_faces: Array = []
+
+func open_arena() -> void:
+	menu = "arena"
+	menu_sel = 0
+	menu_t = 0.0
+	ar_stake = 0
+	if ar_faces.is_empty():
+		for i in 4:
+			ar_faces.append(load("res://assets/arena/glad_%d.png" % i))
+	Sfx.play("ui")
+
+func _ar_rects() -> Dictionary:
+	return {"rows": [Rect2(62, 72, 162, 32), Rect2(62, 106, 162, 32), Rect2(62, 140, 162, 32), Rect2(62, 174, 162, 32)],
+		"less": Rect2(238, 158, 18, 16), "more": Rect2(394, 158, 18, 16), "go": Rect2(268, 192, 114, 18)}
+
+func _ar_input() -> void:
+	if menu_t < 0.25:
+		return
+	var opts: Array = main.arena_stakes(menu_sel)
+	var go := Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("confirm")
+	var o := menu_sel
+	if Input.is_action_just_pressed("up"): menu_sel = (menu_sel + 3) % 4
+	if Input.is_action_just_pressed("down"): menu_sel = (menu_sel + 1) % 4
+	var ds := int(Input.is_action_just_pressed("right")) - int(Input.is_action_just_pressed("left"))
+	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		if not has_meta("ar_m"):
+			set_meta("ar_m", true)
+			var m := bars.get_local_mouse_position()
+			var R := _ar_rects()
+			for i in 4:
+				if R.rows[i].has_point(m): menu_sel = i
+			if R.less.grow(5).has_point(m): ds = -1
+			if R.more.grow(5).has_point(m): ds = 1
+			if R.go.grow(3).has_point(m): go = true
+	elif has_meta("ar_m"):
+		remove_meta("ar_m")
+	if menu_sel != o:
+		ar_stake = 0
+		Sfx.play("ui")
+		return
+	if ds != 0 and opts.size() > 1:
+		ar_stake = posmod(ar_stake + ds, opts.size())
+		Sfx.play("ui")
+	if Input.is_action_just_pressed("pause"):
+		menu = ""
+		menu_t = -1.0
+		Sfx.play("ui")
+		return
+	if not go:
+		return
+	if main.arena_left() <= 0:
+		Sfx.play("deny")
+		toast("BOTH BOUTS ARE FOUGHT - RETURN AT DAWN")
+	elif opts.is_empty():
+		Sfx.play("deny")
+		toast("YOU HAVE NOTHING WORTH THIS MAN'S TIME")
+	else:
+		menu = ""
+		Sfx.play("war_horn")
+		main.enter_arena(menu_sel, opts[clampi(ar_stake, 0, opts.size() - 1)])
+
+func _draw_arena_menu() -> void:
+	var a := clampf(menu_t * 4.0, 0.0, 1.0)
+	bars.draw_rect(Rect2(-Game.PX, -Game.PY, Game.VW, Game.VH), Color(0.02, 0.01, 0.02, 0.6 * a))
+	var r := Rect2(50, 26, 380, 214)
+	bars.draw_rect(r, Color(0.045, 0.03, 0.035, 0.96))
+	bars.draw_rect(r, Color(0.6, 0.42, 0.2), false, 1.0)
+	bars.draw_rect(r.grow(-3), Color(0.36, 0.12, 0.1, 0.9), false, 1.0)
+	_txt("THE COLISEUM OF BLOOD", Vector2(62, 46), Color(0.96, 0.78, 0.45), Game.font_h, 14)
+	var left: int = main.arena_left()
+	var ls := "BOUTS TODAY  %d / %d" % [left, main.AR_BOUTS]
+	_txt(ls, Vector2(418 - _w(ls), 40), Color("9ad08a") if left > 0 else Color("d06a5a"))
+	var gs := "SOULS  %d" % Game.gold
+	_txt(gs, Vector2(418 - _w(gs), 51), Color("d8eef8"))
+	bars.draw_line(Vector2(62, 58), Vector2(418, 58), Color(0.6, 0.42, 0.2), 1.0)
+	_txt("CHOOSE YOUR OPPONENT", Vector2(62, 68), Color(0.6, 0.5, 0.4))
+	var Gl = preload("res://scripts/gladiator.gd")
+	var R := _ar_rects()
+	var wins: Dictionary = Game.flags.get("arena_w", {})
+	for i in 4:
+		var q: Rect2 = R.rows[i]
+		var on := i == menu_sel
+		var dc: Color = AR_DIFF[i][1]
+		bars.draw_rect(q, Color(0.36, 0.2, 0.1, 0.5) if on else Color(0.09, 0.065, 0.07, 0.9))
+		bars.draw_rect(q, dc if on else Color(0.3, 0.22, 0.16), false, 1.0)
+		var fr := int(menu_t * 7.0) % 4 + 2 if on else 0
+		bars.draw_texture_rect_region(ar_faces[i], Rect2(q.position + Vector2(2, 1), Vector2(32, 30)), Rect2((fr if fr != 2 else 4) * 40 + 4, 6, 32, 30))
+		var nm: String = Gl.TIERS[i].name
+		_txt(nm if _w(nm) < 122 else nm.split(" of ")[0].split(" the ")[0], q.position + Vector2(38, 12), Color("f3e6c0") if on else Color("9a8a74"))
+		_txt(AR_DIFF[i][0], q.position + Vector2(38, 25), dc)
+		var od := "x%s" % str(1.0 + main.AR_ODDS[i])
+		_txt(od, Vector2(q.end.x - _w(od) - 5, q.position.y + 25), Color("e8c060"))
+		if wins.has(str(i)):
+			_txt("%dW" % int(wins[str(i)]), Vector2(q.end.x - _w("%dW" % int(wins[str(i)])) - 5, q.position.y + 12), Color("7a9a6a"))
+	# ---- the man, large, and the wager
+	var T: Dictionary = Gl.TIERS[menu_sel]
+	bars.draw_rect(Rect2(232, 64, 58, 78), Color(0.1, 0.06, 0.06, 0.9))
+	bars.draw_rect(Rect2(232, 64, 58, 78), Color(0.45, 0.3, 0.15), false, 1.0)
+	bars.draw_texture_rect_region(ar_faces[menu_sel], Rect2(234, 66, 54, 74), Rect2((int(menu_t * 1.8) % 2) * 40 + 5, 6, 30, 42))
+	var ln := _wrap(T.sub, 118)
+	for j in ln.size():
+		_txt(ln[j], Vector2(298, 74 + j * 10), Color("b8a888"))
+	_stat_bar(298, 104, "HEALTH", float(T.hits) / 58.0, Color("c03a34"))
+	_stat_bar(298, 116, "DAMAGE", float(T.dmg) / 0.25, Color("e08a3a"))
+	_stat_bar(298, 128, "SPEED", (1.3 - float(T.pace)) / 0.55, Color("e0c860"))
+	_stat_bar(298, 140, "MOVES", float((T.pool as Array).size() + (T.late as Array).size()) / 12.0, Color("8ab0e0"))
+	var opts: Array = main.arena_stakes(menu_sel)
+	_txt("YOUR STAKE", Vector2(238, 154), Color(0.6, 0.5, 0.4))
+	bars.draw_rect(Rect2(258, 158, 134, 16), Color(0.09, 0.065, 0.07, 0.95))
+	bars.draw_rect(Rect2(258, 158, 134, 16), Color(0.45, 0.3, 0.15), false, 1.0)
+	for b in [["less", "<"], ["more", ">"]]:
+		bars.draw_rect(R[b[0]], Color(0.2, 0.12, 0.08))
+		bars.draw_rect(R[b[0]], Color(0.6, 0.42, 0.2), false, 1.0)
+		_txt(b[1], R[b[0]].position + Vector2(6, 11), Color("f3e6c0"))
+	if opts.is_empty():
+		_txt("Nothing to wager", Vector2(325 - _w("Nothing to wager") / 2.0, 169), Color("d06a5a"))
+		var nd := "Bring at least %d souls" % int(main.AR_STAKES[menu_sel][0])
+		_txt(nd, Vector2(325 - _w(nd) / 2.0, 186), Color("8a7a6a"))
+	else:
+		var sk: Dictionary = opts[clampi(ar_stake, 0, opts.size() - 1)]
+		var lab: String = "%d souls" % int(sk.gold) if sk.has("gold") else str(Game.ITEMS[sk.id].name)
+		var x := 325.0 - _w(lab) / 2.0
+		if sk.has("id"):
+			ItemArt.draw(bars, sk.id, Vector2(x - 12, 159), 14.0)
+			x += 6.0
+		_txt(lab, Vector2(x, 169), Color("f3e6c0"))
+		var wn := "WIN  +%d souls" % main.arena_prize(menu_sel, sk)
+		_txt(wn, Vector2(325 - _w(wn) / 2.0, 186), Color("9ad08a"))
+	var ok: bool = left > 0 and not opts.is_empty()
+	var gp := 0.5 + 0.5 * sin(t * 5.0)
+	bars.draw_rect(R.go, Color(0.42 + 0.14 * gp, 0.08, 0.08) if ok else Color(0.14, 0.12, 0.12))
+	bars.draw_rect(R.go, Color("e8b050") if ok else Color(0.35, 0.3, 0.28), false, 1.0)
+	var gt := "FIGHT" if left > 0 else "CLOSED UNTIL DAWN"
+	_txt(gt, Vector2(325 - _w(gt, Game.font_m, 9) / 2.0, 205), Color("fff0d0") if ok else Color("8a7a6a"), Game.font_m, 9)
+	var help := "W/S opponent · A/D stake · E fight · ESC leave" if not TouchUI.active else "Tap an opponent, set your stake, tap FIGHT"
+	_txt(help, Vector2(240 - _w(help) / 2.0, 232), Color(0.55, 0.46, 0.36))
+
 func _menu_items() -> Array:
 	return Game.WORDER if menu == "inv" else shop_items
 
@@ -987,6 +1128,9 @@ func _shard_cost() -> int:
 	return 900 + Game.shards_bought * 700
 
 func _menu_input() -> void:
+	if menu == "arena":
+		_ar_input()
+		return
 	if menu_t < 0.25:
 		return
 	var items := _menu_items()
@@ -1045,6 +1189,9 @@ func _stat_bar(x: float, y: float, lab: String, v: float, c: Color) -> void:
 	bars.draw_rect(Rect2(x + 44, y - 6, 70 * clampf(v, 0.0, 1.0), 5), c)
 
 func _draw_menu() -> void:
+	if menu == "arena":
+		_draw_arena_menu()
+		return
 	var a := clampf(menu_t * 4.0, 0.0, 1.0)
 	bars.draw_rect(Rect2(-Game.PX, -Game.PY, Game.VW, Game.VH), Color(0.02, 0.01, 0.02, 0.55 * a))
 	var r := Rect2(60, 40, 360, 190)
