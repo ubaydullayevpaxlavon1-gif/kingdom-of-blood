@@ -304,10 +304,19 @@ func _draw() -> void:
 				draw_circle(q, 4.0, Color(col.r, col.g, col.b, 0.35 * pu))
 				draw_circle(q, 2.5, col)
 				draw_arc(q, 4.0, 0, TAU, 12, Color(0, 0, 0, 0.8), 1.0)
+			"outpost": continue
 			_: draw_rect(Rect2(q - Vector2(1, 1), Vector2(2, 2)), col)
 		if zoom >= 8.0 or (zoom >= 4.0 and p[2] in ["town", "village", "shrine", "dungeon", "city", "mission", "arena", "port"]):
 			_txt(p[1], Vector2(q.x + 4, q.y + 3), Color(col.r, col.g, col.b, 0.9))
+	if zoom >= 1.6:
+		for m in main.ops.marks():
+			var q := to_screen(m[0])
+			if R.grow(-3).has_point(q):
+				main.ops.icon(self, q, m, 1.0 if zoom < 8.0 else 1.3)
+				if zoom >= 6.0 and m[3]:
+					_txt(m[4], Vector2(q.x - _w(m[4]) / 2.0, q.y + 8), Color("8fb8ff") if m[2] else Color("f0907a"))
 	for id in main.fires:
+		if id.begins_with("op_"): continue
 		if Game.lit.has(id):
 			var q := to_screen(main.fires[id].global_position)
 			if R.has_point(q):
@@ -351,11 +360,11 @@ func _draw() -> void:
 	for p in main.pois:
 		if Game.discovered.has("%s@%d,%d" % [p[1], int(p[0].x), int(p[0].y)]):
 			nd += 1
-	_txt("DISCOVERED %d / %d" % [nd, main.pois.size()], Vector2(R.position.x, 16), Color(0.75, 0.68, 0.55))
+	_txt("DISCOVERED %d / %d  ·  OUTPOSTS %d / %d" % [nd, main.pois.size(), main.ops.held_n(), main.ops.all.size()], Vector2(R.position.x, 16), Color(0.75, 0.68, 0.55))
 	# legend + marker type
 	var ly := 250.0
 	var lx := 12.0
-	for item in [["Town", Color("f0d890")], ["Hamlet", Color("c8b08a")], ["Shrine", Color("8ac8ff")], ["Bonfire", Color("ff9a3a")], ["Lair", Color("c0202a")], ["Dungeon", Color("c88aff")]]:
+	for item in [["Town", Color("f0d890")], ["Hamlet", Color("c8b08a")], ["Shrine", Color("8ac8ff")], ["Bonfire", Color("ff9a3a")], ["Lair", Color("c0202a")], ["Dungeon", Color("c88aff")], ["Outpost", Color("e0402e")], ["Yours", Color("5a9aff")]]:
 		draw_rect(Rect2(lx, ly - 5, 4, 4), item[1])
 		_txt(item[0], Vector2(lx + 6, ly), Color(0.7, 0.62, 0.5))
 		lx += _w(item[0]) + 14

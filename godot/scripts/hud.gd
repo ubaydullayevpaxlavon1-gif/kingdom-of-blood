@@ -307,6 +307,7 @@ func _draw_hud() -> void:
 				_txt("%dm" % int(d.length() / 8.0), ap + dn * 10.0 + Vector2(-6, 3), Color(1.0, 0.9, 0.6, pul))
 	if ui_on:
 		_draw_quest()
+		if main and not main.inside and not main.mine: main.ops.draw_panel(self)
 		_draw_minimap_frame()
 	if ui_on:
 		if not TouchUI.active:
@@ -622,6 +623,10 @@ func _draw_mini() -> void:
 			var q: Vector2 = to.call(main.fires[id].global_position)
 			if Rect2(Vector2.ZERO, MM.size).has_point(q):
 				mini.draw_rect(Rect2(q - Vector2(1, 1), Vector2(2, 2)), Color("ff9a3a"))
+	for m in main.ops.marks():
+		var oq: Vector2 = to.call(m[0])
+		if oq.distance_to(MM.size / 2.0) < MM.size.x / 2.0 - 3.0:
+			main.ops.icon(mini, oq, m, 0.6)
 	# markers; the tracked waypoint is pinned to the rim when it is off the minimap
 	var mcen := MM.size / 2.0
 	for i in Game.markers.size():

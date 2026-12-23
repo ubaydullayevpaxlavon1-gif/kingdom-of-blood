@@ -3418,8 +3418,11 @@ func _process(dt: float) -> void:
 				hud.prompt("Trade" if m.is_open() else "Closed until dawn", m.global_position + Vector2(0, -46))
 	if not inside and not mine and not hud.talking and not player.dead:
 		ocean.prompt()
+		if not player.riding: ops.prompt()
 	if Input.is_action_just_pressed("interact") and not hud.paused and not hud.fire and hud.menu == "" and not player.dead and not hud.talking:
 		if not inside and not mine and not (player.riding and ocean._near_ship(player.global_position) == null) and ocean.interact():
+			return
+		if not inside and not mine and not player.riding and ops.interact():
 			return
 		# E: into Shadowmane's saddle when she stands close, out of it when riding
 		if player.riding:
@@ -3930,6 +3933,7 @@ func respawn_world() -> void:
 	killed.clear()
 	live.clear()
 	spawn_gen += 1
+	ops.rest()
 	for b in active_b:
 		_spawn_enemies(b)
 	for k in bosses:
@@ -4426,6 +4430,10 @@ func _spawn_live() -> void:
 	_kob_scatter()
 	_uw_place()
 	_ar_place()
+	ops = preload("res://scripts/outposts.gd").new()
+	ops.main = self
+	add_child(ops)
+	ops.place()
 	ocean = preload("res://scripts/sea.gd").new()
 	ocean.main = self
 	add_child(ocean)
@@ -4466,6 +4474,8 @@ func _spawn_live() -> void:
 		ents.add_child(elder)
 	if OS.get_environment("NOCASTLE") == "": _make_castle()
 	_index_buckets()
+	ops.clear_buckets()
+	ops.settle()
 	story.spawn_pages()
 
 func _index_buckets() -> void:
@@ -4492,6 +4502,7 @@ func _register_static(c: Node) -> void:
 		if l is Light2D:
 			l.visible = false
 
+var ops: Node2D               # the outposts (scripts/outposts.gd)
 var scat_b := {}
 func _scatter_near(p: Vector2, r: float) -> Array:
 	if scat_b.is_empty():
@@ -4761,7 +4772,8 @@ func _discover(dt: float) -> void:
 		var key: String = "%s@%d,%d" % [p[1], int(p[0].x), int(p[0].y)]
 		if Game.discovered.has(key):
 			continue
-		if absf(p[0].x - pp.x) < 260.0 and absf(p[0].y - pp.y) < 200.0:
+		var far := Vector2(330, 260) if p[2] == "outpost" else Vector2.ZERO
+		if absf(p[0].x - pp.x) < 260.0 + far.x and absf(p[0].y - pp.y) < 200.0 + far.y:
 			Game.discovered[key] = true
 			var reward: int = 40 * ZLV[zone_at(p[0])]
 			Game.gold += reward
