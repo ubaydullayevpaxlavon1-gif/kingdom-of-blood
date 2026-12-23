@@ -31,6 +31,7 @@ var trail: Array = []
 var trail_d := 0.0
 var creak_t := 4.0
 var bump_t := 0.0
+var rud := 0.0                  # how the wheel is held: -1 port .. 1 starboard
 var wind := 0.0                 # the trade wind: 0 none .. 1 running before it
 var lamp: PointLight2D
 # --- she can fight (scripts/sea_life.gd): hull, guns, and for pirates a will of her own
@@ -112,18 +113,21 @@ func _pose() -> void:
 	var want := ("trader_set" if trader else (("pirate_set" if kind == "carrack" else "cutter_set") if pirate else kind + "_set")) if sails else kind + "_furl"
 	if rig.texture != tex(want):
 		rig.texture = tex(want)
-	crew.position = (local(-0.33 * len_, 0, 37.0) if kind == "carrack" else local(-0.27 * len_, 0, 8.0)) + Vector2(0, bob)
-	# steering toward the camera the sails stand in front of the helmsman, otherwise he is nearer
-	var behind := sin(i * TAU / DIRS) > 0.3
-	if behind != (crew.get_index() < rig.get_index()):
-		move_child(rig, crew.get_index()) if not behind else move_child(crew, rig.get_index())
+	# the helm, and the man at it, were drawn into the ship herself: cut by whatever mast or sail stands before him
+	var at: Array = I.helm.at[i]
+	crew.position = Vector2(int(at[0]), int(at[1]) + bob)
+	crew.modulate = hull.modulate
 	lamp.position = local(-0.5 * len_, 0, 46.0 if kind == "carrack" else 16.0)
 	lamp.energy = Game.night() * 0.9
 	lamp.visible = lamp.energy > 0.05
 
 func _draw_crew() -> void:
-	if helm and main and main.player:
-		HeroArt.draw(crew, Vector2(0, -10), 1.0, {"face": Vector2.from_angle(dir_i() * TAU / DIRS), "zone": main.player._zone(), "t": t})
+	var I: Dictionary = S[kind].helm
+	var col := 12                      # nobody there
+	if helm:
+		var st := 1 + (1 if rud > 0.3 else 0) - (1 if rud < -0.3 else 0)
+		col = st * 4 + int(t * (3.0 + minf(5.0, spd * 0.012))) % 4      # the harder she runs, the harder his cloak flies
+	crew.draw_texture_rect_region(tex(kind + "_helm"), Rect2(0, 0, int(I.w), int(I.h)), Rect2(col * int(I.w), dir_i() * int(I.h), int(I.w), int(I.h)))
 
 ## Is this spot under the hull (for prompts, bumps between ships)?
 func hull_dist(p: Vector2) -> float:
@@ -148,6 +152,7 @@ func steer(dt: float, inp: Vector2, sprint: bool) -> void:
 	var Q: Array = SPEC[kind]
 	full = sprint and inp.length() > 0.1
 	var want := 0.0
+	rud = move_toward(rud, clampf(wrapf(inp.angle() - head, -PI, PI) * 2.5, -1.0, 1.0) if inp.length() > 0.1 else 0.0, dt * 4.0)
 	if inp.length() > 0.1:
 		var da := wrapf(inp.angle() - head, -PI, PI)
 		var rate: float = Q[2] * (0.5 + 0.5 * clampf(spd / 90.0, 0.0, 1.0)) * (0.8 if full else 1.0)
@@ -256,12 +261,14 @@ func _process(dt: float) -> void:
 		var k := clampf(sink_t / 4.2, 0.0, 1.0)
 		c = c.lerp(Color(0.10, 0.26, 0.36), minf(1.0, k * 1.5))
 		c.a = 1.0 - smoothstep(0.55, 1.0, k)
-		for l in [hull, rig]:
+		crew.modulate = c
+		for l in [hull, rig, crew]:
 			l.position.y += k * 22.0
 			l.position.x += sin(sink_t * 9.0) * (1.0 - k)
 		shade.modulate.a = 0.42 * (1.0 - k)
 		hull.z_index = -4 if k > 0.3 else 0
 		rig.z_index = -4 if k > 0.6 else 0
+		crew.z_index = hull.z_index
 		if randf() < dt * 30.0:
 			main._part(global_position + fwd() * randf_range(-0.5, 0.5) * len_ + Vector2(0, randf_range(-18, 12)), Vector2(randf_range(-10, 10), randf_range(-40, -8)), randf_range(0.5, 1.1), Color(0.86, 0.95, 1.0, 0.8), 2, -10.0)
 	elif low > 0.45 and randf() < dt * 22.0 * low:
@@ -271,8 +278,7 @@ func _process(dt: float) -> void:
 			main._part(sp, Vector2(randf_range(-6, 6), randf_range(-36, -14)), randf_range(0.2, 0.5), Color(1.0, 0.55, 0.18, 0.9), 2, -20.0)
 	hull.modulate = c
 	rig.modulate = c
-	if helm:
-		crew.queue_redraw()
+	crew.queue_redraw()
 	if spd > 8.0:
 		creak_t -= dt
 		if creak_t <= 0.0:

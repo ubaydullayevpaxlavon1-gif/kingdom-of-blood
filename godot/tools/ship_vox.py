@@ -94,11 +94,6 @@ def build(L, B, big):
         for bx, by in ((-24, 17), (-24, 11), (-18, 17), (40, -14), (46, -10)):
             m = ((X-bx)**2+(Y-by)**2 <= 9) & (Z > deck) & (Z <= deck+7); hull.put(m, planks((134, 88, 52), 3, 30, 'z'))
             m = ((X-bx)**2+(Y-by)**2 <= 11) & ((np.abs(Z-deck-2) < 0.8) | (np.abs(Z-deck-5) < 0.8)); hull.put(m & hull.m, (70, 66, 70))
-        # helm on the quarterdeck
-        hz = int(D+5*0.6+15)+3
-        ang = np.linspace(0, 2*np.pi, 40)
-        for q in ang: hull.line((-62, 5*np.cos(q), hz+4+5*np.sin(q)), (-62, 5*np.cos(q), hz+4+5*np.sin(q)), (190, 140, 76))
-        hull.line((-62, 0, hz-4), (-62, 0, hz+4), (110, 70, 44), 1.0)
         # stern lanterns
         for ly in (-13, 0, 13):
             zt = int(D+5+23+6)
@@ -116,7 +111,7 @@ def build(L, B, big):
     return hull
 
 def rig(L, B, big, set_, style):
-    r = Vox(L, B+40, 142 if big else 74)
+    r = Vox(L, B+40, 154 if big else 74)
     mast = (106, 70, 46); yard = (84, 54, 38); rope = (52, 40, 36)
     sc = np.array(style['sail'], float); st = np.array(style['stripe'], float)
     def square(xm, z0, z1, w0, w1, belly, emblem=False):
@@ -163,7 +158,7 @@ def rig(L, B, big, set_, style):
             for k in range(6-i*4//n):
                 r.line((x-i, 2.2*np.sin(i*0.6), z-k-i*0.12), (x-i, 2.2*np.sin(i*0.6), z-k-i*0.12), col)
     if big:
-        for xm, zt in ((56, 104), (6, 126), (-52, 96)):
+        for xm, zt in ((56, 104), (6, 126), (-44, 84)):
             r.line((xm, 0, 14), (xm, 0, zt), mast, 1.9); r.line((xm, 0, zt-26), (xm, 0, zt), mast, 1.0)
             m = (r.X-xm)**2+r.Y**2 <= 20; r.put(m & (np.abs(r.Z-(zt-30)) <= 2), (92, 60, 42))
             for sg in (-1, 1):
@@ -171,24 +166,24 @@ def rig(L, B, big, set_, style):
                 for zz in range(28, int(zt-40), 7):
                     t = (zz-21)/(zt-52.0); yb = (B/2-2-(6 if xm > 40 else 0))*(1-t)+2*t
                     r.line((xm-9*(1-t), sg*yb, zz), (xm+3*(1-t), sg*yb, zz), rope)
-        r.line((L/2+14, 0, 34), (56, 0, 100), rope); r.line((56, 0, 102), (6, 0, 122), rope); r.line((6, 0, 122), (-52, 0, 94), rope); r.line((-52, 0, 92), (-L/2+2, 0, 46), rope)
+        r.line((L/2+14, 0, 34), (56, 0, 100), rope); r.line((56, 0, 102), (6, 0, 122), rope); r.line((6, 0, 122), (-44, 0, 82), rope);
         if set_:
             square(56, 34, 66, 27, 23, 11); square(56, 72, 92, 20, 15, 7)
             square(6, 32, 74, 33, 28, 14, True); square(6, 80, 106, 25, 18, 9)
             tri((L/2+12, 0, 36), (60, 0, 38), (58, 0, 92), 9)
-            tri((-28, 0, 40), (-L/2-4, 0, 44), (-52, 0, 90), 9); r.line((-26, 0, 38), (-54, 0, 94), yard, 1.0)
+            square(-44, 40, 62, 17, 13, 5)      # a small square mizzen before the quarterdeck: nothing hangs over the helm
         else:
             furled(56, 66, 23); furled(56, 92, 15); furled(6, 74, 28); furled(6, 106, 18)
-            for t in np.linspace(0, 1, 60): r.line((-26-28*t, 0, 38+54*t), (-26-28*t, 0, 38+54*t), sc*0.9, 1.9)
-        flag(6, 134, 26, style['flag']); r.line((6, 0, 124), (6, 0, 134), mast, 0.6); flag(56, 110, 15, style['flag']); r.line((56, 0, 104), (56, 0, 110), mast, 0.6)
+            furled(-44, 62, 13)
+        flag(6, 147, 26, style['flag']); r.line((6, 0, 124), (6, 0, 147), mast, 0.6); flag(56, 110, 15, style['flag']); r.line((56, 0, 104), (56, 0, 110), mast, 0.6)
     else:
         r.line((6, 0, 7), (6, 0, 64), mast, 1.2); r.line((L/2-2, 0, 11), (6, 0, 60), rope)
         for sg in (-1, 1): r.line((2, sg*(B/2-2), 10), (6, 0, 56), rope)
         if set_:
-            tri((3, 0, 15), (-L/2+4, 0, 15), (5, 0, 60), 13); r.line((4, 0, 14), (-L/2+2, 0, 14), yard, 0.9)
+            tri((3, 0, 15), (-20, 0, 19), (5, 0, 60), 11); r.line((4, 0, 14), (-22, 0, 18), yard, 0.9)
             tri((L/2-3, 0, 12), (12, 0, 14), (8, 0, 54), 9)
         else:
-            for t in np.linspace(0, 1, 40): r.line((4-(L/2)*t, 0, 15), (4-(L/2)*t, 0, 15), sc*(0.95 if int(t*40) % 5 else 0.6), 1.7)
+            for t in np.linspace(0, 1, 40): r.line((4-26*t, 0, 15+4*t), (4-26*t, 0, 15+4*t), sc*(0.95 if int(t*40) % 5 else 0.6), 1.7)
         flag(5, 70, 11, style['flag']); r.line((6, 0, 62), (6, 0, 70), mast, 0.6)
     return r
 
@@ -243,6 +238,63 @@ def finish(col, a, em, z, outline=True):
         o = n & ~a; im[o] = (20, 13, 18, 235)
     return im
 
+# ---------------------------------------------------------------- the man at the helm
+def cap(v, a, b, ra, rb, col, emit=False):
+    a, b = np.array(a, float), np.array(b, float); d = b-a; L2 = (d**2).sum()+1e-6
+    t = np.clip(((v.X-a[0])*d[0]+(v.Y-a[1])*d[1]+(v.Z-a[2])*d[2])/L2, 0, 1); q = (v.X-a[0]-d[0]*t)**2+(v.Y-a[1]-d[1]*t)**2+(v.Z-a[2]-d[2]*t)**2; v.put(q <= (ra+(rb-ra)*t)**2, col, emit)
+CL, CH, ST, SK_ = (54, 58, 78), (88, 94, 118), (170, 182, 198), (184, 140, 106)
+def wheel(v, x, z, ang, R=7.0):
+    wd, br = (156, 104, 58), (214, 168, 84)
+    v.put((np.abs(v.X-x-4) <= 2) & (np.abs(v.Y) <= 2.5) & (v.Z >= 0) & (v.Z <= z-1), (98, 62, 42)); v.put((np.abs(v.X-x-4) <= 2.6) & (np.abs(v.Y) <= 3.4) & (v.Z >= 0) & (v.Z <= 2), (76, 48, 36)); cap(v, (x, 0, z), (x+4, 0, z), 1.6, 1.6, br)
+    for q in np.linspace(0, 2*np.pi, 60): cap(v, (x, R*np.cos(q), z+R*np.sin(q)), (x, R*np.cos(q), z+R*np.sin(q)), 1.0, 1.0, wd)
+    for k in range(8): q = ang+k*np.pi/4; cap(v, (x, 0, z), (x, (R+2.6)*np.cos(q), z+(R+2.6)*np.sin(q)), .75, .75, br if k % 2 else wd)
+def kael(v, st, ph, big):
+    """one figure, feet at the origin, looking along +x; st = -1 port, 0 steady, 1 starboard; ph = the cloak in the wind"""
+    lean = st*1.3; stance = 3.2 if big else 3.8
+    for s in (-1, 1): cap(v, (-.6+s*.9, s*stance, 1.2), (0, s*2.0+lean*.4, 9.5), 2.0, 2.1, (52, 52, 66)); cap(v, (-.6+s*.9, s*stance, 1), (.6+s*.9, s*stance, 5.4), 2.2, 2.2, (78, 54, 40)); cap(v, (1.8+s*.9, s*stance, 1.0), (1.8+s*.9, s*stance, 1.0), 1.6, 1.6, (62, 44, 34))
+    b = lambda z: lean*(z-9)/12.0
+    cap(v, (0, b(10), 10), (.4, b(18), 18.4), 3.3, 4.0, (74, 78, 94)); v.put((np.hypot(v.X, v.Y-b(11)) < 4.1) & (np.abs(v.Z-11.4) < 1), (112, 76, 46)); cap(v, (3.7, b(11), 11.4), (3.7, b(11), 11.4), 1.1, 1.1, (222, 176, 84))
+    # cloak: hangs from the shoulders and streams aft
+    for k in np.linspace(0, 1, 34):
+        z = 20.5-16.0*k; w = 5.2+2.4*k; x = -2.8-1.2*k-6.5*k*k+np.sin(ph-k*4.2)*1.5*k; yo = b(20)*(1-k)+np.sin(ph*1.0-k*3.0+1)*1.1*k
+        for y in np.linspace(-1, 1, 30): xx = x+2.6*(np.abs(y)**2)*(1-.5*k)+np.sin(y*7+k*2)*.5*k; f = CH if (np.sin(y*8.5+k*1.5) > .55 or k > .95) else CL; cap(v, (xx, yo+y*w, z), (xx, yo+y*w, z), .95, .95, f)
+    for s in (-1, 1): cap(v, (-.4, s*5.0+b(19), 19.6), (.4, s*5.8+b(18), 18.2), 2.5, 2.3, ST); cap(v, (.4, s*6.2+b(18), 17.6), (.4, s*6.2+b(18), 17.6), 1.9, 1.7, (112, 122, 140))
+    # hands: both on the wheel, or one on the tiller and one on the sheet
+    if big: H = [(6.2, s*6.1*np.cos(st*.55)-0*s, 13.5+s*st*3.6) for s in (-1, 1)]
+    else: H = [(3.5, -6.0, 11.5), (-4.5+0*st, 6.5+st*2.4, 7.5)]
+    for s, h in zip((-1, 1), H): sh = np.array((.4, s*5.8+b(18), 17.6)); h = np.array(h); el = (sh+h)/2+np.array((0, s*1.8, -2.0)); cap(v, sh, el, 1.7, 1.5, (58, 60, 76)); cap(v, el, h, 1.6, 1.4, ST if big else (120, 130, 148)); cap(v, h, h, 1.7, 1.7, (96, 66, 46))
+    # hooded head, the face in shade
+    c = np.array((1.0, b(24), 24.6)); cap(v, c+(-.6, 0, 0), c+(-.2, 0, .8), 4.0, 3.7, CL); cap(v, c+(-3.2, 0, 1.4), c+(-1.4, 0, 2.6), 1.8, 2.6, CL); v.put((((v.X-c[0]-3.0)/1.7)**2+((v.Y-c[1])/2.5)**2+((v.Z-c[2]+.5)/2.8)**2 < 1), SK_); v.put((((v.X-c[0]-3.0)/1.9)**2+((v.Y-c[1])/2.7)**2+((v.Z-c[2]-1.4)/1.7)**2 < 1), (36, 28, 34))
+    a = np.arctan2(v.Z-c[2], v.Y-c[1]); rr = np.hypot(v.Y-c[1], v.Z-c[2]); v.put((np.abs(rr-3.5) < .7) & (np.abs(v.X-c[0]-2.4) < 1.0) & (np.sin(a) > -.55), CH)
+    # sword across the back
+    cap(v, (-4.6, 5.0+b(20), 23.5), (-5.2, -4.5, 9.0), 1.0, .8, (104, 72, 46)); cap(v, (-4.5, 5.6+b(20), 25.0), (-4.4, 7.0+b(20), 28.2), .8, .7, (60, 44, 38)); cap(v, (-4.5, 3.8+b(20), 25.2), (-4.5, 7.2+b(20), 23.8), .8, .8, (222, 176, 84)); cap(v, (-4.4, 7.3+b(20), 28.8), (-4.4, 7.3+b(20), 28.8), .8, .8, (190, 146, 74))
+def helm(name, L, B, big, style, ND=32):
+    """name_helm.png: rows = headings; columns = 4 cloak frames x (port, steady, starboard), then the helm with nobody at it.
+       Cut by whatever of the ship stands nearer to the eye, so he is truly on board."""
+    FW, FH, ox, oy = (292, 300, 146, 196) if big else (128, 136, 64, 92); w, h, fx, fy = 58, 66, 29, 50; x0, y0, z0 = (-73, 0, 32.6) if big else (-29, 0, 8.4)
+    Hs = surf(build(L, B, big)); R1 = surf(rig(L, B, big, True, style)); cols = []
+    def model(st, ph, man=True):
+        v = Vox(44, 40, 40, 0)
+        if big: wheel(v, 7, 11.5, st*.55+.2)
+        else: v.line((-13, 0, 7), (-4.5, 6.5+st*2.4 if man else 0, 7), (150, 100, 58), 1.0); v.line((3.5, -6, 11.5), (7, 0, 11), (60, 48, 40)) if man else None
+        if man: kael(v, st, ph, big)
+        p, n, c, e = surf(v); p = p+np.array((x0, y0, z0), np.float32); return p, n, c, e
+    V_ = [model(st, k*np.pi/2) for st in (-1, 0, 1) for k in range(4)]+[model(0, 0, False)]
+    d = Vox(44, 40, 4, 0); d.put((((d.X+1.5)/9.0)**2+((d.Y)/7.5)**2 < 1) & (d.Z == 1), (0, 0, 0)); sp, sn_, sc, se = surf(d); sp = sp+np.array((x0, y0, z0-.4), np.float32)
+    sheet = Image.new('RGBA', (w*len(V_), h*ND)); an = []
+    for i in range(ND):
+        th = 2*np.pi*i/ND; ax = int(round(x0*np.cos(th)-y0*np.sin(th)+ox)); ay = int(round((x0*np.sin(th)+y0*np.cos(th))*KY-z0*KZ+oy)); an.append([ax-fx-ox, ay-fy-oy])
+        _, ah, zh, _ = draw(Hs, th, FW, FH, ox, oy); _, ar, zr, _ = draw(R1, th, FW, FH, ox, oy); zr = np.where(ar, zr, -1e9)
+        # his shadow falls away from the light, down the deck to the right
+        q = sp.copy(); q[:, 0] += 4*np.cos(th)+3*np.sin(th); q[:, 1] += -4*np.sin(th)+3*np.cos(th); _, as_, zs, _ = draw((q, sn_, sc, se), th, FW, FH, ox, oy, zh); as_ &= (zs > zh-2.5) & ah & (zr < zs)
+        for j, M in enumerate(V_):
+            c, a, z, e = draw(M, th, FW, FH, ox, oy, np.where(zh > -1e8, zh-1.2, zh)); a &= z > zh-1.2; im = finish(c, a, e, np.where(a, z, -1e9)); zz = np.where(a, z, -1e9)
+            for ax_, sg in ((0, 1), (0, -1), (1, 1), (1, -1)): zz = np.maximum(zz, np.where(a, -1e9, np.roll(np.where(a, z, -1e9), sg, ax_)))
+            im[zr > zz+.5] = 0; bad = (im[..., 3] > 0) & ~a & (zh > zz+4); im[bad] = 0
+            if j < 12: g = as_ & (im[..., 3] == 0); im[g] = (8, 4, 14, 96)
+            im = np.pad(im, ((h, h), (w, w), (0, 0))); X, Y = ax-fx+w, ay-fy+h; sheet.paste(Image.fromarray(im[Y:Y+h, X:X+w]), (j*w, i*h))
+    sheet.save(OUT+name+'_helm.png'); return {'w': w, 'h': h, 'at': an}
+
 def make(name, L, B, big, style, ND=32, only_rig=False):
     FW, FH, ox, oy = (292, 300, 146, 196) if big else (128, 136, 64, 92)
     cols = 8; rows = ND//cols
@@ -265,4 +317,9 @@ if __name__ == '__main__':
     J['carrack'] = make('carrack', 206, 62, True, {'sail': (150, 30, 34), 'stripe': (92, 16, 24), 'emb': (226, 178, 88), 'flag': (190, 36, 40)})
     J['sloop'] = make('sloop', 82, 28, False, {'sail': (222, 208, 176), 'stripe': (160, 60, 48), 'emb': (0, 0, 0), 'flag': (190, 36, 40)})
     make('trader', 206, 62, True, {'sail': (206, 194, 164), 'stripe': (70, 92, 120), 'emb': (70, 92, 120), 'flag': (60, 92, 150)}, only_rig=True)
+    J['carrack']['helm'] = helm('carrack', 206, 62, True, {'sail': (150, 30, 34), 'stripe': (92, 16, 24), 'emb': (226, 178, 88), 'flag': (190, 36, 40)})
+    J['sloop']['helm'] = helm('sloop', 82, 28, False, {'sail': (222, 208, 176), 'stripe': (160, 60, 48), 'emb': (0, 0, 0), 'flag': (190, 36, 40)})
+    # the pirates' black sails
+    make('pirate', 206, 62, True, {'sail': (62, 54, 66), 'stripe': (96, 22, 28), 'emb': (222, 216, 200), 'flag': (26, 24, 30)}, only_rig=True)
+    make('cutter', 82, 28, False, {'sail': (66, 56, 66), 'stripe': (96, 22, 28), 'emb': (0, 0, 0), 'flag': (26, 24, 30)}, only_rig=True)
     json.dump(J, open(OUT+'ships.json', 'w'))

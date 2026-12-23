@@ -724,7 +724,7 @@ func _ashore(s) -> void:
 	s.dead = false
 	s.sink_t = 0.0
 	s.hp = s.mhp
-	for l in [s.hull, s.rig]: l.z_index = 0
+	for l in [s.hull, s.rig, s.crew]: l.z_index = 0
 	s.shade.modulate.a = 0.42
 	s.trail.clear()
 	sea.leave_ship(main.fire_pos(best))
