@@ -11,40 +11,43 @@ const TITLE := {"hrim": "HRIMFELL", "skarn": "SKARN", "verd": "VERDANCE", "aval"
 const W := {
 	"hrim": {"z": "snow", "lv": 8, "gate": "icegate", "door": ["Halls of the Hoarfrost King", "castle"], "seal": "brazier", "verb": "Light the frost brazier", "done": "The blue flame holds",
 		"keep": [["knight", "Hroth, Shield of Ice"], ["polarbear", "Old Whitejaw"], ["wraith", "The Sleeping Queen"]],
-		"mobs": [["polarbear", "wolf", "wolf"], ["skel", "skel", "knight"], ["wraith", "wraith", "skel"], ["wolf", "wolf", "wolf", "wolf"]],
+		"mobs": [["rimehorn", "rimehorn"], ["stalker", "stalker", "stalker"], ["frostowl", "frostowl"], ["rimehorn", "frostowl"], ["stalker", "wolf", "wolf"], ["polarbear", "stalker"], ["skel", "knight", "frostowl"]],
 		"shut": "Frozen shut. Three braziers stood on the old maps, burning blue. All three are out.",
 		"lore": "The whole court froze in one night, mid-song. Three braziers kept the cold in its place. Somebody put them out.",
 		"open": "The ice lets go of the gate", "land": "Hrimfell Landing", "ship": "Rime Skiff", "gift": "ring_guard", "col": Color(0.6, 0.9, 1.0), "gift2": "st"},
 	"skarn": {"z": "lava", "lv": 11, "gate": "forge", "door": ["The Black Forge", "cave"], "seal": "anvil", "verb": "Wake the forge-fire", "done": "It roars, and does not go out",
 		"keep": [["fiend", "Korvath the Bellows"], ["fiend", "Asha, Daughter of Slag"], ["inquisitor", "The Last Smith"]],
-		"mobs": [["imp", "imp", "imp"], ["fiend", "imp"], ["cultist", "cultist", "zealot"], ["skel", "skel", "fiend"]],
+		"mobs": [["magmacrab", "magmacrab"], ["cinderhound", "cinderhound", "cinderhound"], ["sootwing", "sootwing", "sootwing"], ["magmacrab", "sootwing"], ["cinderhound", "imp", "imp"], ["fiend", "cinderhound"]],
 		"shut": "The door is hot enough to blister. Three forge-fires fed it once. Their keepers never left them.",
 		"lore": "Every cursed blade in the kingdom was hammered here. The smiths are long dead. The hammering never stopped.",
 		"open": "The forge breathes in", "land": "Cinder Landing", "ship": "Ember Skiff", "gift": "ring_fury", "col": Color(1.0, 0.55, 0.2), "gift2": "dmg"},
 	"verd": {"z": "forest", "lv": 9, "gate": "pyramid", "door": ["The Serpent's Stair", "temple"], "seal": "totem", "verb": "Lay a hand on the totem", "done": "Its eyes are open",
 		"keep": [["troll", "Mossback"], ["broodmother", "She Who Weaves the Canopy"], ["witch", "Grandmother Rot"], ["bear", "The Red Sleeper"]],
-		"mobs": [["spider", "spider", "spider"], ["boar", "boar"], ["witch", "ghoul"], ["troll"], ["wolf", "wolf", "bear"], ["goblin", "goblin", "goblin"]],
+		"mobs": [["mantis", "mantis"], ["mawblossom", "mawblossom"], ["gulper", "gulper"], ["mawblossom", "mantis"], ["gulper", "spider", "spider"], ["mantis", "mantis", "gulper"], ["goblin", "goblin", "mawblossom"]],
 		"shut": "Carved over the door: \"Gold wakes. Red hunts. Green drinks. Violet dreams.\" Four totems... and an order to them.",
 		"lore": "A people lived here who prayed to four beasts, always in the same order. The jungle ate the people. The beasts are still listening.",
 		"open": "The serpent uncoils from the stair", "land": "Rootwater Landing", "ship": "Fern", "gift": "ring_viper", "col": Color(0.55, 1.0, 0.45), "gift2": "hp"},
 	"aval": {"z": "high", "lv": 10, "gate": "marble", "door": ["Palace of the Sun-Kings", "city"], "seal": "singer", "verb": "Touch the singing stone", "done": "It sings to itself",
 		"keep": [["knight", "Ser Aurelian, Who Stayed"], ["inquisitor", "The Gilded Judge"], ["knight", "Lionheart Vael"], ["banshee", "The Choirmaster"], ["troll", "The Orchard Giant"]],
-		"mobs": [["knight", "knight"], ["bandit", "bandit", "rogue"], ["boar", "boar", "boar"], ["zealot", "zealot", "inquisitor"], ["wolf", "wolf", "bear"], ["orc", "orc", "goblin"]],
+		"mobs": [["griffin", "griffin"], ["sunhart", "sunhart"], ["scarab", "scarab", "scarab"], ["griffin", "scarab"], ["sunhart", "scarab"], ["knight", "knight", "griffin"], ["bandit", "bandit", "scarab"]],
 		"shut": "Five stones sang here once, one in each quarter and one in the south. The door knows the chord.",
 		"lore": "They say no king was ever crowned on the mainland who had not first been blessed on Avalorn. Then the ships stopped coming. The leaves are still gold.",
 		"open": "Five voices, one chord", "land": "Avalorn Haven", "ship": "Goldleaf", "gift": "ring_life", "col": Color(1.0, 0.86, 0.45), "gift2": "hp"},
 	"coral": {"z": "desert", "lv": 8, "gate": "skullrock", "door": ["Hoard of the Drowned King", "cave"], "seal": "clam", "verb": "Take the pearl from the great clam", "done": "The shell is empty",
 		"keep": [["pirate", "Black Isolde"], ["drowned", "The Bosun, Nine Years Under"], ["pirate", "Two-Knife Pasco"]],
-		"mobs": [["pirate", "pirate", "pirate"], ["drowned", "drowned"], ["pirate", "rogue", "thug"], ["drowned", "wraith"]],
+		"mobs": [["boxer", "boxer"], ["medusa", "medusa", "medusa"], ["wreckback", "boxer"], ["wreckback", "wreckback"], ["medusa", "boxer"], ["pirate", "pirate", "wreckback"], ["drowned", "medusa"]],
 		"shut": "Three hollows cut in the stone under the teeth, each the size of a fist. Or of a pearl.",
 		"lore": "Pirates crowned a king here, on a throne of coral, and drowned him the same week. He is said to have hidden the treasury first.",
 		"open": "The jaw drops open", "land": "Throne Harbour", "ship": "Sandpiper", "gift": "ring_greed", "col": Color(0.5, 1.0, 0.95), "gift2": "souls"},
 	"grave": {"z": "hollow", "lv": 10, "gate": "mausoleum", "door": ["The Unquiet Mausoleum", "crypt"], "seal": "gbell", "verb": "Light the corpse-candle", "done": "It burns red, and very still",
 		"keep": [["banshee", "The Widow of All Ships"], ["skel", "Gravedigger Holm"], ["wraith", "The Ferryman"]],
-		"mobs": [["skel", "skel", "skel"], ["ghoul", "ghoul"], ["banshee", "wraith"], ["wraith", "wraith", "skel"], ["ghoul", "ghoul", "ghoul"]],
+		"mobs": [["carrion", "carrion"], ["bonepede", "bonepede"], ["shroudmoth", "shroudmoth", "shroudmoth"], ["carrion", "shroudmoth"], ["bonepede", "skel", "skel"], ["ghoul", "ghoul", "carrion"], ["wraith", "bonepede"]],
 		"shut": "No handle. No keyhole. Three corpse-candles stand on the island, and not one of them will take a flame by day.",
 		"lore": "Every sailor lost in the Crimson Sea is buried here. No one knows who digs the graves. There is always one open.",
 		"open": "Something inside unbolts the door", "land": "Mourners' Landing", "ship": "The Last Passage", "gift": "ring_life", "col": Color(1.0, 0.35, 0.4), "gift2": "dmg"}}
+
+## one old terror to each isle, asleep beside its wonders
+const TERROR := {"hrim": "yeti", "skarn": "kilnwyrm", "verd": "coil", "aval": "chimera", "coral": "angler", "grave": "gravebeast"}
 
 ## what grows: ground material -> [how thick, {kind: weight}] ("*" = voxel relic, "kind@zone" = another land's look)
 const FLORA := {
@@ -116,6 +119,7 @@ var seals := {}               # key -> [Prop]
 var gates := {}               # key -> Prop
 var t := 0.0
 var note_t := 0.0
+var fauna: Node2D
 
 func load_all() -> void:
 	var A: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(D + "isles.json"))
@@ -143,6 +147,10 @@ func seen(k: String) -> bool:
 func place() -> void:
 	for k in L:
 		_build(L[k])
+	fauna = preload("res://scripts/fauna.gd").new()
+	fauna.main = main
+	fauna.isles = self
+	add_child(fauna)
 
 func _p(kind: String, p: Vector2, z: String, meta := {}) -> void:
 	if kind == "palm":
@@ -215,7 +223,11 @@ func _build(I: Isle) -> void:
 	var ci := 0
 	for c in J.camps:
 		var at := v2(c)
-		var M: Array = C.mobs[r.randi() % C.mobs.size()]
+		var M: Array = C.mobs[ci % C.mobs.size()]
+		if ci < J.great.size() and ci % 7 == 3:
+			main.spawns.append([TERROR[k], at + Vector2(0, 84), z, int(C.lv)])
+			ci += 1
+			continue
 		for i in M.size():
 			main.spawns.append([M[i], at + Vector2.from_angle(i * 2.3 + r.randf()) * r.randf_range(40, 80) + Vector2(0, 40), z, int(C.lv) + r.randi() % 2])
 		if ci >= J.great.size() and r.randf() < 0.5:
@@ -362,6 +374,7 @@ func gate_off(k: String) -> Vector2:
 func prompt() -> void:
 	var n := _near()
 	if n.is_empty():
+		fauna.prompt()
 		return
 	var k: String = n[1]
 	match n[0]:
@@ -377,7 +390,7 @@ func prompt() -> void:
 func interact() -> bool:
 	var n := _near()
 	if n.is_empty():
-		return false
+		return fauna.interact()
 	var k: String = n[1]
 	match n[0]:
 		"seal":

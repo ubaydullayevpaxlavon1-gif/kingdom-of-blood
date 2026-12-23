@@ -19,6 +19,7 @@ var peak := 34.0
 var on_land := {}        # a Hazard to leave where it lands
 var t := 0.0
 var hgt := 10.0
+var tintc := Color.WHITE
 var main: Node
 var light: PointLight2D
 
@@ -67,9 +68,9 @@ func _hit(tg: Node) -> void:
 	var s: Node2D = src if is_instance_valid(src) else null
 	tg.take_hit(dmg, global_position - dir * 10.0, s)
 	if tg.has_method("afflict"):
-		if style in ["harpoon", "hook"] and s:
+		if style in ["harpoon", "hook", "vine", "tongue"] and s:
 			tg.afflict("pull", 0.32, s)
-		if eff != "":
+		if eff != "" and eff != "pull":
 			tg.afflict(eff, eff_t, s)
 	if main:
 		match style:
@@ -92,8 +93,16 @@ func _land() -> void:
 				main.pfx("impacts/heavy-landing", global_position, {"scale": 0.6, "tint": Color(0.75, 0.68, 0.6)})
 				main.dust(global_position, 10)
 				Sfx.play("slam")
-			"bomb":
-				main.sparks(global_position, 4)
+			"bomb", "ball", "lava", "sting":
+				main.sparks(global_position, 6)
+				Sfx.play("slam")
+			"snow", "tomb":
+				main.pfx("impacts/heavy-landing", global_position, {"scale": 0.6, "tint": Color(0.85, 0.92, 1.0) if style == "snow" else Color(0.7, 0.8, 0.72)})
+				main.dust(global_position, 10)
+				Sfx.play("slam")
+			"acid":
+				main.pfx("spawn/poof", global_position, {"scale": 0.5, "tint": tintc})
+				Sfx.play("step_water")
 	queue_free()
 
 func _draw() -> void:
@@ -136,6 +145,52 @@ func _draw() -> void:
 			draw_line(c - v * 5.0, c + v * 2.0, Color("9a9a9a"), 1.0)
 			draw_line(c + v * 2.0, c + v * 2.0 - v.rotated(0.7) * 3.0, Color("c8c8c8"), 1.0)
 			draw_line(c + v * 2.0, c + v * 2.0 - v.rotated(-0.7) * 3.0, Color("c8c8c8"), 1.0)
+		"orb":
+			for i in 4: draw_circle(c - dir * i * 3.5, 3.8 - i * 0.8, Color(tintc, 0.5 - i * 0.11))
+			draw_circle(c, 2.4 + sin(t * 25.0) * 0.4, tintc.lightened(0.45)); draw_circle(c, 1.1, Color.WHITE)
+		"shard", "bone", "sting":
+			var v := Vector2.from_angle(a + (t * 16.0 if style == "bone" else 0.0))
+			draw_line(c - v * 6.0, c + v * 5.0, tintc.darkened(0.45), 3.0); draw_line(c - v * 5.0, c + v * 5.0, tintc, 1.5)
+			if style == "bone":
+				for q in [-5.0, 5.0]: draw_circle(c + v * q, 1.7, tintc)
+			else: draw_line(c, c + v * 6.0, Color.WHITE, 1.0)
+		"feather":
+			var v := Vector2.from_angle(a + sin(t * 12.0) * 0.25)
+			draw_line(c - v * 6.0, c + v * 5.0, tintc.darkened(0.5), 3.0); draw_line(c - v * 5.0, c + v * 5.0, tintc, 2.0); draw_line(c - v * 7.0, c - v * 5.0, Color("8a7a6a"), 1.0)
+		"gust":
+			for i in 2: draw_arc(c - dir * i * 6.0, 7.0 + i * 2.0, a - 1.0, a + 1.0, 8, Color(tintc, 0.6 - i * 0.25), 1.5)
+		"shock":
+			for i in 3: draw_arc(c - dir * i * 4.0, 7.0 + t * 30.0 - i, a - 0.9, a + 0.9, 8, Color(tintc, 0.9 - i * 0.28), 2.0)
+		"wave":
+			for i in 3: draw_arc(c + Vector2(0, 5) - dir * i * 4.0, 9.0 - i, a - 1.1, a + 1.1, 9, Color(tintc if i else Color.WHITE, 0.85 - i * 0.25), 2.5 - i * 0.6)
+			for i in 3: draw_rect(Rect2(c + Vector2(randf_range(-7, 7), randf_range(-5, 5)), Vector2(1, 1)), Color.WHITE)
+		"puff":
+			var g := 3.0 + t * 13.0
+			var k := clampf(life / 0.55, 0.0, 1.0)
+			draw_circle(c, g, Color(tintc.r, tintc.g * (0.55 + 0.45 * k), tintc.b, 0.42 * k)); draw_circle(c, g * 0.55, Color(tintc.lightened(0.5), 0.7 * k))
+		"snow":
+			draw_circle(c, 9.0, Color("7f9cc0")); draw_circle(c + Vector2(-1.5, -1.5), 7.4, Color("d4e4f4")); draw_circle(c + Vector2(-3, -3), 3.4, Color.WHITE)
+		"ball":
+			draw_circle(c, 4.6, Color("16141a")); draw_circle(c + Vector2(-1, -1), 2.0, Color("5a5864"))
+			for i in 4: draw_circle(c - Vector2(p1 - p0).normalized() * (4.0 + i * 4.0), 3.0 - i * 0.5, Color(0.6, 0.6, 0.62, 0.35 - i * 0.07))
+		"lava":
+			for i in 4: draw_circle(c + Vector2(0, -i * 3.0 if t > dur * 0.5 else i * 3.0), 4.0 - i * 0.8, Color(1.0, 0.45, 0.1, 0.55 - i * 0.12))
+			draw_circle(c, 3.8, Color("5a2018")); draw_circle(c, 2.6, Color(1.0, 0.75, 0.3))
+		"acid":
+			draw_circle(c, 4.4, tintc.darkened(0.5)); draw_circle(c, 3.4, tintc); draw_circle(c + Vector2(-1, -1), 1.2, Color.WHITE)
+			draw_circle(c - Vector2(p1 - p0).normalized() * 6.0, 1.8, Color(tintc, 0.7))
+		"tomb":
+			draw_set_transform(c, t * 7.0); draw_rect(Rect2(-6, -6, 12, 14), Color("3c3a48")); draw_circle(Vector2(0, -6), 6.0, Color("3c3a48")); draw_rect(Rect2(-5, -5, 10, 12), Color("8a8896")); draw_circle(Vector2(0, -5), 5.0, Color("8a8896")); draw_rect(Rect2(-1, -8, 2, 9), Color(0.45, 1.0, 0.6)); draw_rect(Rect2(-3, -6, 6, 2), Color(0.45, 1.0, 0.6)); draw_set_transform(Vector2.ZERO)
+		"vine", "tongue":
+			if is_instance_valid(src):
+				var hand: Vector2 = src.global_position + Vector2(0, -16) - global_position
+				var pr := c
+				for i in range(1, 11):
+					var q := (c.lerp(hand, i / 10.0) + dir.orthogonal() * sin(i * 1.3 + t * 30.0) * 2.4).round()
+					draw_line(pr, q, tintc.darkened(0.45), 4.0); draw_line(pr, q, tintc, 2.0)
+					if style == "vine" and i % 3 == 0: draw_circle(q + Vector2(0, -2), 1.8, tintc.lightened(0.2))
+					pr = q
+			draw_circle(c, 3.6 if style == "tongue" else 2.4, tintc.darkened(0.2)); draw_circle(c, 2.0, tintc.lightened(0.3))
 		"fire":
 			for i in 4:
 				draw_circle(c - dir * i * 3.0, 3.5 - i * 0.7, Color(1.0, 0.45 - i * 0.08, 0.1, 0.55 - i * 0.12))

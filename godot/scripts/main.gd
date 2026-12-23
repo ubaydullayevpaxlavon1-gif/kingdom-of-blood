@@ -5000,7 +5000,7 @@ func _spawn_enemies(b: Vector2i) -> void:
 		var i: int = v - SPAWN_BASE
 		if killed.has(i) or (live.has(i) and is_instance_valid(live[i])):
 			continue
-		var e := preload("res://scripts/enemy.gd").new()
+		var e = preload("res://scripts/enemy.gd").make(spawns[i][0] if i < spawns.size() else elite_specs[i - spawns.size()][0])
 		if i < spawns.size():
 			var s = spawns[i]
 			e.setup(s[0], s[1], s[2], s[3])

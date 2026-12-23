@@ -941,7 +941,11 @@ func _gate_spot(vr: Rect2i) -> Vector2:
 	return sum * T + Vector2(8, 16)
 
 func _enemy(k: String, p: Vector2, l: int) -> Node:
-	var e := preload("res://scripts/enemy.gd").new()
+	# under the gates of the far isles live the creatures of that isle
+	if id.begins_with("gate_") and randf() < 0.6:
+		var own: Array = {"hrim": ["stalker", "rimehorn", "frostowl"], "skarn": ["magmacrab", "cinderhound", "sootwing"], "verd": ["mantis", "gulper", "mawblossom"], "aval": ["scarab", "sunhart", "griffin"], "coral": ["boxer", "medusa", "wreckback"], "grave": ["bonepede", "carrion", "shroudmoth"]}.get(id.trim_prefix("gate_"), [k])
+		if not preload("res://scripts/enemy.gd").BOSS.has(k): k = own[randi() % own.size()]
+	var e = preload("res://scripts/enemy.gd").make(k)
 	e.setup(k, global_position + p, zone, l)
 	add_child(e)
 	e.global_position = global_position + p

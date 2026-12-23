@@ -58,11 +58,15 @@ func _hurt(tg: Node, k := 1.0) -> void:
 func _process(dt: float) -> void:
 	t += dt
 	match kind:
-		"circle", "spike":
+		"circle", "spike", "bolt":
 			if not done and t >= delay:
 				done = true
 				if fx != "" and main:
 					main.pfx(fx, global_position, fx_o)
+				if kind == "bolt" and main:
+					main.flash_k = maxf(main.flash_k, 0.16)
+					main.sparks(global_position, 6)
+					Sfx.play("crit")
 				if kind == "circle" and r >= 26.0 and main:
 					main.shake(3.0 if r < 40.0 else 5.0)
 					main.dust(global_position, 8)
@@ -109,7 +113,18 @@ func _process(dt: float) -> void:
 func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.55))
 	match kind:
-		"circle", "spike":
+		"circle", "spike", "bolt":
+			if kind == "bolt" and done:
+				# forked lightning out of the air
+				draw_set_transform(Vector2.ZERO)
+				var pr := Vector2.ZERO
+				var fk := 1.0 - (t - delay) / 0.35
+				for i in 9:
+					var q := Vector2(randf_range(-7, 7), -14.0 * (i + 1))
+					draw_line(pr, q, Color(col.r, col.g, col.b, 0.5 * fk), 4.0)
+					draw_line(pr, q, Color(1, 1, 1, fk), 1.5)
+					pr = q
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.55))
 			if not done:
 				var k := clampf(t / maxf(0.05, delay), 0.0, 1.0)
 				draw_circle(Vector2.ZERO, r, Color(col.r, col.g, col.b, 0.1 + 0.08 * k))

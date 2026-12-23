@@ -19,3 +19,6 @@
 ## v3.4 — the six far isles
 Hrimfell, Skarn, Verdance, Avalorn, the Coral Throne, Gravewater (tools/isles.py -> assets/sea/isle_*.dat, scripts/isles.gd).
 Tests: isles, isles2, isleview.
+
+## v3.5 — creatures of the isles
+24 foes (scripts/beast.gd), 12 gentle beasts and 10 birds (scripts/fauna.gd), art tools/beast_zoo.py + beast_rig.py + beast.c, voices tools/beast_sfx.py. Tests: beasts, beastwild.

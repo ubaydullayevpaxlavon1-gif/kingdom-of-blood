@@ -118,6 +118,7 @@ const CONES := {"breath": 64.0, "frostroar": 60.0, "maul": 36.0}
 const SPOTS := {"leap": 24.0, "rock": 22.0, "bomb": 26.0}
 const LINES := {"bonespikes": [1, 0.0], "bloodlances": [3, 0.45], "roots": [1, 0.0], "sandspears": [2, 0.25], "icespikes": [1, 0.0], "harpoon": [1, 0.0], "hook": [1, 0.0]}
 var sig_cd := {}
+var sig_rate := 0.8
 var act := ""            # a move still playing out after its wind-up: spin, leap, breath, blink, howl, vortex, maul2
 var act_t := 0.0
 var act_d := 0.0
@@ -167,6 +168,17 @@ class Bolt extends Node2D:
 			draw_circle(-dir * i * 3.0, 3.5 - i * 0.7, Color(col.r, col.g, col.b, 0.5 - i * 0.1))
 		draw_circle(Vector2.ZERO, 2.5 + sin(t * 20.0) * 0.5, col.lightened(0.4))
 		draw_circle(Vector2.ZERO, 1.2, Color.WHITE)
+
+func _sigs() -> Array:
+	return SIG.get(kind, [])
+
+func _is_sig(m: String) -> bool:
+	return SIG_WIND.has(m)
+
+## The right script for a kind of foe: beasts of the isles have their own.
+static func make(k: String) -> CharacterBody2D:
+	var q = load("res://scripts/beast.gd")
+	return q.new() if q.has(k) else load("res://scripts/enemy.gd").new()
 
 func height() -> float:
 	if ai_tex: return (float(ai_tex.get_height()) - 2.0) * float(Pd.get("big", 1.0))
@@ -327,7 +339,7 @@ func _ready() -> void:
 	col.position = Vector2(0, -2)
 	add_child(col)
 	t = randf() * 10.0
-	for m in SIG.get(kind, []):
+	for m in _sigs():
 		sig_cd[m[0]] = t + randf_range(1.0, 3.5)
 	if kind == "broodmother":
 		# eight red eyes that glow in the dark woods
@@ -463,7 +475,7 @@ func _physics_process(dt: float) -> void:
 					last_move = "cast"
 					_cast(pl, 7)
 				_:
-					if SIG_WIND.has(move):
+					if _is_sig(move):
 						_sig(pl, d)
 					else:
 						_attack(pl, d)
@@ -483,7 +495,7 @@ func _physics_process(dt: float) -> void:
 			stun = 0.18
 		var can := is_boss or (cd <= 0.0 and (pl != ply or _token()))
 		var sg := ""
-		if cd <= 0.0 and can and SIG.has(kind) and randf() < dt * (1.4 if is_boss else 0.8):
+		if cd <= 0.0 and can and not _sigs().is_empty() and randf() < dt * (1.4 if is_boss else sig_rate):
 			sg = _pick_sig(dist)
 		if sg != "":
 			_start_sig(sg, pl, dn)
@@ -509,11 +521,11 @@ func _physics_process(dt: float) -> void:
 			move = "lunge"
 			wind = 0.38
 			aim = dn
-		elif is_boss and not SIG.has(kind) and cd <= 0.0 and dist > 75.0 and dist < 210.0 and randf() < dt * 0.9:
+		elif is_boss and _sigs().is_empty() and cd <= 0.0 and dist > 75.0 and dist < 210.0 and randf() < dt * 0.9:
 			move = "charge"
 			wind = 0.7
 			aim = dn
-		elif is_boss and kind in BOSS_CASTERS and not SIG.has(kind) and cd <= 0.0 and dist < 230.0 and randf() < dt * 0.5:
+		elif is_boss and kind in BOSS_CASTERS and _sigs().is_empty() and cd <= 0.0 and dist < 230.0 and randf() < dt * 0.5:
 			move = "fan"
 			wind = 0.75
 			aim = dn
@@ -666,7 +678,7 @@ func _summon() -> void:
 
 func _pick_sig(dist: float) -> String:
 	var opts: Array = []
-	for m in SIG[kind]:
+	for m in _sigs():
 		if dist >= float(m[1]) and dist <= float(m[2]) and t >= float(sig_cd.get(m[0], 0.0)):
 			opts.append(m)
 	if opts.is_empty():
