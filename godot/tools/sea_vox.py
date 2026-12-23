@@ -64,23 +64,48 @@ def win(v, x, y, z, w=5, h=8, fr=(52, 36, 30)):
     v.put(box(v, x, x+1, y, y+2, z, z+h+1), fr); v.put(box(v, x-w, x+w+1, y, y+2, z+h//2, z+h//2+1), fr)
 def lamp(v, x, y, z, r=3): v.put((v.X-x)**2+(v.Y-y)**2+(v.Z-z)**2 <= r*r, (255, 208, 116), True); v.put(box(v, x-r, x+r+1, y-r, y+r+1, z+r, z+r+2), (40, 34, 38))
 
+IRON = (44, 40, 46)
+def flame(v, x, y, z, s=1.0, seed=1):
+    """a living fire: ember red at the skirts, white gold at the heart, tongues of uneven height"""
+    h = (v.Z-z)/s; sw = 0.5*np.sin(h*0.8+seed)*s
+    for R, H, f, c in ((3.4, 11, 0, (206, 66, 26)), (2.5, 8.6, 1.4, (255, 132, 38)), (1.5, 6.0, 2.6, (255, 220, 126))):     # each hotter heart stands a little nearer the eye
+        k = np.clip(1-h/H, 0, 1)**0.8*(0.75+0.55*np.sin(np.clip(h/H, 0, 1)*2.7)); q = np.hypot((v.X-x-sw*h/6), v.Y-y-f*s)
+        v.put((h >= 0) & (h < H) & (q <= R*s*k), c, True)
+def torch(v, x, y, z, s=0.8):
+    """a pitch torch in an iron ring on the wall"""
+    v.line((x, y-3, z-9), (x, y+1, z-1), (92, 60, 42), 0.9); v.line((x, y-4, z-5), (x, y, z-5), IRON, 0.8)
+    v.put(box(v, x-1.6, x+2.2, y-0.6, y+3, z-2, z), IRON); flame(v, x, y+1, z, s)
+
 def lighthouse(t):
-    v = Vox(120, 80, 232, 0); n = noise3(v, 9, 3)
+    """a beacon tower: bare weathered stone on buttresses, arrow slits, a crown of battlements and an open fire under a pointed roof"""
+    v = Vox(120, 80, 240, 0); n = noise3(v, 9, 3); st = np.array(t['st'])*0.92
     v.put(((v.X/50.0)**2+(v.Y/34.0)**2 < 1-v.Z/16.0+0.5*(n-0.5)) & (v.Z < 13), rockc(np.array(t['st'])*0.62))
-    r = 24-9*np.clip(v.Z/150.0, 0, 1)
-    body = (v.X**2+v.Y**2 <= r*r) & (v.Z >= 6) & (v.Z < 156); v.put(body, stone(np.array(t['st'])*1.12, 10, 6))
-    for z in (52, 100): v.put((v.X**2+v.Y**2 <= (r+1.5)**2) & (np.abs(v.Z-z) < 8) & (v.Z >= 6), stone(t['cloth'], 10, 6, 0.2))
-    v.put(cyl(v, 0, 0, 23, 154, 160), stone(np.array(t['st'])*0.9, 8, 3))
-    for a in np.linspace(0, 2*np.pi, 22)[:-1]: v.line((21.5*np.cos(a), 21.5*np.sin(a), 160), (21.5*np.cos(a), 21.5*np.sin(a), 169), (44, 38, 42))
-    v.put((np.abs(np.hypot(v.X, v.Y)-21.5) < 1) & (np.abs(v.Z-169) < 1), (60, 50, 50))
-    v.put(cyl(v, 0, 0, 12, 160, 182), (255, 214, 120), True)
-    for a in np.linspace(0, 2*np.pi, 9)[:-1]: v.line((12.5*np.cos(a), 12.5*np.sin(a), 160), (12.5*np.cos(a), 12.5*np.sin(a), 182), (44, 36, 40), 0.9)
-    cz = v.Z-182; v.put((np.hypot(v.X, v.Y) <= 17*(1-cz/22.0)) & (cz >= 0) & (cz < 22), shingle(t['rf'])); v.line((0, 0, 202), (0, 0, 214), (60, 50, 50), 0.9); v.put((v.X**2+v.Y**2+(v.Z-216)**2) <= 6, (206, 160, 80))
-    v.put((np.abs(v.X) <= 7) & (v.Y > 0) & (v.Y <= 25) & (v.Y > 19) & (v.Z >= 8) & (v.Z < 30-(v.X**2)/9.0), (48, 32, 28))
-    for z, x in ((66, 0), (118, 0), (84, -7)): v.put((np.abs(v.X-x) <= 2) & (v.Y > 8) & (v.X**2+v.Y**2 <= (r+0.7)**2) & (v.X**2+v.Y**2 > (r-2)**2) & (np.abs(v.Z-z) <= 5), WARM, True)
+    r = 23-7*np.clip(v.Z/150.0, 0, 1)
+    v.put((v.X**2+v.Y**2 <= r*r) & (v.Z >= 6) & (v.Z < 152), stone(st, 10, 6))
+    for a in np.linspace(0, 2*np.pi, 9)[:-1]+0.39:                                            # buttresses, dying into the wall
+        ca, sa = np.cos(a), np.sin(a); al = v.X*ca+v.Y*sa; ac = -v.X*sa+v.Y*ca
+        v.put((np.abs(ac) < 3.4) & (al > 0) & (al < r+6*np.clip(1-v.Z/78.0, 0, 1)) & (v.Z >= 5) & (v.Z < 78), stone(st*0.86, 7, 6))
+    for z in (80, 122): v.put((v.X**2+v.Y**2 <= (r+1.4)**2) & (np.abs(v.Z-z) < 2), st*0.72)       # string courses
+    q = np.hypot(v.X, v.Y); an = np.arctan2(v.Y, v.X)
+    v.put((q <= 17+(v.Z-144)*0.62) & (v.Z >= 144) & (v.Z < 154) & ((np.floor(an/0.2618) % 2 == 0) | (q < 17)), stone(st*0.8, 6, 4))   # corbels
+    v.put((q <= 23) & (v.Z >= 154) & (v.Z < 160), stone(st, 8, 3))
+    v.put((q <= 23) & (q > 19.5) & (v.Z >= 160) & (v.Z < np.where(np.floor(an/0.3927) % 2 == 0, 170, 164)), stone(st*1.04, 7, 5))      # battlements
+    # the beacon: an iron cradle of burning logs between stone piers
+    v.put((q <= 11) & (v.Z >= 160) & (v.Z < 166), stone(st*0.7, 5, 3))
+    for a in np.linspace(0, 2*np.pi, 13)[:-1]: v.line((6*np.cos(a), 6*np.sin(a), 166), (9.5*np.cos(a), 9.5*np.sin(a), 175), IRON, 0.8)
+    v.put((q <= 8) & (v.Z >= 167) & (v.Z < 172), (196, 60, 26), True); flame(v, 0, 2, 171, 2.0, 2); flame(v, -5, 2, 170, 1.2, 5); flame(v, 5.5, 2, 170, 1.1, 9)
+    for a in np.linspace(0, 2*np.pi, 7)[:-1]+0.0: v.put(((v.X-14.5*np.cos(a))**2+(v.Y-14.5*np.sin(a))**2 <= 6.5) & (v.Z >= 160) & (v.Z < 190), stone(st, 5, 5))
+    cz = v.Z-190; v.put((q <= 19*np.clip(1-cz/34.0, 0, 1)**1.15) & (cz >= 0) & (cz < 34), shingle(np.array(t['rf'])*0.82)); v.put((q <= 19.5) & (q > 16) & (np.abs(cz) < 1.3), np.array(t['wd'])*0.6)
+    v.line((0, 0, 222), (0, 0, 234), IRON, 0.9); v.line((-3.5, 0, 229), (3.5, 0, 229), IRON, 0.8)
+    v.put((np.abs(v.X) <= 8.5) & (v.Y > 15) & (q <= 25) & (v.Z >= 8) & (v.Z < 33-(v.X**2)/8.0), stone(st*0.7, 4, 4)); v.put((np.abs(v.X) <= 6) & (v.Y > 15) & (q <= 26) & (v.Z >= 8) & (v.Z < 29-(v.X**2)/8.0), boards((66, 44, 34), 3))
+    for z in (14, 23): v.put((np.abs(v.X) <= 6) & (v.Y > 15) & (q <= 26.6) & (np.abs(v.Z-z) < 1), IRON)
+    for z, x in ((62, 0), (104, 0), (136, 0)):                                                    # arrow slits with a cross
+        m = (v.Y > 8) & (q <= r+0.8) & (q > r-2); v.put(m & (np.abs(v.X-x) <= 2.6) & (np.abs(v.Z-z) <= 8), st*0.6); v.put(m & (np.abs(v.X-x) <= 0.9) & (np.abs(v.Z-z) <= 6), WARM, True); v.put(m & (np.abs(v.X-x) <= 2.2) & (np.abs(v.Z-z-1) <= 0.8), WARM, True)
+    zt = v.Z; bl = (np.abs(v.X) <= 6.5) & (v.Y > 8) & (q <= 25) & (q > r-0.5) & (q <= r+1.8) & (zt >= 74+np.abs(v.X)*0.0+(np.abs(v.X) < 3)*0-0) & (zt < 97) & (zt > 72+np.abs(np.abs(v.X)-3.2)*1.6)
+    v.put(bl, np.array(t['cloth'])*0.78); v.put(bl & (np.abs(v.X) < 1) & (zt > 79) & (zt < 93), (190, 160, 92)); v.put(bl & (np.abs(v.X) < 3.2) & (np.abs(zt-89) < 1), (190, 160, 92))      # the kingdom's banner
     # keeper's hut
     v.put(box(v, 24, 54, -14, 14, 4, 30), stone(t['pl'], 11, 6, 0.2)); gable(v, 24, 54, -14, 14, 30, 18, t['rf']); win(v, 40, 14, 14, 4, 7)
-    lamp(v, 14, 24, 28, 2.4)
+    torch(v, 16, 24, 27, 0.75)
     return v
 def warehouse(t):
     v = Vox(170, 76, 124, 0)
@@ -94,7 +119,7 @@ def warehouse(t):
     # the great doors, thrown open
     v.put(box(v, -20, 21, 30, 34, 0, 40), (26, 18, 20)); v.put(box(v, -17, 18, 31, 34.5, 0, 9), (60, 40, 30)); v.put(box(v, -10, 0, 31, 35, 0, 16), boards((140, 96, 58), 4)); v.put(cyl(v, 9, 30, 5, 0, 13), boards((130, 84, 50), 3))
     for s in (-1, 1): v.put((np.abs(v.X-s*31) <= 10) & (v.Y >= 33) & (v.Y < 35.5) & (v.Z < 40), boards(np.array(t['cloth'])*0.8, 5)); v.put((np.abs(v.X-s*31) <= 10) & (v.Y >= 35) & (v.Y < 36.5) & ((np.abs(v.Z-8) < 1.5) | (np.abs(v.Z-32) < 1.5)), (58, 48, 48))
-    win(v, -58, 32, 28); win(v, 58, 32, 28); lamp(v, -48, 36, 40); lamp(v, 48, 36, 40)
+    win(v, -58, 32, 28); win(v, 58, 32, 28); torch(v, -46, 35, 36); torch(v, 46, 35, 36)
     return v
 def tavern(t):
     v = Vox(140, 80, 152, 0)
@@ -109,12 +134,13 @@ def tavern(t):
     v.put(box(v, -9, 10, 29, 32, 0, 24), (46, 30, 26)); v.put(box(v, -11, 12, 30, 33, 24, 27), tm)
     for x in (-40, 38): win(v, x, 30, 9, 8, 10)
     for x in (-50, -30, 30, 50): win(v, x, 34, 40, 4, 10)
-    for x in range(-14, 16, 3): v.put(box(v, x, x+3, 30, 44, 27, 29), np.array(t['cloth'])*(1.05 if (x//3) % 2 else 0.62))
+    dz = 34-(v.Y-32)*0.55; v.put(box(v, -15, 16, 31, 45, 0, 99) & (np.abs(v.Z-dz) < 1.8), shingle(np.array(t['rf'])*0.95))      # a shingled porch on two posts
+    for s in (-1, 1): v.line((s*13.5, 43, 0), (s*13.5, 43, 27), tm, 1.2)
     v.line((50, 34, 30), (50, 50, 30), (50, 42, 44), 0.9); v.put(box(v, 41, 60, 44, 46, 12, 28), boards(np.array(t['wd'])*1.3, 4))     # the anchor sign
     for z in range(15, 26): v.put(box(v, 50, 52, 45, 47.5, z, z+1), (226, 190, 110))
     v.put(box(v, 46, 56, 45, 47.5, 22, 23.5), (226, 190, 110)); 
     for x, z in ((45, 17), (46, 15.5), (48, 14.5), (56, 17), (55, 15.5), (53, 14.5)): v.put(box(v, x, x+2, 45, 47.5, z, z+1.5), (226, 190, 110))
-    lamp(v, -20, 38, 28); lamp(v, 22, 38, 28)
+    torch(v, -21, 34, 20, 0.75); torch(v, 23, 34, 20, 0.75)
     v.put(box(v, -52, -30, 38, 44, 5, 7), boards((150, 104, 62), 4)); v.put(box(v, -50, -48, 38, 44, 0, 5), tm); v.put(box(v, -34, -32, 38, 44, 0, 5), tm); v.put(cyl(v, -24, 40, 5, 0, 12), boards((130, 84, 50), 3))
     return v
 def crane(t):
@@ -131,7 +157,7 @@ def crane(t):
     v.line((0, 0, 62), (0, 0, 100), w*0.9, 3); v.line((-12, 0, 82), (58, 0, 140), w, 2.4); v.line((0, 0, 98), (40, 0, 124), w*0.8, 1.2)
     v.line((58, 0, 139), (58, 0, 62), (66, 52, 42)); v.line((58, 0, 139), (-10, 0, 84), (66, 52, 42)); v.line((57, 0, 62), (57, 0, 58), (90, 88, 96), 1.2)
     v.put(((v.X-58)/11.0)**2+((v.Y)/9.0)**2+((v.Z-46)/11.0)**2 <= 1, lambda X, Y, Z: np.where((((X+Z) % 4 < 1) | ((X-Z) % 4 < 1))[:, None], [70, 54, 40], [170, 130, 84]))
-    lamp(v, 22, 20, 52)
+    torch(v, 21, 19, 46, 0.75)
     return v
 def cargo(t):
     v = Vox(80, 50, 50, 0)
@@ -162,9 +188,26 @@ def boatrep(t):
     v.put((np.abs(v.X-10) < 5) & (np.abs(v.Y-8) < 6) & (z <= hh+0.3) & (z > hh-2) & (np.abs(v.Y) <= hb), (196, 168, 116))
     return v
 def post(t):
-    v = Vox(24, 24, 66, 0); v.put(box(v, -4, 5, -4, 5, 0, 5), stone(t['st'], 5, 3)); v.line((0, 0, 4), (0, 0, 50), (46, 42, 50), 1.2); v.line((0, 0, 50), (8, 0, 53), (46, 42, 50), 0.9); v.line((8, 0, 53), (8, 0, 49), (46, 42, 50)); lamp(v, 8, 0, 44, 3.4)
-    v.put((np.abs(np.hypot(v.X, v.Z-24)-5) < 1.5) & (np.abs(v.Y-3) < 1.5), lambda X, Y, Z: np.where((np.arctan2(Z-24, X) % 1.57 < 0.6)[:, None], [190, 44, 44], [226, 218, 200])); return v
-
+    """a tarred mooring post: iron fire basket on top, a coil of rope and an iron ring where ships are made fast"""
+    v = Vox(30, 26, 76, 0); w = np.array(t['wd'])*1.05; v.put(((v.X-0.5)/6.5)**2+((v.Y-0.5)/6.0)**2+(v.Z/5.0)**2 < 1, rockc(np.array(t['st'])*0.8))
+    v.put(box(v, -1.5, 2.5, -1.5, 2.5, 3, 44), boards(w, 2))
+    for z in (9, 40): v.put(box(v, -2.4, 3.4, -2.4, 3.4, z, z+2), IRON)
+    for i in range(4): v.put((np.abs(np.hypot(v.X-0.5, v.Y-0.5)-3.5) < 1.0) & (np.abs(v.Z-22-i*1.9) < 0.95), np.array((172, 138, 90))*(0.72+0.28*(i % 2)))
+    v.line((3.5, 3, 22), (4.2, 3.4, 14), (150, 120, 78), 0.7)
+    # the cresset
+    for a in np.linspace(0, 2*np.pi, 7)[:-1]+0.26: v.line((0.5+1.6*np.cos(a), 0.5+1.6*np.sin(a), 43), (0.5+4.6*np.cos(a), 0.5+4.6*np.sin(a), 52), IRON, 0.55)
+    q = np.hypot(v.X-0.5, v.Y-0.5); v.put((np.abs(q-4.6) < 0.8) & (np.abs(v.Z-51) < 0.7), (74, 66, 70))
+    v.put((q < 0.9+(v.Z-44)*0.38) & (v.Z >= 44) & (v.Z < 50), (214, 74, 28), True); v.put((q < 0.6+(v.Z-44)*0.42) & (v.Z >= 47) & (v.Z < 50) & (h3(v.X, v.Y, v.Z) > 0.5), (255, 150, 50), True)
+    flame(v, 0.5, 0.5, 50, 1.15, 3); return v
+def townlamp(t):
+    """village and town light: a crooked timber post with an arm, and a horn lantern in an iron cage on a chain"""
+    v = Vox(30, 20, 66, 0); w = np.array((92, 66, 48.)); v.put(((v.X+4)/6.0)**2+(v.Y/5.0)**2+(v.Z/4.0)**2 < 1, rockc((92, 88, 86)))
+    v.line((-4, 0, 0), (-4.6, 0, 42), w, 1.7); v.line((-7, 0, 38), (6.5, 0, 40), w*0.9, 1.2); v.line((-4, 0, 31), (2, 0, 39), w*0.8, 0.8); v.put(box(v, -7, -2, -2.4, 2.8, 34, 35.5), IRON)
+    v.line((5, 0, 39), (5, 0, 35), IRON, 0.6); v.put((np.abs(v.X-5)+np.abs(v.Y) <= 4.4-(v.Z-32)*1.1) & (v.Z >= 32) & (v.Z < 36), IRON); v.put(box(v, 2, 9, -3, 4, 22, 24), IRON)
+    v.put(box(v, 2.6, 8.4, -2.4, 3.4, 24, 32), (255, 186, 84), True); v.put(box(v, 4.4, 6.6, 1, 3.6, 25, 30), (255, 232, 160), True)
+    for x in (2, 8):
+        for y in (-3, 3): v.put(box(v, x, x+1, y, y+1, 22, 33), IRON)
+    return v
 # ------------------------------------------------------------------ the lost isle
 def temple():
     v = Vox(236, 110, 210, 0); s = (84, 92, 116); n = noise3(v, 14, 4)
@@ -292,6 +335,13 @@ def render(name, v, snow=False, th=0.0):
 if __name__ == '__main__':
     J = {}
     only = sys.argv[1:]
+    if only and only[0] == 'harbour':          # just the four lands' harbour pieces that carry fire
+        J = json.load(open(OUT+'props.json'))
+        for t, d in TH.items():
+            if t == 'desert': continue
+            for f in (lighthouse, warehouse, tavern, crane, post): J['%s_%s' % (f.__name__, t)] = render('%s_%s' % (f.__name__, t), f(d), d['snow'])
+        json.dump(J, open(OUT+'props.json', 'w'))
+        OUT = 'assets/env/'; print('lamppost', render('lamppost', townlamp(TH['town']))); sys.exit()
     if only: J = json.load(open(OUT+"props.json"))
     for t, d in ({} if only else {k: v for k, v in TH.items() if k != 'desert'}).items():
         for f in (lighthouse, warehouse, tavern, crane, cargo, rack, boatrep, post): J['%s_%s' % (f.__name__, t)] = render('%s_%s' % (f.__name__, t), f(d), d['snow'])

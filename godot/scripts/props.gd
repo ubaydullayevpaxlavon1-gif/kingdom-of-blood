@@ -295,6 +295,8 @@ func setup(k: String, pos: Vector2, s: int, st := "town") -> void:
 		add_child(cs)
 
 var kb_glow: Sprite2D = null
+var lamp_glow: Sprite2D = null
+const LAMP_DY := 0.0
 var kb_lt: Array = []
 
 ## Barrels and crates can be shoved about and smashed (see prop_knock.gd).
@@ -445,8 +447,19 @@ func _ready() -> void:
 				add_child(gl)
 		"lamp":
 			var l2 := Game.light(Color(1.0, 0.78, 0.45), 0.0, 1.2)
-			l2.position = Vector2(0, -33)
+			l2.position = Vector2(-5 if flip else 5, -28)
 			add_child(l2)
+			# the horn lantern burns through the dark by itself
+			lamp_glow = Sprite2D.new()
+			lamp_glow.texture = load("res://assets/env/lamppost_glow.png")
+			lamp_glow.centered = false
+			lamp_glow.flip_h = flip
+			lamp_glow.offset = Vector2(-11, -float(lamp_glow.texture.get_height()) + LAMP_DY)
+			var gm := CanvasItemMaterial.new()
+			gm.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+			lamp_glow.material = gm
+			lamp_glow.modulate.a = 0.0
+			add_child(lamp_glow)
 			lights.append(l2)
 		"campfire":
 			var l3 := Game.light(Color(1.0, 0.55, 0.22), 1.2, 1.8)
@@ -632,6 +645,8 @@ func _upd(dt: float) -> void:
 		lights[0].energy = (1.0 + n * 0.8) * flick
 	elif kind == "lamp":
 		lights[0].energy = n * lamp_k() * 1.1 * (0.95 + 0.05 * sin(t * 9.0 + seed_v)) * (0.55 if style in ["snow", "high"] else 1.0)
+		if lamp_glow:
+			lamp_glow.modulate.a = clampf(n * 1.6, 0.0, 1.0) * lamp_k()
 	elif kind == "torch":
 		flick = 0.88 + 0.1 * sin(t * 5.0 + seed_v) * sin(t * 2.9)
 		lights[0].energy = (0.7 + n * 0.8) * flick * (0.45 if style in ["snow", "high"] else 1.0)   # snow already throws light back

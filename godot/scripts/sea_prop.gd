@@ -5,9 +5,9 @@ static var J: Dictionary = {}
 static var glow_mat: CanvasItemMaterial
 const T := "res://assets/sea/"
 ## kind -> [solid width, solid depth, light colour or null, light height, light size, only at night]
-const K := {"lighthouse": [104, 38, Color(1.0, 0.8, 0.45), 176, 2.2, true], "warehouse": [162, 44, Color(1.0, 0.72, 0.36), 42, 1.5, true],
+const K := {"lighthouse": [104, 38, Color(1.0, 0.7, 0.36), 185, 2.2, true], "warehouse": [162, 44, Color(1.0, 0.72, 0.36), 42, 1.5, true],
 	"tavern": [124, 40, Color(1.0, 0.72, 0.36), 34, 1.7, true], "crane": [56, 30, Color(1.0, 0.75, 0.4), 50, 0.8, true],
-	"cargo": [58, 20, null, 0, 0, true], "rack": [66, 8, null, 0, 0, true], "boatrep": [70, 14, null, 0, 0, true], "post": [8, 5, Color(1.0, 0.78, 0.42), 42, 1.1, true],
+	"cargo": [58, 20, null, 0, 0, true], "rack": [66, 8, null, 0, 0, true], "boatrep": [70, 14, null, 0, 0, true], "post": [8, 5, Color(1.0, 0.66, 0.32), 56, 1.15, true],
 	"temple": [196, 66, Color(0.4, 1.0, 0.88), 80, 2.6, false], "face": [104, 34, Color(0.35, 1.0, 0.85), 40, 1.5, false], "tree": [40, 14, Color(0.4, 0.8, 1.0), 110, 2.6, false],
 	"mono": [30, 10, Color(0.35, 1.0, 0.85), 50, 0.9, false], "crystal": [52, 14, Color(0.65, 0.5, 1.0), 26, 1.2, false], "shroom": [34, 10, Color(0.35, 0.7, 1.0), 26, 1.0, false],
 	"wreck": [130, 40, null, 0, 0, true],
@@ -85,12 +85,12 @@ func _ready() -> void:
 		add_child(sb)
 	if D[2] != null:
 		li = Game.light(D[2], 0.0, D[4])
-		li.position = Vector2(8.0 if base == "post" else 0.0, -float(D[3]))
+		li.position = Vector2(0.0, -float(D[3]))
 		add_child(li)
 	if base == "lighthouse":
 		beam = Node2D.new()
 		beam.z_index = 12
-		beam.position = Vector2(0, -float(I.h) + 47.0)
+		beam.position = Vector2(0, -float(I.h) + 62.0)
 		var bm := CanvasItemMaterial.new()
 		bm.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 		bm.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
@@ -119,6 +119,9 @@ func _process(dt: float) -> void:
 		elif base in BREATHE:
 			var k := 0.86 + 0.14 * sin(t * 1.3 + ph)
 			glow.modulate = Color(k, k, k)
+		elif base in ["post", "lighthouse"]:      # open fire is never still
+			var fk := 0.9 + 0.1 * sin(t * 9.0 + ph) * sin(t * 5.3 + ph * 2.0)
+			glow.modulate = Color(fk, fk * 0.98, fk * 0.95)
 		else:
 			glow.modulate = Color.WHITE
 	if beam:
