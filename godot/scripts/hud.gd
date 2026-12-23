@@ -606,8 +606,9 @@ func _draw_mini() -> void:
 	var vis := Rect2(o, span).intersection(Rect2(Vector2.ZERO, W))
 	mini.draw_texture_rect_region(main.minimap, Rect2((vis.position - o) * k, vis.size * k), Rect2(vis.position * tk, vis.size * tk))
 	var to := func(p: Vector2) -> Vector2: return (p - o) * k
-	if main.ocean.seen():
-		mini.draw_texture_rect(main.ocean.tmap, Rect2((main.ocean.isle.position - o) * k, main.ocean.isle.size * k), false)
+	for I in main.ocean.all:
+		if main.ocean.known(I) and I.rect.intersects(Rect2(o, span)):
+			mini.draw_texture_rect(I.tmap(), Rect2((I.rect.position - o) * k, I.rect.size * k), false)
 	# discovered places and lit bonfires
 	for p in main.pois:
 		var key: String = "%s@%d,%d" % [p[1], int(p[0].x), int(p[0].y)]

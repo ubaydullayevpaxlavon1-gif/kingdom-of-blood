@@ -10,7 +10,20 @@ const K := {"lighthouse": [104, 38, Color(1.0, 0.8, 0.45), 176, 2.2, true], "war
 	"cargo": [58, 20, null, 0, 0, true], "rack": [66, 8, null, 0, 0, true], "boatrep": [70, 14, null, 0, 0, true], "post": [8, 5, Color(1.0, 0.78, 0.42), 42, 1.1, true],
 	"temple": [196, 66, Color(0.4, 1.0, 0.88), 80, 2.6, false], "face": [104, 34, Color(0.35, 1.0, 0.85), 40, 1.5, false], "tree": [40, 14, Color(0.4, 0.8, 1.0), 110, 2.6, false],
 	"mono": [30, 10, Color(0.35, 1.0, 0.85), 50, 0.9, false], "crystal": [52, 14, Color(0.65, 0.5, 1.0), 26, 1.2, false], "shroom": [34, 10, Color(0.35, 0.7, 1.0), 26, 1.0, false],
-	"wreck": [130, 40, null, 0, 0, true]}
+	"wreck": [130, 40, null, 0, 0, true],
+	"icegate": [196, 66, Color(0.5, 0.85, 1.0), 100, 2.4, false], "forge": [196, 66, Color(1.0, 0.5, 0.2), 90, 2.8, false], "marble": [196, 66, Color(1.0, 0.86, 0.5), 90, 2.4, false],
+	"mausoleum": [196, 66, Color(1.0, 0.25, 0.28), 100, 2.4, false], "pyramid": [236, 92, Color(0.55, 1.0, 0.45), 30, 2.0, false], "skullrock": [236, 70, Color(1.0, 0.7, 0.35), 50, 2.4, false],
+	"icespike": [52, 14, Color(0.5, 0.8, 1.0), 26, 1.0, false], "iceking": [104, 34, Color(0.5, 0.85, 1.0), 60, 1.4, false], "iceship": [130, 40, Color(0.5, 0.85, 1.0), 30, 1.0, false], "brazier": [20, 12, Color(0.45, 0.8, 1.0), 74, 1.8, false],
+	"obsid": [52, 14, Color(1.0, 0.45, 0.15), 24, 1.1, false], "fireface": [104, 34, Color(1.0, 0.45, 0.15), 50, 1.7, false], "columns": [74, 26, null, 0, 0, true], "dskull": [150, 40, Color(1.0, 0.45, 0.15), 40, 1.4, false], "anvil": [22, 12, Color(1.0, 0.5, 0.2), 74, 1.6, false],
+	"blossom": [20, 9, Color(1.0, 0.55, 0.75), 40, 0.9, false], "blossomv": [20, 9, Color(0.75, 0.5, 1.0), 40, 0.9, false], "serpent": [104, 34, Color(0.55, 1.0, 0.45), 80, 1.1, false], "jtree": [46, 16, Color(0.6, 1.0, 0.5), 90, 1.6, true],
+	"totem": [26, 12, Color(0.55, 1.0, 0.45), 60, 1.0, false], "totemb": [26, 12, Color(0.55, 1.0, 0.45), 60, 1.0, false], "totemc": [26, 12, Color(0.55, 1.0, 0.45), 60, 1.0, false], "totemd": [26, 12, Color(0.55, 1.0, 0.45), 60, 1.0, false],
+	"goldtree": [42, 14, Color(1.0, 0.85, 0.4), 110, 2.4, false], "angel": [50, 20, Color(1.0, 0.9, 0.6), 110, 1.1, false], "fountain": [92, 44, Color(0.6, 0.9, 1.0), 30, 1.2, false], "wtower": [46, 26, null, 0, 0, true], "singer": [30, 10, Color(1.0, 0.85, 0.45), 50, 1.2, false],
+	"coralf": [34, 9, Color(1.0, 0.5, 0.6), 24, 0.6, true], "coralg": [34, 9, Color(1.0, 0.8, 0.4), 24, 0.6, true], "coralb": [34, 9, Color(0.4, 1.0, 0.95), 24, 0.6, true], "clam": [70, 24, Color(0.85, 0.95, 1.0), 26, 1.3, false],
+	"palma": [12, 6, null, 0, 0, true], "palmb": [12, 6, null, 0, 0, true], "palmc": [12, 6, null, 0, 0, true], "palmd": [12, 6, null, 0, 0, true], "fern": [0, 0, null, 0, 0, true],
+	"ribs": [170, 26, null, 0, 0, true], "reaper": [36, 14, Color(1.0, 0.25, 0.28), 110, 0.8, false], "graves": [88, 14, Color(1.0, 0.7, 0.35), 14, 0.7, true], "hangtree": [44, 14, Color(1.0, 0.3, 0.3), 90, 1.8, true], "gbell": [22, 12, Color(1.0, 0.3, 0.3), 66, 1.3, false]}
+const GATES := ["temple", "icegate", "forge", "marble", "mausoleum"]
+const BREATHE := ["tree", "mono", "crystal", "shroom", "face", "icespike", "iceking", "obsid", "fireface", "blossom", "blossomv", "jtree", "goldtree", "singer", "clam", "icegate", "forge", "marble", "mausoleum", "temple"]
+const FLAME := ["brazier", "anvil"]
 var kind := ""
 var base := ""
 var glow: Sprite2D
@@ -20,6 +33,7 @@ var t := 0.0
 var ph := 0.0
 var beam: Node2D
 var top := 0.0
+var self_a := 1.0
 
 static func info(k: String) -> Dictionary:
 	if J.is_empty():
@@ -55,7 +69,11 @@ func _ready() -> void:
 	if D[0] > 0:
 		var sb := StaticBody2D.new()
 		var rs: Array = [Rect2(-D[0] / 2.0, -D[1] - 2.0, D[0], D[1])]
-		if base == "temple":      # the stair in the middle can be climbed to the door
+		if base == "pyramid":        # the way in lies at the foot of the great stair
+			rs = [Rect2(-118, -96, 104, 92), Rect2(14, -96, 104, 92), Rect2(-14, -96, 28, 72)]
+		elif base == "skullrock":
+			rs = [Rect2(-116, -72, 88, 66), Rect2(28, -72, 88, 66), Rect2(-28, -72, 56, 40)]
+		elif base in GATES:      # the stair in the middle can be climbed to the door
 			rs = [Rect2(-108, -92, 84, 80), Rect2(24, -92, 84, 80), Rect2(-26, -92, 52, 46)]
 		for r in rs:
 			var cs := CollisionShape2D.new()
@@ -80,8 +98,16 @@ func _ready() -> void:
 		beam.draw.connect(_beam)
 		add_child(beam)
 
+const TALL := ["palma", "palmb", "palmc", "palmd", "jtree", "goldtree", "hangtree", "blossom", "blossomv", "wtower", "tree"]
 func _process(dt: float) -> void:
 	t += dt
+	if base in TALL:         # crowns thin out when Kael walks behind them
+		var mn = get_tree().get_first_node_in_group("main")
+		if mn and mn.player:
+			var d: Vector2 = mn.player.global_position - global_position
+			var hid: bool = d.y < -2.0 and d.y > -top - 6.0 and absf(d.x) < float(info(kind).w) * 0.46
+			self_a = move_toward(self_a, 0.42 if hid else 1.0, dt * 3.0)
+			modulate.a = self_a
 	var n: float = Game.night()
 	if li:
 		var D: Array = K[base]
@@ -90,9 +116,11 @@ func _process(dt: float) -> void:
 	if glow:
 		if not lit:
 			glow.modulate = Color(0.16, 0.2, 0.24)
-		elif base in ["tree", "mono", "crystal", "shroom", "face", "temple"]:
+		elif base in BREATHE:
 			var k := 0.86 + 0.14 * sin(t * 1.3 + ph)
 			glow.modulate = Color(k, k, k)
+		else:
+			glow.modulate = Color.WHITE
 	if beam:
 		beam.visible = n > 0.15
 		if beam.visible:

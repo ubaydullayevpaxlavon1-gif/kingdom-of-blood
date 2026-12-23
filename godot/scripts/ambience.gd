@@ -6,7 +6,7 @@ extends Node
 
 const LAYERS := ["wind", "rain", "snow", "water", "birds", "crickets", "frogs", "cave"]
 const GAIN := {"wind": -9.0, "rain": -7.0, "snow": -8.0, "water": -8.0, "birds": -12.0, "crickets": -13.0, "frogs": -12.0, "cave": -9.0}
-const WIND := {"high": 0.75, "snow": 0.8, "desert": 0.55, "lava": 0.35, "blood": 0.4, "hollow": 0.4, "sunken": 0.35, "capital": 0.22, "town": 0.22, "forest": 0.16, "swamp": 0.14, "japan": 0.24, "sea": 0.6, "veil": 0.45, "isle": 0.35}
+const WIND := {"high": 0.75, "snow": 0.8, "desert": 0.55, "lava": 0.35, "blood": 0.4, "hollow": 0.4, "sunken": 0.35, "capital": 0.22, "town": 0.22, "forest": 0.16, "swamp": 0.14, "japan": 0.24, "sea": 0.6, "veil": 0.45, "isle": 0.35, "hrim": 0.85, "skarn": 0.4, "verd": 0.16, "aval": 0.2, "coral": 0.4, "grave": 0.45}
 
 var main: Node
 var p := {}
@@ -74,7 +74,7 @@ func _process(dt: float) -> void:
 	var wk: float = main.wx_k
 	var storm := 1.0 if main.wx_state == "storm" else 0.0
 	var precip := "rain"
-	if z in ["snow", "high"]:
+	if z in ["snow", "high", "hrim"]:
 		precip = "snow"
 	elif z in ["desert", "lava", "hollow", "blood"]:
 		precip = ""
@@ -85,7 +85,7 @@ func _process(dt: float) -> void:
 	want["water"] = water_k
 	var calm := 1.0 - clampf(wk * 1.2, 0.0, 1.0)
 	want["birds"] = (1.0 - night) * calm * (0.8 if z in ["town", "forest", "japan", "capital", "swamp"] else 0.0)
-	want["crickets"] = smoothstep(0.35, 0.8, night) * calm * (0.9 if z in ["town", "forest", "japan", "capital", "high", "isle"] else 0.0)
+	want["crickets"] = smoothstep(0.35, 0.8, night) * calm * (0.9 if z in ["town", "forest", "japan", "capital", "high", "isle", "verd", "aval", "coral"] else 0.0)
 	want["frogs"] = (0.35 + 0.65 * night) * (1.0 if z == "swamp" else 0.0)
 	want["cave"] = 0.0
 	if cave:

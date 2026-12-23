@@ -89,7 +89,8 @@ func _gen(kind: String) -> AudioStreamWAV:
 	return st
 
 const TRACKS := {"title": "explore", "village": "town", "forest": "forest", "town": "town", "snow": "high", "high": "high", "swamp": "swamp",
-	"hollow": "hollow", "desert": "explore", "japan": "japan", "lava": "blood", "sunken": "sunken", "blood": "blood", "capital": "capital", "interior": "town", "sea": "explore", "veil": "sunken", "isle": "sunken"}
+	"hollow": "hollow", "desert": "explore", "japan": "japan", "lava": "blood", "sunken": "sunken", "blood": "blood", "capital": "capital", "interior": "town", "sea": "explore", "veil": "sunken", "isle": "sunken",
+	"hrim": "high", "skarn": "blood", "verd": "swamp", "aval": "japan", "coral": "explore", "grave": "hollow"}
 
 func play_theme(kind: String) -> void:
 	if kind == cur:

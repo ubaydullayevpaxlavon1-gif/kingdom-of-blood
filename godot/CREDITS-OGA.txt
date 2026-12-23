@@ -153,3 +153,4 @@ House interior furniture (bookcase, dresser, chest of drawers, nightstand - reco
   "[LPC] Misc tile atlas (interior, exterior, trees, bridges, furniture...)" by ak-blanc,
   based on LPC art by Janna and others. CC-BY-SA 3.0 / GPL 3.0.
   https://opengameart.org/content/lpc-misc-tile-atlas-interior-exterior-trees-bridges-furniture
+gold0-5.png: golden repaints of the LPC autumn trees above (lorange23, lorange30, lorange14, laut30, laut31, laut9), same licences.

@@ -31,6 +31,7 @@ var trail: Array = []
 var trail_d := 0.0
 var creak_t := 4.0
 var bump_t := 0.0
+var wind := 0.0                 # the trade wind: 0 none .. 1 running before it
 var lamp: PointLight2D
 # --- she can fight (scripts/sea_life.gd): hull, guns, and for pirates a will of her own
 var hp := 320.0
@@ -151,7 +152,12 @@ func steer(dt: float, inp: Vector2, sprint: bool) -> void:
 		var da := wrapf(inp.angle() - head, -PI, PI)
 		var rate: float = Q[2] * (0.5 + 0.5 * clampf(spd / 90.0, 0.0, 1.0)) * (0.8 if full else 1.0)
 		head = wrapf(head + clampf(da, -rate * dt, rate * dt), -PI, PI)
-		want = mul * (Q[1] if full else Q[0]) * clampf(0.35 + 0.65 * cos(da), 0.12, 1.0) * clampf(inp.length(), 0.4, 1.0)
+		# far from every shore, under full sail, the trade wind takes her
+		if helm and full and da < 0.5 and da > -0.5 and not main.ocean.life.fighting() and main.ocean.offing(global_position):
+			wind = move_toward(wind, 1.0, dt / 5.0)
+		else:
+			wind = move_toward(wind, 0.0, dt / 1.5)
+		want = mul * (1.0 + 0.75 * wind) * (1.15 if helm and Game.flags.get("isles_all", false) else 1.0) * (Q[1] if full else Q[0]) * clampf(0.35 + 0.65 * cos(da), 0.12, 1.0) * clampf(inp.length(), 0.4, 1.0)
 	spd = move_toward(spd, want, (Q[3] if want > spd else Q[3] * 0.62) * dt)
 	vel = fwd() * spd
 	var was := global_position

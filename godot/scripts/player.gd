@@ -749,7 +749,8 @@ func _step_kind() -> String:
 		return "step_wood"
 	var tp := Vector2i(global_position / 16.0)
 	if tp.x < 0 or tp.y < 0 or tp.x >= main.MW or tp.y >= main.MH:
-		return "step_grass"
+		var om: int = main.ocean.mat_out(global_position) if main.ocean else 0
+		return {2: "step_snow", 14: "step_snow", 6: "step_sand", 15: "step_sand", 8: "step_stone", 13: "step_stone", 16: "step_stone", 12: "step_dirt", 17: "step_water", 19: "step_water"}.get(om, "step_grass")
 	var k: int = tp.y * main.MW + tp.x
 	var m: int = main.mat[k]
 	if main.face[k] != 0:

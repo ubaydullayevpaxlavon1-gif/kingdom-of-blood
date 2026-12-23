@@ -15,3 +15,7 @@
 4. Telefon uchun: kunlik topshiriqlar, yutuqlar (achievement), haftalik boss.
 5. O'yinchining o'z uyi (sotib olish va bezash).
 - Kichikroq: o'zbek tilidagi menyu, baliq ovi / ovchilik, o'limda nimadir yo'qotish, trailer va TikTok videolar.
+
+## v3.4 — the six far isles
+Hrimfell, Skarn, Verdance, Avalorn, the Coral Throne, Gravewater (tools/isles.py -> assets/sea/isle_*.dat, scripts/isles.gd).
+Tests: isles, isles2, isleview.

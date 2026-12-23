@@ -59,7 +59,7 @@ func _clamp_center() -> void:
 
 func _zoom_at(q: Vector2, f: float) -> void:
 	var before := to_world(q)
-	zoom = clampf(zoom * f, 0.7, 40.0)
+	zoom = clampf(zoom * f, 0.34, 40.0)
 	var after := to_world(q)
 	center += before - after
 	_clamp_center()
@@ -197,30 +197,38 @@ static func marker_icon(ci: CanvasItem, q: Vector2, k: int, big := false) -> voi
 ## The sea chart: the lost isle (a smudge in the mist until someone has stood on it) and Kael's ships.
 func _draw_sea() -> void:
 	var S: Node2D = main.ocean
-	var a := to_screen(S.isle.position)
-	var b := to_screen(S.isle.end)
-	var box := Rect2(a, b - a)
-	if box.intersects(R):
-		var known: bool = S.seen()
-		var cut := box.intersection(R)
-		var tk: Vector2 = S.tmap.get_size() / box.size
-		draw_texture_rect_region(S.tmap, cut, Rect2((cut.position - a) * tk, cut.size * tk), Color.WHITE if known else Color(0.24, 0.36, 0.48, 0.32))
-		var c := box.get_center()
-		if not known:
-			for i in 9:
-				var q := c + Vector2(cos(i * 2.4 + t * 0.07) * box.size.x * 0.36, sin(i * 1.7 + t * 0.05) * box.size.y * 0.3)
-				if R.grow(-box.size.x * 0.2).has_point(q):
-					draw_circle(q, box.size.x * 0.17, Color(0.62, 0.74, 0.82, 0.10))
-		if R.grow(-20).has_point(c):
-			var nm := "YS-MAREN" if known else "UNCHARTED WATERS"
-			_txt(nm, Vector2(c.x - _w(nm) / 2.0, c.y + (2 if known else 8)), Color(0.7, 1.0, 0.94, 0.95) if known else Color(0.75, 0.85, 0.95, 0.75))
-			if not known:
-				_txt("?", Vector2(c.x - _w("?", Game.font_h, 14) / 2.0, c.y - 3), Color(0.85, 0.95, 1.0, 0.8), Game.font_h, 14)
+	for I in S.all:
+		_draw_isle(S, I)
 	for s in S.ships:
 		var q := to_screen(s.global_position)
 		if R.grow(-4).has_point(q) and (zoom >= 3.0 or s.kind == "carrack"):
 			draw_colored_polygon(PackedVector2Array([q + Vector2(-4, 0), q + Vector2(4, 0), q + Vector2(2, 2.5), q + Vector2(-2, 2.5)]), Color("e8d8b0"))
 			draw_colored_polygon(PackedVector2Array([q + Vector2(0, -5), q + Vector2(3, -1), q + Vector2(0, -1)]), Color("d84040"))
+
+func _draw_isle(S: Node2D, I) -> void:
+	var a := to_screen(I.rect.position)
+	var b := to_screen(I.rect.end)
+	var box := Rect2(a, b - a)
+	if not box.intersects(R):
+		return
+	var known: bool = S.known(I)
+	var cut := box.intersection(R)
+	var tex: Texture2D = I.tmap()
+	var tk: Vector2 = tex.get_size() / box.size
+	draw_texture_rect_region(tex, cut, Rect2((cut.position - a) * tk, cut.size * tk), Color.WHITE if known else Color(0.24, 0.36, 0.48, 0.32))
+	var c := box.get_center()
+	if not known:
+		for i in 9:
+			var q := c + Vector2(cos(i * 2.4 + t * 0.07) * box.size.x * 0.36, sin(i * 1.7 + t * 0.05) * box.size.y * 0.3)
+			var rr := minf(box.size.x * 0.17, 60.0)
+			if R.grow(-rr).has_point(q):
+				draw_circle(q, rr, Color(0.62, 0.74, 0.82, 0.10))
+	if R.grow(-20).has_point(c) and (zoom < 9.0 or not known):
+		var nm: String = main.ZTITLE[I.k] if known else "UNCHARTED WATERS"
+		if known or zoom > 0.9:
+			_txt(nm, Vector2(c.x - _w(nm) / 2.0, c.y + (2 if known else 8)), Color(1.0, 0.95, 0.8, 0.95) if known else Color(0.75, 0.85, 0.95, 0.75))
+		if not known:
+			_txt("?", Vector2(c.x - _w("?", Game.font_h, 14) / 2.0, c.y - 3), Color(0.85, 0.95, 1.0, 0.8), Game.font_h, 14)
 
 func _draw() -> void:
 	if main == null:
@@ -258,7 +266,7 @@ func _draw() -> void:
 			draw_line(Vector2(R.position.x, q), Vector2(R.end.x, q), Color(1, 1, 1, 0.05), 1.0)
 		gy += step
 	# region names when zoomed out, place names when zoomed in
-	if zoom < 5.0:
+	if zoom < 5.0 and zoom >= 0.85:
 		for z in main.ZN:
 			var c := to_screen(main.villages[z].c)
 			if R.has_point(c):

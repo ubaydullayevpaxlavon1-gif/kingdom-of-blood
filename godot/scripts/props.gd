@@ -39,7 +39,7 @@ static func house_db() -> Dictionary:
 ## Hand-lit pixel sprites from assets/env, picked per kind and biome.
 const SPR := {
 	# oga/*: OpenGameArt trees (LPC Trees, Stendhal, Yar's chestnut/dead tree, Dead Swamp, pixeltroid) - see CREDITS-OGA.txt
-	"tree": {"town": ["oga/lg13", "oga/lg14", "oga/lg16", "oga/lg21", "oga/lg6", "oga/lg9", "pl/oakgold", "oga/lg10", "pl/maple", "oga/laut9", "oga/lbrown9"],
+	"tree": {"gold": ["oga/gold0", "oga/gold1", "oga/gold2", "oga/gold3", "oga/gold4", "oga/gold5", "oga/gold2"], "town": ["oga/lg13", "oga/lg14", "oga/lg16", "oga/lg21", "oga/lg6", "oga/lg9", "pl/oakgold", "oga/lg10", "pl/maple", "oga/laut9", "oga/lbrown9"],
 		"forest": ["oga/lg9", "oga/lg10", "oga/lg17", "oga/lg23", "oga/lg24", "oga/lg25", "oga/lg30", "oga/chest2", "oga/lg6", "oga/laut6", "oga/laut9", "oga/lbrown23", "oga/lorange14", "twisted0", "pl/teal"],
 		"japan": ["pl/maple", "pl/teal", "oga/lorange14", "oga/lorange23", "oga/lorange30"], "capital": ["oga/lg13", "oga/lg14", "oga/lg21", "oga/lg16", "pl/oakgold"],
 		"swamp": ["oga/swamp2", "oga/lbrown9", "oga/lg24", "pl/teal"], "_": ["oga/lg13", "oga/lg16", "oga/lg21", "oga/lg9", "oga/laut9", "pl/oakgold"]},

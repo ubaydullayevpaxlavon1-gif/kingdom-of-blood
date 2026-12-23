@@ -56,7 +56,9 @@ func _lay(z: int, cb: Callable) -> Node2D:
 func salt(p: Vector2) -> bool:
 	if not sea.open_water(p):
 		return false
-	return not sea.in_grid(p) or minf(minf(p.x, p.y), minf(main.WORLD.x - p.x, main.WORLD.y - p.y)) < 1200.0
+	if not sea.in_grid(p):
+		return sea.brine(p)
+	return minf(minf(p.x, p.y), minf(main.WORLD.x - p.x, main.WORLD.y - p.y)) < 1200.0
 
 func wide(p: Vector2, r: float) -> bool:
 	for i in 8:
@@ -66,9 +68,9 @@ func wide(p: Vector2, r: float) -> bool:
 
 func port_dist(p: Vector2) -> float:
 	var d := 1e9
-	for z in sea.J.ports:
-		d = minf(d, p.distance_to(Vector2(sea.J.ports[z].x, sea.J.ports[z].y - 200)))
-	return minf(d, p.distance_to(Vector2(sea.J.lm.pier[0], sea.J.lm.pier[1] + 160)))
+	for P in sea.piers:
+		d = minf(d, p.distance_to(P.p + Vector2(0, 160.0 if P.jetty else -200.0)))
+	return d
 
 func splash(p: Vector2, r: float, snd := true) -> void:
 	if p.distance_to(F) > 700.0:
@@ -706,13 +708,12 @@ func lost(s) -> void:
 	get_tree().create_timer(2.0).timeout.connect(func(): main._fade(func(): _ashore(s), "iris"))
 
 func _ashore(s) -> void:
-	var best := ""
+	var best := "port_town"
 	var bd := 1e9
-	for z in sea.J.ports:
-		var d := F.distance_to(Vector2(sea.J.ports[z].x, sea.J.ports[z].y))
-		if d < bd: bd = d; best = "port_" + z
-	if F.distance_to(Vector2(sea.J.lm.pier[0], sea.J.lm.pier[1])) < bd and Game.flags.get("isle_seen", false):
-		best = "isle"
+	for P in sea.piers:      # any port of the kingdom, or an isle he has already set foot on
+		var d: float = F.distance_to(P.p)
+		if d < bd and (P.isle == "" or (sea.seen() if P.isle == "isle" else sea.far.seen(P.isle))):
+			bd = d; best = P.id
 	for f in foes:
 		if is_instance_valid(f): f.remove_from_group("ship"); f.queue_free()
 	foes.clear(); balls.clear(); victim = null

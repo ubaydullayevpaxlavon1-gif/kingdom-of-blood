@@ -5,7 +5,7 @@ const Prop = preload("res://scripts/sea_prop.gd")
 const Ship = preload("res://scripts/ship.gd")
 const D := "res://assets/sea/"
 const T := 16
-const OPEN := Rect2(-27000, -21000, 27000 + 76800 + 5000, 21000 + 43200 + 5000)   # how far one can sail
+const OPEN := Rect2(-34000, -37500, 151000, 124000)   # how far one can sail
 const STONES := ["stone_wreck", "stone_crystal", "stone_tree", "stone_face"]
 const STONE_LORE := {"stone_wreck": "\"We came for its silver. It let us land.\"", "stone_crystal": "\"The rock here grows toward the moon, as we once did.\"",
 	"stone_tree": "\"It drinks the light and remembers every name.\"", "stone_face": "\"He closed his eyes so that the thing below would sleep.\""}
@@ -35,6 +35,13 @@ var gull_t := 5.0
 var fx: Node2D
 var life: Node2D                 # fish, sharks, whales, pirates (scripts/sea_life.gd)
 var grounds: Array = []
+var far: Node2D                  # the six far isles (scripts/isles.gd)
+var cur                          # the isle whose tiles are at hand
+var own                          # Ys-Maren
+var all: Array = []
+var shown = null                 # the one the floor shader holds
+var keep_t := 0.0
+var piers: Array = []            # every landing: {p, id, jetty, isle}
 
 # ------------------------------------------------------------------ data
 func _unz(path: String, head: int) -> Array:
@@ -47,12 +54,73 @@ func _unz(path: String, head: int) -> Array:
 func load_isle() -> void:
 	J = JSON.parse_string(FileAccess.get_file_as_string(D + "isle.json"))
 	ox = int(J.ox); oy = int(J.oy)
-	var r := _unz(D + "isle.dat", 3)
-	iw = r[0][0]; ih = r[0][1]
-	var n := iw * ih
-	irgb = r[1].slice(0, n * 3); imat = r[1].slice(n * 3, n * 4); iblk = r[1].slice(n * 4, n * 5)
-	isle = Rect2(ox * T, oy * T, iw * T, ih * T)
-	tmap = load(D + "isle_map.png")
+	far = preload("res://scripts/isles.gd").new()
+	far.sea = self
+	far.main = main
+	own = far.Isle.new()
+	var f := FileAccess.open(D + "isle.dat", FileAccess.READ)
+	own.k = "isle"; own.ox = ox; own.oy = oy; own.w = f.get_32(); own.h = f.get_32()
+	own.rect = Rect2(ox * T, oy * T, own.w * T, own.h * T)
+	isle = own.rect
+	far.load_all()
+	all = [own]
+	all.append_array(far.L.values())
+	use(own)
+	tmap = own.tmap()
+
+## Makes one isle's tiles the ones all the questions below are asked of, reading them from disk if need be.
+func use(I) -> void:
+	if not I.up():
+		I.load_tiles()
+	cur = I
+	ox = I.ox; oy = I.oy; iw = I.w; ih = I.h
+	imat = I.mat; iblk = I.blk; irgb = I.rgb
+
+func isle_at(p: Vector2):
+	if cur.rect.has_point(p):
+		return cur
+	for I in all:
+		if I.rect.has_point(p):
+			return I
+	return null
+
+func touches(b: Vector2i) -> bool:
+	var q := Rect2(Vector2(b) * 512.0, Vector2(512, 512))
+	for I in all:
+		if I.rect.intersects(q):
+			if I != cur:
+				use(I)
+			return true
+	return false
+
+## Keeps the nearest isle in the floor shader, lets go of the ones far behind.
+func _tend(dt: float) -> void:
+	keep_t -= dt
+	if keep_t > 0.0 and shown != null:
+		return
+	keep_t = 0.25
+	var p: Vector2 = main.player.global_position
+	var best = null
+	var bd := 3000.0
+	for I in all:
+		var d: float = p.distance_to(p.clamp(I.rect.position, I.rect.end))
+		if d < bd:
+			bd = d; best = I
+		if d > 7000.0 and I != cur and I != shown and I.up():
+			I.drop()
+	if best != null and best != shown:
+		show_isle(best)
+
+func show_isle(I) -> void:
+	use(I)
+	shown = I
+	var m: ShaderMaterial = main.floor_mat
+	if m == null:
+		return
+	m.set_shader_parameter("isl_map", ImageTexture.create_from_image(Image.create_from_data(I.w, I.h, false, Image.FORMAT_RGB8, I.rgb)))
+	m.set_shader_parameter("isl_o", Vector2(I.ox, I.oy))
+	m.set_shader_parameter("isl_n", Vector2(I.w, I.h))
+	m.set_shader_parameter("isl_th", int(I.J.get("th", 0)))
 
 ## Rewrites the kingdom's tiles where the harbours, the lake and the new roads lie, and clears what stood there.
 func patch() -> void:
@@ -106,21 +174,37 @@ func patch() -> void:
 	main.dungeon_specs = main.dungeon_specs.filter(func(s): return not hit.call(s[3], 60.0))
 
 func _tile(p: Vector2) -> int:
-	var tx := floori(p.x / T) - ox
-	var ty := floori(p.y / T) - oy
-	return -1 if tx < 0 or ty < 0 or tx >= iw or ty >= ih else ty * iw + tx
+	if not cur.rect.has_point(p):
+		var I = isle_at(p)
+		if I == null:
+			return -1
+		use(I)
+	return (floori(p.y / T) - oy) * iw + floori(p.x / T) - ox
 
 ## For points outside the kingdom's own grid.
 func zone_out(p: Vector2) -> String:
-	if isle.has_point(p):
-		return "isle"
+	for I in all:
+		if I.rect.has_point(p):
+			return I.k
 	return "veil" if isle.grow(1700.0).has_point(p) else "sea"
 
 func water_out(p: Vector2) -> int:
 	var k := _tile(p)
 	if k < 0:
 		return 2
-	return 0 if imat[k] < 17 else (1 if imat[k] == 17 else 2)
+	var m := imat[k]
+	if m < 17 or (m == 18 and cur.k == "skarn"):      # lava is no water
+		return 0
+	return 2 if m == 19 else 1
+
+func mat_out(p: Vector2) -> int:
+	var k := _tile(p)
+	return -1 if k < 0 else imat[k]
+
+## Salt water, not a lake on some isle.
+func brine(p: Vector2) -> bool:
+	var k := _tile(p)
+	return k < 0 or (imat[k] >= 17 and iblk[k] == 2)
 
 func in_grid(p: Vector2) -> bool:
 	return p.x >= 0.0 and p.y >= 0.0 and p.x < main.WORLD.x and p.y < main.WORLD.y
@@ -142,12 +226,14 @@ func dry(p: Vector2) -> bool:
 	return k2 >= 0 and imat[k2] < 17 and iblk[k2] in [0, 1]
 
 func on_pier(p: Vector2) -> bool:
-	for z in J.ports:
-		var q := p - Vector2(J.ports[z].x, J.ports[z].y)
-		if q.y < 0.0 and q.y > -PIER_Y - 8 and absf(q.x) < 420.0:
+	for P in piers:
+		var q: Vector2 = p - P.p
+		if P.jetty:
+			if absf(q.x) < 44.0 and q.y > 2.0 and q.y < 338.0:
+				return true
+		elif q.y < 0.0 and q.y > -PIER_Y - 8 and absf(q.x) < 420.0:
 			return true
-	var a: Array = J.lm.pier
-	return absf(p.x - a[0]) < 44.0 and p.y > a[1] - 6.0 and p.y < a[1] + 330.0
+	return false
 
 func make_col(b: Vector2i) -> StaticBody2D:
 	var sb := StaticBody2D.new()
@@ -177,7 +263,14 @@ func details(ch: Node, b: Vector2i) -> void:
 	for ty in range(b.y * 32, b.y * 32 + 32):
 		for tx in range(b.x * 32, b.x * 32 + 32):
 			var k := _tile(Vector2(tx * T + 8, ty * T + 8))
-			if k < 0 or iblk[k] in [2, 4] or not GROW.has(imat[k]):
+			if k < 0 or iblk[k] in [2, 4, 5]:
+				continue
+			if cur != own:
+				var G: Dictionary = far.GROW[cur.k]
+				if G.has(imat[k]) and r.randf() < G[imat[k]][0]:
+					ch.add(main._pick(G[imat[k]][1], r), Vector2(tx * T + r.randf_range(5, 11), ty * T + r.randf_range(10, 15)), r.randf() < 0.5)
+				continue
+			if not GROW.has(imat[k]):
 				continue
 			if r.randf() < {6: 0.1, 13: 0.05, 3: 0.3}.get(imat[k], 0.42):
 				ch.add(main._pick(GROW[imat[k]], r), Vector2(tx * T + r.randf_range(5, 11), ty * T + r.randf_range(10, 15)), r.randf() < 0.5)
@@ -197,6 +290,9 @@ func place() -> void:
 	for z in J.ports:
 		_harbour(z, J.ports[z])
 	_isle()
+	far.place()
+	far.z_index = -3
+	add_child(far)
 	_traders()
 
 func _spec(k: String, p: Vector2) -> void:
@@ -219,7 +315,9 @@ func _poi(p: Vector2, nm: String, kind: String, known := false) -> void:
 	if known:
 		Game.discovered["%s@%d,%d" % [nm, int(p.x), int(p.y)]] = true
 
-func _harbour(z: String, P: Dictionary) -> void:
+func _harbour(z: String, P: Dictionary, hid := "", N: Array = []) -> void:
+	if hid == "":
+		hid = z
 	var o := Vector2(P.x - 8, P.y)
 	_ground(load(D + "harbour_%s.png" % z), o + Vector2(-40 * T, -30 * T))
 	_spec("lighthouse_" + z, o + Vector2(-35 * T - 6, -14))
@@ -242,28 +340,29 @@ func _harbour(z: String, P: Dictionary) -> void:
 	# people of the quay
 	var r := RandomNumberGenerator.new()
 	r.seed = hash(z)
-	var gid := hash("port_" + z)
+	var gid := hash("port_" + hid)
 	for i in 9:
 		var role: String = ["fisher", "porter", "fisher", "merchant", "porter", "idler", "woodcut", "guardv", "child"][i]
 		var at: Vector2 = o + [Vector2(-388, -90), Vector2(-200, 110), Vector2(372, -190), Vector2(20, 120), Vector2(250, 130), Vector2(-60, 236), Vector2(-520, 110), Vector2(0, 40), Vector2(430, 150)][i]
 		var door: Vector2 = o + [Vector2(-118, 224), Vector2(560, 224)][i % 2]
 		main.specs.append(["v", VillArt.look(r, role, {}, z), at, door, ["Old Harl", "Bram", "Sela", "Quill", "Dunstan", "Mara", "Joss", "Warden Pike", "Pip"][i], 26.0, gid])
 	main.merchant_specs.append([o + Vector2(30, 176), {"town": Color("7a2a2a"), "snow": Color("3a5a6a"), "forest": Color("3a6a2a")}[z]])
-	main.fire_spots.append(["port_" + z, P.title, o + Vector2(-20, 118), z])
-	_poi(o + Vector2(0, 40), P.title, "port", true)
-	bells.append([o + Vector2(0, 26), z])
+	main.fire_spots.append(["port_" + hid, P.title, o + Vector2(-20, 118), z])
+	_poi(o + Vector2(0, 40), P.title, "port", hid == z)
+	bells.append([o + Vector2(0, 26), hid])
+	piers.append({"p": Vector2(P.x, P.y), "id": "port_" + hid, "jetty": false, "isle": "" if hid == z else hid})
 	# the ships that lie here
-	var N: Array = {"town": ["The Crimson Widow", "Little Wren", "Bracken"], "forest": ["The Black Stag", "Nettle", "Alder"], "snow": ["The White Bear", "Ptarmigan", "Rime"]}[z]
-	_ship(z + "_0", "carrack", N[0], o + Vector2(91, -205), -PI / 2.0)
-	_ship(z + "_1", "sloop", N[1], o + Vector2(-316, -120), -PI / 2.0)
-	_ship(z + "_2", "sloop", N[2], o + Vector2(318, -120), -PI / 2.0)
+	if N.is_empty(): N = {"town": ["The Crimson Widow", "Little Wren", "Bracken"], "forest": ["The Black Stag", "Nettle", "Alder"], "snow": ["The White Bear", "Ptarmigan", "Rime"]}[z]
+	_ship(hid + "_0", "carrack", N[0], o + Vector2(91, -205), -PI / 2.0)
+	_ship(hid + "_1", "sloop", N[1], o + Vector2(-316, -120), -PI / 2.0)
+	_ship(hid + "_2", "sloop", N[2], o + Vector2(318, -120), -PI / 2.0)
 
 func _ship(id: String, k: String, nm: String, p: Vector2, h: float) -> Node:
 	var s = Ship.new()
 	s.main = main
 	s.setup(id, k, nm, p, h)
 	var sv: Dictionary = Game.flags.get("boats", {})
-	if sv.has(id) and open_water(Vector2(sv[id][0], sv[id][1])):
+	if sv.has(id) and (not in_grid(Vector2(sv[id][0], sv[id][1])) or open_water(Vector2(sv[id][0], sv[id][1]))):
 		s.position = Vector2(sv[id][0], sv[id][1])
 		s.head = float(sv[id][2])
 	main.ents.add_child(s)
@@ -308,6 +407,7 @@ func _isle() -> void:
 	_spec("cargo_forest", pr + Vector2(-96, -20))
 	_ship("isle_0", "sloop", "Nameless Skiff", pr + Vector2(-72, 200), PI / 2.0)
 	_poi(pr, "Ys-Maren Landing", "port")
+	piers.append({"p": pr, "id": "isle", "jetty": true, "isle": "isle"})
 	temple = Prop.new()
 	temple.setup("temple", Vector2(J.lm.temple[0], J.lm.temple[1]))
 	main.ents.add_child(temple)
@@ -342,8 +442,9 @@ func _process(dt: float) -> void:
 	if pl == null:
 		return
 	zoom_t = maxf(0.0, zoom_t - dt)
-	var shown: bool = main.mine == null and main.inside == null
-	visible = shown
+	visible = main.mine == null and main.inside == null
+	if visible:
+		_tend(dt)
 	for tr in traders:
 		var s = tr[0]
 		if main.player.sailing == s:
@@ -396,8 +497,8 @@ func _flotsam(dt: float) -> void:
 func _gulls(dt: float) -> void:
 	var pl: Vector2 = main.player.global_position
 	var by_sea := false
-	for z in J.ports:
-		if Vector2(J.ports[z].x, J.ports[z].y).distance_to(pl) < 900.0:
+	for P in piers:
+		if P.isle != "isle" and P.isle != "grave" and P.p.distance_to(pl) < 900.0:
 			by_sea = true
 	by_sea = by_sea or main.player.sailing != null and main.zone in ["town", "forest", "snow", "sea"]
 	by_sea = by_sea and Game.night() < 0.5
@@ -481,6 +582,7 @@ func prompt() -> void:
 	for id in stones:
 		if p.distance_to(stones[id].position) < 34.0:
 			hud.prompt("The moonstone is awake" if id in _woken() else "Touch the moonstone", stones[id].position + Vector2(0, -98))
+	far.prompt()
 	if p.distance_to(temple.position + Vector2(0, -34)) < 44.0:
 		var n := _woken().size()
 		hud.prompt("Enter the Moon Temple" if n >= 4 else "Sealed · %d of 4 moonstones wake" % n, temple.position + Vector2(0, -112))
@@ -508,6 +610,8 @@ func interact() -> bool:
 		else:
 			Sfx.play("deny")
 			main.hud.subtitle("Kael", "It is cold as the sea floor. Four stones, four moons... they must all wake.", 3.6)
+		return true
+	if far.interact():
 		return true
 	var ns := _near_ship(p)
 	if ns:
@@ -600,8 +704,27 @@ func restore() -> void:
 	Game.flags.erase("helm")
 	var p: Vector2 = pl.global_position
 	if (id != "" or not in_grid(p)) and not dry(p):
-		pl.global_position = Vector2(J.lm.pier[0], J.lm.pier[1] - 40) if isle.grow(1700).has_point(p) else main.fire_pos("port_town")
+		pl.global_position = main.fire_pos(nearest(p).id)
 
 ## Tiny icons on the world map and the minimap.
 func seen() -> bool:
 	return bool(Game.flags.get("isle_seen", false))
+
+func nearest(p: Vector2) -> Dictionary:
+	var best: Dictionary = piers[0]
+	for P in piers:
+		if P.p.distance_to(p) < best.p.distance_to(p):
+			best = P
+	return best
+
+func known(I) -> bool:
+	return seen() if I == own else far.seen(I.k)
+
+## Out in the offing: no coast close by.
+func offing(p: Vector2) -> bool:
+	if Rect2(Vector2.ZERO, main.WORLD).grow(500.0).has_point(p):
+		return false
+	for I in all:
+		if I.rect.grow(350.0).has_point(p):
+			return false
+	return true

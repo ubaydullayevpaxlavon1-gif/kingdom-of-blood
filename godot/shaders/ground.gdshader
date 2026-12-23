@@ -12,6 +12,7 @@ uniform vec2 origin = vec2(0.0);       // the floor reaches far out to sea on ev
 uniform sampler2D isl_map : filter_nearest;   // the lost isle: its own tile map, out in the north-west
 uniform vec2 isl_o = vec2(-9999.0);
 uniform vec2 isl_n = vec2(1.0);
+uniform int isl_th = 0;               // 1 Hrimfell 2 Skarn 3 Verdance 4 Avalorn 5 Coral Throne 6 Gravewater
 uniform float detail = 1.0;
 uniform vec2 player = vec2(-9999.0);   // tall grass bends away from the player's feet
 uniform float grass = 1.0;
@@ -23,7 +24,7 @@ uniform float s_snow = 0.0;
 uniform float s_spr = 0.0;         // current CanvasModulate colour: glowing lava divides it out so it burns at night
              // tall-grass volume (0 = off, for weak GPUs)
 
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float hash(vec2 p) { p = mod(p, 8192.0); return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vnoise(vec2 p) {
 	vec2 i = floor(p), f = fract(p);
 	vec2 u = f * f * (3.0 - 2.0 * f);
@@ -42,7 +43,7 @@ int face_at(vec2 t) { return int(texel(t).g * 255.0 + 0.5); }
 int lvl_at(vec2 px) { return int(texel(floor(px / 16.0)).b * 255.0 + 0.5) % 16; }
 // levels are stored modulo 16 (the world has more terraces than that): compare them as wrapped differences
 int rel(int other, int me) { int d = (other - me + 16) % 16; return me + (d < 8 ? d : d - 16); }
-float hash_t(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 15731.743); }
+float hash_t(vec2 p) { p = mod(p, 8192.0); return fract(sin(dot(p, vec2(41.3, 289.1))) * 15731.743); }
 float vn_t(vec2 p) {
 	vec2 i = floor(p), f = fract(p);
 	vec2 u = f * f * (3.0 - 2.0 * f);
@@ -280,6 +281,9 @@ void fragment() {
 	vec3 tx = texel(t);
 	int fc = int(tx.g * 255.0 + 0.5);
 	int zone = int(tx.b * 255.0 + 0.5) / 16;
+	int th = 0;
+	if (isl_th > 0) { vec2 iq = t - isl_o; if (iq.x >= 0.0 && iq.y >= 0.0 && iq.x < isl_n.x && iq.y < isl_n.y) th = isl_th; }
+	vec3 inv = mix(vec3(1.0), vec3(1.0) / max(amb, vec3(0.25)), 0.85);
 	vec3 c;
 	bool done = false;
 	if (fc > 0) {
@@ -335,7 +339,25 @@ void fragment() {
 		int n3 = mat_at(warp(px + vec2(-2.0, 0.0)));
 		int n4 = mat_at(warp(px + vec2(2.0, 0.0)));
 		bool edge = n1 != id || n2 != id || n3 != id || n4 != id;
-		if (is_water(id)) {
+		if (th == 2 && id == 18) {
+			// rivers of fire: a dark crust adrift on the melt, cracking open as it moves
+			vec2 lp = floor(px / 2.0) * 2.0;
+			vec2 fl = lp + vec2(TIME * 5.0, TIME * 2.6);
+			vec2 wv = vec2(vnoise(lp * 0.02 + TIME * 0.05), vnoise(lp * 0.02 + 31.0)) * 30.0;
+			float n5 = vnoise((fl + wv) * 0.045) * 0.65 + vnoise((fl + wv) * 0.13) * 0.35;
+			float rim = 0.0;
+			for (int r = 1; r <= 3; r++) {
+				float d = float(r) * 4.0;
+				if (mat_at(warp(px + vec2(d, 0.0))) != 18 || mat_at(warp(px + vec2(-d, 0.0))) != 18 || mat_at(warp(px + vec2(0.0, d))) != 18 || mat_at(warp(px + vec2(0.0, -d))) != 18) { rim = 1.0 - float(r - 1) / 3.0; break; }
+			}
+			float heat = clamp(n5 * 1.5 - 0.22 + rim * 0.38 + 0.08 * sin(TIME * 1.3 + lp.x * 0.02), 0.0, 1.0);
+			float q5 = floor(heat * 6.0) / 6.0;
+			c = mix(vec3(0.26, 0.05, 0.04), vec3(0.86, 0.22, 0.05), smoothstep(0.1, 0.5, q5));
+			c = mix(c, vec3(1.0, 0.58, 0.12), smoothstep(0.45, 0.75, q5));
+			c = mix(c, vec3(1.0, 0.92, 0.5), smoothstep(0.78, 1.0, q5));
+			if (edge) c = vec3(1.0, 0.8, 0.3);
+			c *= inv;
+		} else if (is_water(id)) {
 			// Water that reads as water (SpriteCook recipe): deep and dark away from the shore, a lighter
 			// shallow band that mirrors the sky, the far (north) bank mirrored dark into it, a creeping
 			// waterline with lapping dashes, glints, and lily pads drifting in calm water.
@@ -355,7 +377,7 @@ void fragment() {
 			vec3 abyss = c * 0.62 + vec3(0.0, 0.01, 0.03);
 			c = mix(shallow, abyss, deep);
 			// salt water: the sea round the coast and beyond it, blending smoothly from the shallows out
-			bool salt = open_sea || zone == 12 || (id == 19 && zone != 9);
+			bool salt = open_sea || (th >= 3 && th <= 5) || zone == 12 || (id == 19 && zone != 9);
 			float sd = 1.0;
 			if (!open_sea) {
 				// how much of the neighbourhood is deep: a soft edge between the two waters
@@ -368,7 +390,17 @@ void fragment() {
 				}
 			}
 			if (salt) {
-				c = mix(c, sea(px, clamp(sd, 0.0, 1.0)), smoothstep(2.0, 14.0, shore));
+				vec3 sw = sea(px, clamp(sd, 0.0, 1.0));
+				if (th >= 3 && th <= 5) {
+					// warm shallows: turquoise over white sand, the light net dancing on the bottom
+					float shl = 1.0 - smoothstep(0.35, 0.95, sd);
+					vec2 cp = floor(px / 2.0) * 2.0 * 0.06;
+					cp += (vec2(vnoise(cp * 0.55 + TIME * 0.12), vnoise(cp * 0.55 + 20.0 - TIME * 0.1)) - 0.5) * 5.0;
+					float net = abs(sin(cp.x + sin(cp.y * 1.2 + TIME * 0.7)) * sin(cp.y + sin(cp.x * 1.1 - TIME * 0.6)));
+					vec3 tq = mix(vec3(0.16, 0.62, 0.66), vec3(0.42, 0.86, 0.80), 0.35 + 0.65 * vnoise(px * 0.016)) + vec3(0.09, 0.10, 0.08) * step(net, 0.05 + 0.05 * vnoise(cp * 0.3));
+					sw = mix(sw, tq, shl * (th == 5 ? 0.86 : (th == 4 ? 0.62 : 0.42)));
+				}
+				c = mix(c, sw, smoothstep(2.0, 14.0, shore));
 				// surf: two slow lines of foam rolling in
 				if (shore < 26.0) {
 					float sf = sin(shore * 0.32 + TIME * 1.1 + vnoise(px * 0.03) * 5.0);
@@ -422,7 +454,7 @@ void fragment() {
 		} else if (edge) {
 			c *= 0.9;
 		}
-		if (zone == 8 && !is_water(id) && !is_path(id)) {
+		if (zone == 8 && !is_water(id) && !is_path(id) && !(th == 2 && id == 10)) {
 			// Ashen Reach: the basalt is split by veins of molten rock that pulse and breathe heat
 			c *= 1.22;
 			vec2 jp = floor(px / 2.0) * 2.0;
@@ -438,12 +470,12 @@ void fragment() {
 			float flow = 0.5 + 0.5 * sin(px.x * 0.07 + px.y * 0.05 - TIME * 1.4 + vnoise(px * 0.03) * 6.0);
 			vec3 ember = vec3(0.55, 0.12, 0.03) + vec3(0.45, 0.42, 0.12) * flow;
 			c = mix(c, c * 0.55 + vec3(0.2, 0.05, 0.02), halo * 0.65);
-			vec3 inv = vec3(1.0) / max(amb, vec3(0.25));
+			vec3 inv8 = vec3(1.0) / max(amb, vec3(0.25));
 			if (crack > 0.5) {
-				c = ember * mix(vec3(1.0), inv, 0.85);
+				c = ember * mix(vec3(1.0), inv8, 0.85);
 				if (crack < 0.8) c *= 0.6;   // dark cooling crust at the lip
 			} else if (halo > 0.3) {
-				c += vec3(0.16, 0.04, 0.01) * halo * mix(vec3(1.0), inv, 0.6);
+				c += vec3(0.16, 0.04, 0.01) * halo * mix(vec3(1.0), inv8, 0.6);
 			}
 		}
 		if (grass > 0.5 && detail > 0.5 && !is_water(id)) {
@@ -460,8 +492,44 @@ void fragment() {
 			float sp12 = hash(floor(px / 2.0) + 71.0);
 			if (id != 6 && sp12 > 0.9962) c = mix(c, (sp12 > 0.9982 ? vec3(0.55, 1.0, 0.92) : vec3(0.72, 0.52, 1.0)) * inv12, smoothstep(0.1, 1.0, sin(TIME * 1.1 + sp12 * 9000.0)));
 		}
+		if (th > 0 && !is_water(id)) {
+			float a1 = vnoise(px * 0.006 + 40.0);
+			vec2 h2 = floor(px / 2.0);
+			float sp6 = hash(h2 + 71.0);
+			if (th == 1 && id == 8) {
+				// bare ice: pale and dark sheets, long hairline cracks, a sheen that slides as one walks
+				float sh = vnoise(px * 0.014) * 0.7 + vnoise(px * 0.05) * 0.3;
+				c = mix(vec3(0.36, 0.60, 0.76), vec3(0.72, 0.89, 0.97), floor(smoothstep(0.3, 0.75, sh) * 7.0 + 0.6 * hash(h2)) / 7.0);
+				vec2 cq = h2 * 2.0 + (vec2(vnoise(h2 * 0.05), vnoise(h2 * 0.05 + 9.0)) - 0.5) * 40.0;
+				float ck = min(abs(vnoise(cq * 0.013 + 4.0) - 0.5), abs(vnoise(cq * 0.024 + 60.0) - 0.5));
+				float cm = smoothstep(0.50, 0.66, vnoise(px * 0.007 + 90.0));
+				if (ck < 0.0055 * cm) c = mix(c, vec3(0.93, 0.98, 1.0), 0.6); else if (ck < 0.015 * cm) c *= 0.92;
+				float gl = sin((px.x + px.y * 0.6) * 0.03 - player.x * 0.02 - player.y * 0.012);
+				c += vec3(0.10, 0.11, 0.12) * smoothstep(0.86, 1.0, gl);
+				if (edge) c = mix(c, vec3(0.93, 0.97, 1.0), 0.7);
+			} else if (th == 3 && is_grassy(id)) {
+				c = mix(c, c * vec3(0.80, 1.16, 0.74) + vec3(0.0, 0.02, 0.0), 0.8) * (0.88 + 0.24 * a1);
+				if (sp6 > 0.9965) c = mix(c, vec3(0.95, 0.35, 0.55), 0.9); else if (sp6 > 0.995) c = mix(c, vec3(0.7, 0.45, 0.95), 0.9);
+			} else if (th == 4) {
+				if (is_grassy(id)) {
+					// a land in one long golden afternoon
+					float lu = dot(c, vec3(0.3, 0.59, 0.11));
+					c = mix(c, vec3(1.12, 0.98, 0.44) * lu * 1.42, 0.28 + 0.42 * smoothstep(0.35, 0.75, a1));
+					if (sp6 > 0.975) c = mix(c, sp6 > 0.989 ? vec3(0.96, 0.78, 0.28) : vec3(0.86, 0.52, 0.16), 0.85);
+				} else if (is_path(id)) c = mix(c, vec3(0.84, 0.76, 0.62) * (0.42 + dot(c, vec3(0.5))), 0.5);
+			} else if (th == 5) {
+				if (id == 6 || id == 15) c = mix(c, vec3(0.97, 0.90, 0.76) * (0.60 + dot(c, vec3(0.24))), id == 6 ? 0.75 : 0.4);
+				else if (is_grassy(id)) c = mix(c, c * vec3(0.9, 1.2, 0.85), 0.7);
+			} else if (th == 6 && is_grassy(id)) {
+				float lu = dot(c, vec3(0.3, 0.59, 0.11));
+				c = mix(c, vec3(0.80, 0.84, 1.0) * lu, 0.55) * (0.80 + 0.28 * a1);
+				// spider lilies: they flower where somebody lies
+				float cl = vnoise(px * 0.03 + 8.0);
+				if (sp6 > 0.9985 - 0.03 * smoothstep(0.62, 0.85, cl)) c = mix(c, vec3(0.82, 0.10, 0.14) * mix(vec3(1.0), inv, 0.4), 0.9);
+			}
+		}
 		// ---- seasons (temperate zones only)
-		bool temper = zone == 0 || zone == 1 || zone == 3 || zone == 4 || zone == 7 || zone == 11;
+		bool temper = th == 0 && (zone == 0 || zone == 1 || zone == 3 || zone == 4 || zone == 7 || zone == 11);
 		if (temper && !is_water(id) && (s_aut + s_snow + s_spr) > 0.001) {
 			float lum = dot(c, vec3(0.3, 0.59, 0.11));
 			if (s_aut > 0.0) {

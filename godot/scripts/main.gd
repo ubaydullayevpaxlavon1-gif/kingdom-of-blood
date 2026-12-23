@@ -13,14 +13,21 @@ const ZN := ["town", "forest", "snow", "high", "swamp", "hollow", "desert", "jap
 const ZTITLE := {"town": "GREENVALE", "forest": "BLACKWOOD FOREST", "snow": "FROSTMOURNE EXPANSE", "high": "IRONFANG HIGHLANDS",
 	"swamp": "MIRE OF WHISPERS", "hollow": "HOLLOWVEIL", "desert": "SUNSCAR DESERT", "japan": "SAKURAGAWA",
 	"lava": "ASHEN REACH", "sunken": "THE SUNKEN KINGDOM", "blood": "BLOODFALL WASTES", "capital": "VALDORIA CAPITAL",
-	"sea": "THE CRIMSON SEA", "veil": "THE VEIL", "isle": "YS-MAREN"}
+	"sea": "THE CRIMSON SEA", "veil": "THE VEIL", "isle": "YS-MAREN",
+	"hrim": "HRIMFELL", "skarn": "SKARN", "verd": "VERDANCE", "aval": "AVALORN", "coral": "THE CORAL THRONE", "grave": "GRAVEWATER"}
+## the far isles borrow weather and air from the land they resemble
+const ZBASE := {"hrim": "snow", "skarn": "lava", "coral": "sea", "grave": "hollow"}
 ## the four biomes of the art-direction document, named under the region title
-const ZEPI := {"town": "Crimson Hollow", "forest": "Bloodroot Wilds", "swamp": "Bloodroot Wilds", "desert": "Scarlet Dunes", "snow": "Frostfang Reach", "isle": "The Lost Isle", "veil": "No chart goes further"}
-const ZLV := {"town": 1, "forest": 2, "swamp": 3, "high": 4, "snow": 5, "desert": 5, "hollow": 6, "japan": 7, "sunken": 8, "lava": 9, "blood": 10, "capital": 12, "sea": 1, "veil": 9, "isle": 9}
+const ZEPI := {"town": "Crimson Hollow", "forest": "Bloodroot Wilds", "swamp": "Bloodroot Wilds", "desert": "Scarlet Dunes", "snow": "Frostfang Reach", "isle": "The Lost Isle", "veil": "No chart goes further",
+	"hrim": "The Frozen Court", "skarn": "The Burning Crown", "verd": "The Isle That Ate Its People", "aval": "The Golden Isle", "coral": "Pirate Waters", "grave": "Where the Drowned Lie"}
+const ZLV := {"town": 1, "forest": 2, "swamp": 3, "high": 4, "snow": 5, "desert": 5, "hollow": 6, "japan": 7, "sunken": 8, "lava": 9, "blood": 10, "capital": 12, "sea": 1, "veil": 9, "isle": 9,
+	"hrim": 8, "skarn": 11, "verd": 9, "aval": 10, "coral": 8, "grave": 10}
 const ZAMB := {"town": Color(1, 1, 1), "forest": Color(0.9, 0.96, 0.9), "snow": Color(0.96, 0.98, 1.06), "high": Color(0.96, 0.97, 0.98),
 	"swamp": Color(0.9, 0.95, 0.86), "hollow": Color(0.88, 0.82, 1.0), "desert": Color(1.05, 1.0, 0.92), "japan": Color(1.0, 0.97, 0.99),
-	"lava": Color(1.0, 0.8, 0.72), "sunken": Color(0.84, 0.94, 0.96), "blood": Color(1.0, 0.78, 0.78), "capital": Color(0.98, 0.97, 0.98), "sea": Color(0.95, 0.99, 1.03), "veil": Color(0.72, 0.84, 0.92), "isle": Color(0.78, 0.86, 0.98)}
-const ZFOG := {"forest": 0.18, "swamp": 0.34, "hollow": 0.3, "sunken": 0.22, "blood": 0.2, "lava": 0.14, "snow": 0.12, "high": 0.1, "sea": 0.06, "veil": 0.4, "isle": 0.24}
+	"lava": Color(1.0, 0.8, 0.72), "sunken": Color(0.84, 0.94, 0.96), "blood": Color(1.0, 0.78, 0.78), "capital": Color(0.98, 0.97, 0.98), "sea": Color(0.95, 0.99, 1.03), "veil": Color(0.72, 0.84, 0.92), "isle": Color(0.78, 0.86, 0.98),
+	"hrim": Color(0.92, 0.98, 1.1), "skarn": Color(1.0, 0.82, 0.74), "verd": Color(0.98, 1.05, 0.93), "aval": Color(1.06, 1.0, 0.88), "coral": Color(1.04, 1.03, 0.98), "grave": Color(0.80, 0.80, 0.98)}
+const ZFOG := {"forest": 0.18, "swamp": 0.34, "hollow": 0.3, "sunken": 0.22, "blood": 0.2, "lava": 0.14, "snow": 0.12, "high": 0.1, "sea": 0.06, "veil": 0.4, "isle": 0.24,
+	"hrim": 0.14, "skarn": 0.16, "verd": 0.1, "aval": 0.06, "coral": 0.04, "grave": 0.34}
 const ZMUSIC := {"town": "village", "japan": "village", "capital": "village", "desert": "village"}
 const PATHMAT := {"snow": 14, "desert": 15, "lava": 16, "capital": 13, "sunken": 13}
 const PATCH := {"town": 11, "forest": 0, "swamp": 18, "japan": 11, "sunken": 19, "capital": 11}
@@ -2363,7 +2370,7 @@ func _detail_chunk(bk: Vector2i) -> Node2D:
 			if meadow > 0.35 and b == 0 and not paved and z in ["town", "japan", "capital"] and r.randf() < 0.55:
 				name = ["flowers_red", "flowers_yellow", "meadow_a", "flowers_white", "meadow_b", "flowers_blue", "lavender", "flowers_purple"][(tx / 7 + ty / 5) % 8] if z != "japan" else "flowers_pink"
 			ch.add(name, Vector2(tx * T + r.randf_range(5, 11), ty * T + r.randf_range(10, 15)), r.randf() < 0.5)
-	if bk.x < 0 or bk.y < 0:
+	if ocean.touches(bk):
 		ocean.details(ch, bk)
 	add_child(ch)
 	return ch
@@ -2384,9 +2391,9 @@ var atmos: ShaderMaterial
 var atmos_rect: ColorRect
 var clouds: Parallax2D
 var moon: DirectionalLight2D
-const ZATM := {"veil": [0.62, 0.0, 0.0], "isle": [0.3, 0.3, 0.1], "sea": [0.05, 0.0, 0.0], "forest": [0.32, 0.4, 0.3], "swamp": [0.4, 0.1, 0.12], "hollow": [0.36, 0.25, 0.15], "sunken": [0.3, 0.15, 0.0], "blood": [0.26, 0.1, 0.0],
+const ZATM := {"hrim": [0.24, 0.14, 0.0], "skarn": [0.26, 0.0, 0.0], "verd": [0.18, 0.5, 0.2], "aval": [0.08, 0.45, 0.3], "coral": [0.04, 0.2, 0.0], "grave": [0.44, 0.15, 0.1], "veil": [0.62, 0.0, 0.0], "isle": [0.3, 0.3, 0.1], "sea": [0.05, 0.0, 0.0], "forest": [0.32, 0.4, 0.3], "swamp": [0.4, 0.1, 0.12], "hollow": [0.36, 0.25, 0.15], "sunken": [0.3, 0.15, 0.0], "blood": [0.26, 0.1, 0.0],
 	"lava": [0.26, 0.0, 0.0], "snow": [0.22, 0.12, 0.0], "high": [0.18, 0.18, 0.0], "japan": [0.14, 0.35, 0.14], "town": [0.12, 0.2, 0.04], "capital": [0.14, 0.12, 0.0], "desert": [0.06, 0.1, 0.0]}
-const ZFOGC := {"veil": Color(0.62, 0.76, 0.84), "isle": Color(0.36, 0.66, 0.72), "sea": Color(0.7, 0.8, 0.88), "forest": Color(0.42, 0.62, 0.5), "swamp": Color(0.55, 0.62, 0.45), "hollow": Color(0.55, 0.45, 0.75), "sunken": Color(0.45, 0.6, 0.65), "blood": Color(0.6, 0.25, 0.25),
+const ZFOGC := {"hrim": Color(0.68, 0.84, 1.0), "skarn": Color(0.62, 0.22, 0.14), "verd": Color(0.45, 0.68, 0.46), "aval": Color(0.95, 0.85, 0.6), "coral": Color(0.7, 0.88, 0.92), "grave": Color(0.5, 0.46, 0.62), "veil": Color(0.62, 0.76, 0.84), "isle": Color(0.36, 0.66, 0.72), "sea": Color(0.7, 0.8, 0.88), "forest": Color(0.42, 0.62, 0.5), "swamp": Color(0.55, 0.62, 0.45), "hollow": Color(0.55, 0.45, 0.75), "sunken": Color(0.45, 0.6, 0.65), "blood": Color(0.6, 0.25, 0.25),
 	"lava": Color(0.62, 0.22, 0.14), "snow": Color(0.7, 0.8, 1.0), "high": Color(0.66, 0.72, 0.86), "japan": Color(0.85, 0.75, 0.8), "town": Color(0.8, 0.8, 0.75), "capital": Color(0.6, 0.6, 0.68), "desert": Color(0.9, 0.78, 0.55)}
 
 func _atmosphere() -> void:
@@ -2492,7 +2499,7 @@ func _atmos_update(dt: float) -> void:
 	moon.color = Color(0.5, 0.5, 0.92).lerp(Color(1.0, 0.2, 0.24), 0.85 if blood_moon else 0.2)
 	moon.energy = Game.night() * (0.24 if blood_moon else 0.14) * ins
 	moon.visible = moon.energy > 0.005
-	aurora_k = lerpf(aurora_k, (Game.night() if zone in ["snow", "high"] else 0.0) * ins * (1.0 - wx_cloud * 0.8), minf(1.0, dt * 0.5))
+	aurora_k = lerpf(aurora_k, (Game.night() if zone in ["snow", "high", "hrim"] else 0.0) * ins * (1.0 - wx_cloud * 0.8), minf(1.0, dt * 0.5))
 	atmos.set_shader_parameter("aurora", aurora_k)
 	storm_k = lerpf(storm_k, (smoothstep(0.45, 0.95, wx_k) if zone == "desert" else 0.0) * ins, minf(1.0, dt * 0.4))
 	atmos.set_shader_parameter("storm", storm_k)
@@ -2837,13 +2844,11 @@ func _floor(rgb: PackedByteArray) -> void:
 	sm.set_shader_parameter("mat_map", ImageTexture.create_from_image(img))
 	sm.set_shader_parameter("world", O.size)
 	sm.set_shader_parameter("origin", O.position)
-	sm.set_shader_parameter("isl_map", ImageTexture.create_from_image(Image.create_from_data(ocean.iw, ocean.ih, false, Image.FORMAT_RGB8, ocean.irgb)))
-	sm.set_shader_parameter("isl_o", Vector2(ocean.ox, ocean.oy))
-	sm.set_shader_parameter("isl_n", Vector2(ocean.iw, ocean.ih))
 	floor_rect = fl
 	sm.set_shader_parameter("tiles", Vector2(MW, MH))
 	fl.material = sm
 	floor_mat = sm
+	ocean.show_isle(ocean.own)
 	add_child(fl)
 	move_child(fl, 0)
 
@@ -3168,7 +3173,7 @@ func _process(dt: float) -> void:
 		ac = Color(0.34, 0.35, 0.46).lerp(Color(0.64, 0.64, 0.7), 1.0 - Game.night())   # cold rooms; only fire and candles are warm
 	if mine:
 		ac = mine.amb_col if mine.get("amb_col") != null else [Color(0.36, 0.31, 0.27), Color(0.31, 0.37, 0.47), Color(0.42, 0.24, 0.2), Color(0.32, 0.27, 0.44)][mine.theme]
-	if z == "lava":
+	if z in ["lava", "skarn"]:
 		ac = ac.lerp(Color(0.6, 0.25, 0.18), Game.night() * 0.5)
 	if blood_moon and not inside and not mine:
 		ac = ac.lerp(Color(0.62, 0.16, 0.14), 0.55)
@@ -3198,8 +3203,8 @@ func _process(dt: float) -> void:
 		wx_off = false
 		zone = ""
 	weather["flies"].global_position = player.global_position
-	weather["flies"].emitting = (Game.night() > 0.3 or zone == "hollow") and mine == null
-	weather["flies"].color_ramp.set_color(1, Color(0.75, 0.6, 1.0) if zone == "hollow" else Color(0.85, 1.0, 0.45))
+	weather["flies"].emitting = (Game.night() > 0.3 or zone in ["hollow", "grave", "verd"]) and mine == null
+	weather["flies"].color_ramp.set_color(1, Color(0.75, 0.6, 1.0) if zone in ["hollow", "grave"] else Color(0.85, 1.0, 0.45))
 	_atmos_update(dt)
 	var cam: Camera2D = player.get_node("Cam")
 	var want_look: Vector2 = player.velocity * 0.25
@@ -3278,7 +3283,7 @@ func _process(dt: float) -> void:
 		var r_gold := smoothstep(0.56, 0.64, td) * (1.0 - smoothstep(0.76, 0.8, td))
 		ray_k = maxf(r_dawn * 0.85, r_gold)
 		# softer shafts through the canopy at midday in the woods
-		if zone in ["forest", "japan", "swamp", "hollow"]:
+		if zone in ["forest", "japan", "swamp", "hollow", "verd", "aval"]:
 			ray_k = maxf(ray_k, 0.45 * smoothstep(0.3, 0.4, td) * (1.0 - smoothstep(0.6, 0.7, td)))
 		ray_c = Vector3(0.86, 0.84, 0.9).lerp(Vector3(1.0, 0.78, 0.5), r_gold)
 	pm.set_shader_parameter("rays", ray_k * (1.0 - wx_cloud))   # no sunbeams under a grey sky
@@ -3525,7 +3530,8 @@ var wx_off := false
 # Each region has its own climate; rain falls as snow in the cold north, as dust in the desert.
 # Showers build up and die away slowly; storms bring lightning and late thunder.
 const WX_STATES := ["clear", "cloudy", "light", "heavy", "storm"]
-const WX_CLIMATE := {"sea": [0.55, 0.27, 0.12, 0.05, 0.01], "veil": [0.6, 0.4, 0.0, 0.0, 0.0], "isle": [0.6, 0.3, 0.1, 0.0, 0.0],
+const WX_CLIMATE := {"hrim": [0.34, 0.27, 0.22, 0.13, 0.04], "skarn": [0.7, 0.3, 0.0, 0.0, 0.0], "verd": [0.4, 0.22, 0.2, 0.13, 0.05], "aval": [0.66, 0.2, 0.1, 0.04, 0.0], "coral": [0.66, 0.18, 0.08, 0.06, 0.02], "grave": [0.3, 0.45, 0.17, 0.06, 0.02],
+	"sea": [0.55, 0.27, 0.12, 0.05, 0.01], "veil": [0.6, 0.4, 0.0, 0.0, 0.0], "isle": [0.6, 0.3, 0.1, 0.0, 0.0],
 	"town": [0.46, 0.26, 0.17, 0.08, 0.03], "capital": [0.46, 0.26, 0.17, 0.08, 0.03],
 	"forest": [0.32, 0.26, 0.22, 0.13, 0.07], "swamp": [0.22, 0.26, 0.25, 0.18, 0.09],
 	"sunken": [0.25, 0.27, 0.24, 0.16, 0.08], "japan": [0.5, 0.26, 0.16, 0.07, 0.01],
@@ -3571,11 +3577,12 @@ func _wx_update(dt: float) -> void:
 	var z := zone
 	var sheltered := inside != null or mine != null
 	var precip := "rain"
-	if z in ["snow", "high"]: precip = "snow"
+	if z in ["snow", "high", "hrim"]: precip = "snow"
 	elif z == "desert": precip = "dust"
-	elif z in ["lava", "hollow"]: precip = ""
+	elif z in ["lava", "hollow", "skarn"]: precip = ""
 	elif z == "blood": precip = "ash"
-	var amb: Dictionary = {"forest": {"redleaves": 0.7, "leaves": 0.15}, "swamp": {"redleaves": 0.15}, "town": {"redleaves": 0.08}, "japan": {"petals": 0.7}, "lava": {"embers": 0.8, "ash": 0.6}, "blood": {"embers": 0.4, "ash": 0.3}}.get(z, {}).duplicate()
+	var amb: Dictionary = {"forest": {"redleaves": 0.7, "leaves": 0.15}, "swamp": {"redleaves": 0.15}, "town": {"redleaves": 0.08}, "japan": {"petals": 0.7}, "lava": {"embers": 0.8, "ash": 0.6}, "blood": {"embers": 0.4, "ash": 0.3},
+		"hrim": {"snow": 0.25}, "skarn": {"embers": 0.9, "ash": 0.6}, "verd": {"leaves": 0.35, "petals": 0.12}, "aval": {"leaves": 0.45, "petals": 0.1}, "grave": {"ash": 0.2}}.get(z, {}).duplicate()
 	if z in ["town", "forest", "high", "swamp", "japan", "capital"]:
 		if sea.y > 0.4:
 			precip = "snow"                                   # winter: rain falls as snow
@@ -3807,7 +3814,7 @@ func sparks(pos: Vector2, n: int) -> void:
 		_part(pos, Vector2(cos(a), sin(a)) * randf_range(60, 140), randf_range(0.12, 0.3), Color(1.0, 0.55, 0.35), 1, 0.0, 6.0)
 
 func dust(pos: Vector2, n: int) -> void:
-	var c: Color = {"snow": Color(0.9, 0.93, 1.0, 0.8), "desert": Color(0.85, 0.7, 0.45, 0.7), "lava": Color(0.25, 0.2, 0.2, 0.7)}.get(zone, Color(0.5, 0.43, 0.33, 0.7))
+	var c: Color = {"snow": Color(0.9, 0.93, 1.0, 0.8), "desert": Color(0.85, 0.7, 0.45, 0.7), "lava": Color(0.25, 0.2, 0.2, 0.7), "skarn": Color(0.25, 0.2, 0.2, 0.7), "hrim": Color(0.9, 0.93, 1.0, 0.8), "coral": Color(0.9, 0.82, 0.62, 0.7)}.get(zone, Color(0.5, 0.43, 0.33, 0.7))
 	for i in n:
 		_part(pos + Vector2(randf_range(-4, 4), 0), Vector2(randf_range(-30, 30), randf_range(-14, -4)), randf_range(0.3, 0.6), c, 2, -10.0, 3.0)
 
@@ -4979,10 +4986,11 @@ func _activate(b: Vector2i) -> void:
 			nodes.append(p)
 	_spawn_enemies(b)
 	nodes.append(_detail_chunk(b))
-	if b.x >= 0 and b.y >= 0:
-		nodes.append(_make_col(b))
-	elif ocean.isle.intersects(Rect2(Vector2(b) * BK, Vector2(BK, BK))):
+	if ocean.touches(b):
+		nodes.append_array(ocean.far.grow(b))
 		nodes.append(ocean.make_col(b))
+	elif b.x >= 0 and b.y >= 0 and b.x * BK < WORLD.x and b.y * BK < WORLD.y:
+		nodes.append(_make_col(b))
 	b_nodes[b] = nodes
 
 func _spawn_enemies(b: Vector2i) -> void:
@@ -5127,7 +5135,7 @@ func _free_spot(p: Vector2) -> Vector2:
 func water_at(p: Vector2) -> int:
 	if inside or mine:
 		return 0
-	if p.x < 0.0 or p.y < 0.0:
+	if p.x < 0.0 or p.y < 0.0 or p.x >= WORLD.x or p.y >= WORLD.y:
 		return ocean.water_out(p)
 	var tx := int(p.x / T)
 	var ty := int(p.y / T)
