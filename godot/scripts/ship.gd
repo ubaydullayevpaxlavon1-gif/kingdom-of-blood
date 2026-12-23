@@ -1,13 +1,13 @@
 extends Node2D
 ## A ship on the sea: a voxel model rendered to 32 headings (tools/ship_vox.py) in two layers, hull and rig,
-## so the helmsman stands between them. Moored she rides at her pier with furled sails; with Kael at the helm
+## and the man at the helm is mixed into the rig layer's own pixels (ship.gdshader). Moored she rides at her pier with furled sails; with Kael at the helm
 ## the stick or WASD gives the course and she comes round to it with her own weight, leaving a wake.
 const A := "res://assets/sea/"
 const DIRS := 32
 static var S: Dictionary = {}
 static var tx := {}
 ## [cruise speed, full sail, turn rate, acceleration, camera zoom, reach for going ashore]
-const SPEC := {"carrack": [215.0, 380.0, 1.05, 75.0, 0.74, 120.0], "sloop": [190.0, 300.0, 2.1, 120.0, 0.86, 74.0]}
+const SPEC := {"carrack": [215.0, 380.0, 1.05, 75.0, 0.85, 120.0], "sloop": [190.0, 300.0, 2.1, 120.0, 1.0, 74.0]}
 
 var id := ""
 var kind := "carrack"
@@ -25,7 +25,6 @@ var home := []                  # [pos, heading]
 var hull: Sprite2D
 var shade: Sprite2D
 var rig: Sprite2D
-var crew: Node2D
 var wake: Node2D
 var trail: Array = []
 var trail_d := 0.0
@@ -76,9 +75,10 @@ func _ready() -> void:
 	shade.z_index = -5
 	hull = _layer("%s_hull" % kind)
 	rig = _layer("%s_furl" % kind)
-	crew = Node2D.new()
-	crew.draw.connect(_draw_crew)
-	add_child(crew)
+	var hm: ShaderMaterial = rig.material
+	hm.set_shader_parameter("manned", true)
+	hm.set_shader_parameter("helm", tex(kind + "_helm"))
+	hm.set_shader_parameter("helm_size", Vector2(int(S[kind].helm.w), int(S[kind].helm.h)))
 	lamp = Game.light(Color(1.0, 0.76, 0.4), 0.0, 1.7 if kind == "carrack" else 0.9)
 	add_child(lamp)
 	_pose()
@@ -88,6 +88,10 @@ func _layer(n: String) -> Sprite2D:
 	s.texture = tex(n)
 	s.centered = false
 	s.region_enabled = true
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://scripts/ship.gdshader")
+	m.set_shader_parameter("frame_size", Vector2(int(S[kind].fw), int(S[kind].fh)))
+	s.material = m
 	add_child(s)
 	return s
 
@@ -113,21 +117,19 @@ func _pose() -> void:
 	var want := ("trader_set" if trader else (("pirate_set" if kind == "carrack" else "cutter_set") if pirate else kind + "_set")) if sails else kind + "_furl"
 	if rig.texture != tex(want):
 		rig.texture = tex(want)
+	for l: Sprite2D in [hull, rig, shade]:
+		l.material.set_shader_parameter("frame_at", r.position)
 	# the helm, and the man at it, were drawn into the ship herself: cut by whatever mast or sail stands before him
-	var at: Array = I.helm.at[i]
-	crew.position = Vector2(int(at[0]), int(at[1]) + bob)
-	crew.modulate = hull.modulate
-	lamp.position = local(-0.5 * len_, 0, 46.0 if kind == "carrack" else 16.0)
-	lamp.energy = Game.night() * 0.9
-	lamp.visible = lamp.energy > 0.05
-
-func _draw_crew() -> void:
-	var I: Dictionary = S[kind].helm
+	var H: Dictionary = I.helm
 	var col := 12                      # nobody there
 	if helm:
 		var st := 1 + (1 if rud > 0.3 else 0) - (1 if rud < -0.3 else 0)
 		col = st * 4 + int(t * (3.0 + minf(5.0, spd * 0.012))) % 4      # the harder she runs, the harder his cloak flies
-	crew.draw_texture_rect_region(tex(kind + "_helm"), Rect2(0, 0, int(I.w), int(I.h)), Rect2(col * int(I.w), dir_i() * int(I.h), int(I.w), int(I.h)))
+	rig.material.set_shader_parameter("helm_at", Vector2(int(H.at[i][0]) + int(I.ox), int(H.at[i][1]) + int(I.oy)))
+	rig.material.set_shader_parameter("helm_from", Vector2(col * int(H.w), i * int(H.h)))
+	lamp.position = local(-0.5 * len_, 0, 46.0 if kind == "carrack" else 16.0)
+	lamp.energy = Game.night() * 0.9
+	lamp.visible = lamp.energy > 0.05
 
 ## Is this spot under the hull (for prompts, bumps between ships)?
 func hull_dist(p: Vector2) -> float:
@@ -146,7 +148,6 @@ func take_helm(on: bool) -> void:
 	else:
 		spd = 0.0
 		vel = Vector2.ZERO
-	crew.queue_redraw()
 
 func steer(dt: float, inp: Vector2, sprint: bool) -> void:
 	var Q: Array = SPEC[kind]
@@ -261,14 +262,12 @@ func _process(dt: float) -> void:
 		var k := clampf(sink_t / 4.2, 0.0, 1.0)
 		c = c.lerp(Color(0.10, 0.26, 0.36), minf(1.0, k * 1.5))
 		c.a = 1.0 - smoothstep(0.55, 1.0, k)
-		crew.modulate = c
-		for l in [hull, rig, crew]:
+		for l in [hull, rig]:
 			l.position.y += k * 22.0
 			l.position.x += sin(sink_t * 9.0) * (1.0 - k)
 		shade.modulate.a = 0.42 * (1.0 - k)
 		hull.z_index = -4 if k > 0.3 else 0
 		rig.z_index = -4 if k > 0.6 else 0
-		crew.z_index = hull.z_index
 		if randf() < dt * 30.0:
 			main._part(global_position + fwd() * randf_range(-0.5, 0.5) * len_ + Vector2(0, randf_range(-18, 12)), Vector2(randf_range(-10, 10), randf_range(-40, -8)), randf_range(0.5, 1.1), Color(0.86, 0.95, 1.0, 0.8), 2, -10.0)
 	elif low > 0.45 and randf() < dt * 22.0 * low:
@@ -278,7 +277,6 @@ func _process(dt: float) -> void:
 			main._part(sp, Vector2(randf_range(-6, 6), randf_range(-36, -14)), randf_range(0.2, 0.5), Color(1.0, 0.55, 0.18, 0.9), 2, -20.0)
 	hull.modulate = c
 	rig.modulate = c
-	crew.queue_redraw()
 	if spd > 8.0:
 		creak_t -= dt
 		if creak_t <= 0.0:

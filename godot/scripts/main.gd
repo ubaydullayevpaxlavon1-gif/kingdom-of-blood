@@ -1354,7 +1354,7 @@ func _season_update(dt: float) -> void:
 	if not (pm.get_shader_parameter("wtiles") is Vector2 and pm.get_shader_parameter("wtiles") != Vector2.ZERO) and floor_mat:
 		pm.set_shader_parameter("wmap", floor_mat.get_shader_parameter("mat_map"))
 		pm.set_shader_parameter("wtiles", Vector2(MW, MH))
-	pm.set_shader_parameter("refl", 0.0 if (inside or mine) else 1.0 - sea.y * 0.7)   # frozen-ish winter water mirrors less
+	refl_base = 0.0 if (inside or mine) else 1.0 - sea.y * 0.7   # frozen-ish winter water mirrors less
 
 # ---------------------------------------------------------------- living world (NOSTRA ideas)
 ## ---------------------------------------------------------------- living settlements
@@ -3219,7 +3219,9 @@ func _process(dt: float) -> void:
 		look = look.lerp(vw[1], minf(1.0, dt * 4.0))
 	elif player.sailing:
 		zm = player.sailing.SPEC[player.sailing.kind][4] * (0.82 if ocean.life.fighting() else 1.0)      # more sea in sight when it comes to blows
-		want_look = player.sailing.vel * Vector2(0.42, 0.40) + Vector2(0, -26)
+		want_look = player.sailing.vel * Vector2(0.42, 0.40)
+		# look ahead of her, but never so far that ship and helmsman leave the picture
+		want_look = want_look.clamp(Vector2(-110, -42) / zm, Vector2(110, 42) / zm) + Vector2(0, -20)
 		look = look.lerp(want_look, minf(1.0, dt * 1.4))
 	if absf(cam.zoom.x - zm) > 0.001:
 		var ease_z: bool = mine != null or player.sailing != null or ocean.zoom_t > 0.0
@@ -3255,6 +3257,19 @@ func _process(dt: float) -> void:
 	pm.set_shader_parameter("flash", flash_k * 0.35)
 	pm.set_shader_parameter("overcast", 0.0 if (mine or inside) else wx_cloud)
 	pm.set_shader_parameter("cam_o", get_viewport().get_canvas_transform().origin)
+	# the mirror is laid over the finished picture and only knows tiles: over a ship it would paint her own sails
+	# across her deck and the man at the helm, and it cannot follow a zoomed camera. No ship may be in sight of it.
+	var mirror := refl_base
+	if player.sailing != null or absf(cam.zoom.x - 1.0) > 0.01:
+		mirror = 0.0
+	else:
+		for sh in get_tree().get_nodes_in_group("ship"):
+			var off: Vector2 = (sh.global_position - player.global_position).abs()
+			if off.x < 420.0 and off.y < 320.0:
+				mirror = 0.0
+				break
+	refl_k = 0.0 if player.sailing != null else move_toward(refl_k, mirror, dt * 2.0)
+	pm.set_shader_parameter("refl", refl_k)
 	var dayk := smoothstep(0.26, 0.34, Game.tod) * (1.0 - smoothstep(0.7, 0.78, Game.tod))
 	pm.set_shader_parameter("cshadow", 0.0 if (mine or inside) else dayk * (1.0 - wx_cloud))
 	pm.set_shader_parameter("vignette", 0.6 if mine else (0.45 if ZFOG.get(zone, 0.0) > 0.5 else 0.36))
@@ -3541,6 +3556,8 @@ const WX_CLIMATE := {"hrim": [0.34, 0.27, 0.22, 0.13, 0.04], "skarn": [0.7, 0.3,
 const WX_LEVEL := {"clear": 0.0, "cloudy": 0.0, "light": 0.35, "heavy": 0.8, "storm": 1.0}
 const WX_CLOUD := {"clear": 0.0, "cloudy": 0.45, "light": 0.6, "heavy": 0.85, "storm": 1.0}
 const WX_TIME := {"clear": [150.0, 420.0], "cloudy": [90.0, 240.0], "light": [80.0, 220.0], "heavy": [60.0, 160.0], "storm": [45.0, 110.0]}
+var refl_base := 0.0
+var refl_k := 0.0
 var wx_state := "clear"
 var wx_precip := "rain"    # what falls here now: rain, snow, dust, ash or ""
 var ground_wet := 0.0      # soaks while it rains, dries in about a minute (footsteps listen to it)
