@@ -1,0 +1,84 @@
+Kingdom of Blood - sound recordings from Freesound.org
+======================================================
+Every recording below is published under Creative Commons 0 (public domain dedication):
+https://creativecommons.org/publicdomain/zero/1.0/
+The licence was read from each sound's own page on 23 December 2026. The recordings were cut, layered,
+levelled and looped for the game by tools/freesound_cut.py (from Freesound's public high quality OGG previews).
+Thank you to everyone who recorded them.
+
+- "Grass_Footsteps.wav" by Adielees9 - CC0
+  https://freesound.org/s/331167/
+- "Footsteps Dirt 01" by aglinder - CC0
+  https://freesound.org/s/264469/
+- "Hiking Boot Footsteps on Stone" by Fission9 - CC0
+  https://freesound.org/s/521590/
+- "Footsteps on hollow wood" by florianreichelt - CC0
+  https://freesound.org/s/459970/
+- "Footsteps_Mountain_Boots_Snow_Walk_Mono.wav" by Nox_Sound - CC0
+  https://freesound.org/s/613849/
+- "Human_Steps_Sand_Dry_Thicker.wav" by LamaMakesMusic - CC0
+  https://freesound.org/s/403605/
+- "Splashing Footsteps Shallow Water" by ChristopherJngs - CC0
+  https://freesound.org/s/861369/
+- "Footsteps_Mountain_Boots_Mud_Mono.wav" by Nox_Sound - CC0
+  https://freesound.org/s/548384/
+- "WetFootsteps.wav" by sqeeeek - CC0
+  https://freesound.org/s/326543/
+- "SFX - Horse - Walk.wav" by MrFizzywig - CC0
+  https://freesound.org/s/581833/
+- "R13-19-Muffled Hooves.wav" by craigsmith - CC0
+  https://freesound.org/s/479691/
+- "Horse walk with shoes" by saeho90 - CC0
+  https://freesound.org/s/345656/
+- "Rain from Indoors - Perfect loop" by samesamesame - CC0
+  https://freesound.org/s/242889/
+- "Rain on tree leaves ambience" by modusmogulus - CC0
+  https://freesound.org/s/788209/
+- "Heavy Rain Sound - Inu Etc.mp3" by inuetc - CC0
+  https://freesound.org/s/507902/
+- "Thunder.ogg" by lennyboy - CC0
+  https://freesound.org/s/244053/
+- "Lightning Strike" by Turrus - CC0
+  https://freesound.org/s/242048/
+- "sfx_thunder blast.wav" by bajko - CC0
+  https://freesound.org/s/399656/
+- "Rolling Wind - looping" by ERR0 - CC0
+  https://freesound.org/s/210220/
+- "desert_wind.wav" by DarkShroom - CC0
+  https://freesound.org/s/645305/
+- "Wind__Artic__Cold.wav" by cobratronik - CC0
+  https://freesound.org/s/117136/
+- "Forest birds - ambient seamless loop" by Magnesus - CC0
+  https://freesound.org/s/723913/
+- "Night_crickets_Loopable.wav" by 2887679652 - CC0
+  https://freesound.org/s/167304/
+- "frogs.wav" by tambascot - CC0
+  https://freesound.org/s/346536/
+- "Waves Up Close 2" by amholma - CC0
+  https://freesound.org/s/376804/
+- "Water lapping on lake Pukaki,South Island,New Zealand.mp3" by laughatlantic - CC0
+  https://freesound.org/s/528067/
+- "Creek 06 (loop)" by VKProduktion - CC0
+  https://freesound.org/s/231536/
+- "Deep Cave Ambience — dripping water and low rumble" by CaveDwellerFan26 - CC0
+  https://freesound.org/s/883375/
+- "Dripping water" by Electroviolence - CC0
+  https://freesound.org/s/234554/
+- "Crackling Flames (loop)" by NickTayloe - CC0
+  https://freesound.org/s/813328/
+- "G27-11-Ship Creaks.wav" by craigsmith - CC0
+  https://freesound.org/s/438357/
+- "Big Water Splash" by qubodup - CC0
+  https://freesound.org/s/442773/
+- "Splash" by swordofkings128 - CC0
+  https://freesound.org/s/398032/
+- "SPLASH.wav" by petenice - CC0
+  https://freesound.org/s/9508/
+- "Horse_Whinny.wav" by foxen10 - CC0
+  https://freesound.org/s/149024/
+- "R12-55-Small Horse Whinnies.wav" by craigsmith - CC0
+  https://freesound.org/s/479668/
+- "Horse Snort.wav" by black_trillium - CC0
+  https://freesound.org/s/397236/
+- "Seagulls_short.wav" by Lydmakeren - CC0
+  https://freesound.org/s/510917/

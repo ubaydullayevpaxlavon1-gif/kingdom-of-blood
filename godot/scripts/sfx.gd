@@ -1,5 +1,6 @@
 extends Node
-## Tiny synthesized sound effects (no audio files needed).
+## Sound effects. Recorded takes (assets/audio/sfx, many cut from CC0 Freesound recordings by
+## tools/freesound_cut.py) come first; anything missing falls back to a tiny synth.
 
 var players: Array[AudioStreamPlayer] = []
 var cache := {}
@@ -85,7 +86,8 @@ func _make(kind: String) -> AudioStreamWAV:
 	return w
 
 ## Designed sound files (assets/audio/sfx) take priority; anything missing falls back to the synth.
-const GAIN := {"step": -16.0, "step_grass": -11.0, "step_dirt": -10.0, "step_stone": -9.0, "step_wood": -9.0, "step_snow": -11.0, "step_sand": -11.0, "step_water": -9.0, "swim": -8.0,
+const GAIN := {"step": -16.0, "step_grass": -11.0, "step_dirt": -10.0, "step_stone": -9.0, "step_wood": -9.0, "step_snow": -11.0, "step_sand": -11.0, "step_water": -10.0, "step_mud": -10.0, "step_wet": -9.0,
+	"hoof_grass": -7.0, "hoof_dirt": -7.0, "hoof_stone": -7.0, "hoof_sand": -7.0, "hoof_snow": -7.0, "hoof_wet": -7.0, "hoof_water": -8.0, "thunder": -3.0, "swim": -8.0,
 	"bow": -5.0, "arrow_hit": -6.0, "chest": -3.0, "buy": -6.0, "equip": -7.0, "wraith": -6.0, "ui": -10.0, "swing": -6.0, "hit": -4.0, "coin": -10.0, "dodge": -8.0, "parry_try": -8.0,
 	"you_died": 0.0, "felled": -2.0, "riposte": 0.0, "parry": -1.0, "kindle": -2.0, "rest": -3.0, "lock": -8.0, "unlock": -10.0, "drip": -16.0, "whistle": 0.0, "whinny": -2.0, "snort": -4.0}
 const NOPITCH := ["whistle", "you_died", "felled", "souls", "level_up", "level", "rest", "kindle", "travel", "fog", "confirm", "estus", "potion"]
@@ -95,9 +97,11 @@ func _stream(kind: String) -> AudioStream:
 		# several takes (kind_1.wav, kind_2.wav...) are picked at random so repeats never sound mechanical
 		var takes: Array = []
 		for i in range(1, 9):
-			var tp := "res://assets/audio/sfx/%s_%d.wav" % [kind, i]
-			if ResourceLoader.exists(tp):
-				takes.append(load(tp))
+			for ext in [".wav", ".ogg"]:
+				var tp: String = "res://assets/audio/sfx/%s_%d%s" % [kind, i, ext]
+				if ResourceLoader.exists(tp):
+					takes.append(load(tp))
+					break
 		if takes.is_empty():
 			var path := "res://assets/audio/sfx/%s.wav" % kind
 			takes.append(load(path) if ResourceLoader.exists(path) else _make(kind))
@@ -112,8 +116,12 @@ func _stream(kind: String) -> AudioStream:
 	return arr[i]
 
 var last_take := {}
+var last_kind := ""       # what sounded last and how often (read by the tests)
+var count := {}
 
-func play(kind: String) -> void:
+func play(kind: String, db := 0.0) -> void:
+	last_kind = kind
+	count[kind] = count.get(kind, 0) + 1
 	var st := _stream(kind)
 	var best: AudioStreamPlayer = null
 	for p in players:
@@ -128,6 +136,6 @@ func play(kind: String) -> void:
 				far = p.get_playback_position()
 				best = p
 	best.stream = st
-	best.volume_db = GAIN.get(kind, -5.0)
-	best.pitch_scale = 1.0 if kind in NOPITCH else (randf_range(0.9, 1.1) if kind.begins_with("step") else randf_range(0.93, 1.07))
+	best.volume_db = GAIN.get(kind, -5.0) + db
+	best.pitch_scale = 1.0 if kind in NOPITCH else (randf_range(0.9, 1.1) if kind.begins_with("step") or kind.begins_with("hoof") else randf_range(0.93, 1.07))
 	best.play()

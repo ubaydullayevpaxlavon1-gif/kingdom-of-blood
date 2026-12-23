@@ -81,12 +81,11 @@ func _ready() -> void:
 	smoke.z_index = 5
 	add_child(smoke)
 	crackle = AudioStreamPlayer2D.new()
-	var st: AudioStreamWAV = load("res://assets/audio/sfx/fire_loop.wav")
-	st.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	st.loop_end = st.get_length() * st.mix_rate
+	var st: AudioStreamOggVorbis = load("res://assets/audio/sfx/fire_loop.ogg")
+	st.loop = true
 	crackle.stream = st
 	crackle.bus = "Sfx"
-	crackle.volume_db = -6.0
+	crackle.volume_db = 0.0
 	crackle.max_distance = 220.0
 	crackle.attenuation = 1.6
 	add_child(crackle)

@@ -201,7 +201,13 @@ func _physics_process(dt: float) -> void:
 	view = view_for(velocity, view)
 	anim = "gallop" if v > 110.0 else ("walk" if v > 4.0 else "idle")
 	var fps := 14.0 if anim == "gallop" else (9.0 * clampf(v / 40.0, 0.6, 1.6) if anim == "walk" else 3.0)
+	var f0 := fr
 	fr += dt * fps
+	# her hooves are heard as she comes, louder the nearer she is
+	if anim != "idle" and pl and visible and floorf(f0 / 3.0) != floorf(fr / 3.0):
+		var far: float = pl.global_position.distance_to(global_position)
+		if far < 420.0:
+			Sfx.play("hoof_grass" if anim == "gallop" else "hoof_dirt", -4.0 - far / 420.0 * 20.0)
 	# the odd snort when Kael is near
 	snort_t -= dt
 	if snort_t <= 0.0:

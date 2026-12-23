@@ -736,7 +736,17 @@ func _slash_fx() -> void:
 	var tint := Color(0.86, 0.84, 0.82) if combo < 2 and not heavy else Color(0.95, 0.22, 0.18)
 	main.pfx(id, global_position, {"flip": face.x < 0.0, "speed": 1.25, "tint": tint})
 
+## The sound of the ground underfoot; rain turns earth to mud and stone slick.
 func _step_kind() -> String:
+	var k := _ground_kind()
+	if main and main.ground_wet > 0.4 and not main.inside and not main.mine:
+		if k in ["step_grass", "step_dirt"]:
+			return "step_mud"
+		if k in ["step_stone", "step_wood"]:
+			return "step_wet"
+	return k
+
+func _ground_kind() -> String:
 	if main == null:
 		return "step"
 	if swimming:
@@ -1495,7 +1505,6 @@ var whistle_t := 0.0
 var sprinting := false
 var hop_on := true
 var hop_from := Vector2.ZERO
-var gallop_snd: AudioStreamPlayer
 const MOUNT_LEN := 0.55
 const MOUNT_R := 40.0
 const REACH_R := 110.0      # E within this: Kael goes to her himself, then climbs up
@@ -1578,8 +1587,6 @@ func dismount(quiet := false) -> void:
 	hop_on = false
 	hop_t = MOUNT_LEN * 0.8
 	velocity = Vector2.ZERO
-	if gallop_snd:
-		gallop_snd.stop()
 	Sfx.play("equip")
 
 func _dis_side() -> Vector2:
@@ -1597,8 +1604,6 @@ func _finish_dismount() -> void:
 		h.global_position = global_position
 		h.fs = ride_side
 		h.stay_t = 25.0
-	if gallop_snd:
-		gallop_snd.stop()
 	global_position += _dis_side()
 	velocity = Vector2.ZERO
 	pz_sq = 0.86             # land on bent knees
@@ -1606,23 +1611,17 @@ func _finish_dismount() -> void:
 		main.dust(global_position, 6)
 	Sfx.play("step_dirt")
 
-func _gallop_snd(on: bool, k: float) -> void:
-	if gallop_snd == null:
-		gallop_snd = AudioStreamPlayer.new()
-		var st: AudioStreamWAV = load("res://assets/audio/sfx/gallop_loop.wav")
-		st = st.duplicate()
-		st.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		st.loop_end = int(st.data.size() / 2)
-		gallop_snd.stream = st
-		gallop_snd.bus = "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"
-		add_child(gallop_snd)
-	if on:
-		gallop_snd.volume_db = linear_to_db(clampf(k, 0.05, 1.0)) - 6.0
-		gallop_snd.pitch_scale = 0.85 + 0.3 * k
-		if not gallop_snd.playing:
-			gallop_snd.play()
-	elif gallop_snd.playing:
-		gallop_snd.stop()
+## Hoofbeats fall on the animation: walk = four even beats, trot = two, gallop = ba-da-dum and a breath.
+const HOOF := {"step_grass": "hoof_grass", "step_dirt": "hoof_dirt", "step_stone": "hoof_stone", "step_wood": "hoof_stone",
+	"step_snow": "hoof_snow", "step_sand": "hoof_sand", "step_water": "hoof_water", "step_mud": "hoof_wet", "step_wet": "hoof_stone"}
+const BEATS := {"walk": [0.0, 1.5, 3.0, 4.5], "trot": [0.0, 3.0], "gallop": [0.0, 1.1, 2.3]}
+
+func _hoofbeats(p0: float, p1: float, gait: String) -> void:
+	for b: float in BEATS[gait]:
+		if floorf((p1 - b) / 6.0) != floorf((p0 - b) / 6.0):
+			var db := -4.0 if gait == "walk" else (-1.5 if gait == "trot" else (1.0 if b == 2.3 else -1.0))
+			Sfx.play(HOOF.get(_step_kind(), "hoof_grass"), db)
+			return
 
 func _ride(dt: float, inp: Vector2, hud: Node) -> void:
 	if swimming or main.inside or main.mine:
@@ -1656,10 +1655,10 @@ func _ride(dt: float, inp: Vector2, hud: Node) -> void:
 	moving = v > 6.0
 	ride_view = preload("res://scripts/horse.gd").view_for(velocity, ride_view)
 	ride_anim = "gallop" if v > 165.0 else ("walk" if v > 6.0 else "idle")
+	var rp0 := ride_ph
 	ride_ph += dt * (14.0 if ride_anim == "gallop" else (8.0 * clampf(v / 90.0, 0.7, 1.6) if ride_anim == "walk" else 3.0))
-	_gallop_snd(ride_anim == "gallop" or (ride_anim == "walk" and v > 90.0), clampf(v / 250.0, 0.2, 1.0))
-	if ride_anim == "walk" and v <= 90.0 and int(ride_ph) != int(ride_ph - dt * 8.0) and int(ride_ph) % 2 == 0:
-		Sfx.play("hoof")
+	if ride_anim != "idle":
+		_hoofbeats(rp0, ride_ph, "gallop" if ride_anim == "gallop" else ("trot" if v > 90.0 else "walk"))
 	if ride_anim == "gallop" and int(ride_ph) % 2 == 0:
 		main.dust(global_position + Vector2(-ride_side * 12.0, 1), 1)
 	move_and_slide()

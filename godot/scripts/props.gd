@@ -755,20 +755,19 @@ func _kb_pulse() -> float:
 			return 0.65 + 0.35 * sin(t * 1.4 + seed_v % 11)
 	return 1.0
 
-static var fire_st: AudioStreamWAV
+static var fire_st: AudioStreamOggVorbis
 
 ## A burning fire you can hear as you walk up to it (positional, fades with distance).
 func _crackle(at: Vector2, db: float, dist: float) -> void:
-	if fire_st == null and ResourceLoader.exists("res://assets/audio/sfx/fire_loop.wav"):
-		fire_st = load("res://assets/audio/sfx/fire_loop.wav")
-		fire_st.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		fire_st.loop_end = int(fire_st.get_length() * fire_st.mix_rate)
+	if fire_st == null and ResourceLoader.exists("res://assets/audio/sfx/fire_loop.ogg"):
+		fire_st = load("res://assets/audio/sfx/fire_loop.ogg")
+		fire_st.loop = true
 	if fire_st == null:
 		return
 	var a := AudioStreamPlayer2D.new()
 	a.stream = fire_st
 	a.bus = "Sfx"
-	a.volume_db = db
+	a.volume_db = db + 6.0
 	a.max_distance = dist
 	a.attenuation = 1.6
 	a.position = at

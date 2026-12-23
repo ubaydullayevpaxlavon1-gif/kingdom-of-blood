@@ -3542,6 +3542,8 @@ const WX_LEVEL := {"clear": 0.0, "cloudy": 0.0, "light": 0.35, "heavy": 0.8, "st
 const WX_CLOUD := {"clear": 0.0, "cloudy": 0.45, "light": 0.6, "heavy": 0.85, "storm": 1.0}
 const WX_TIME := {"clear": [150.0, 420.0], "cloudy": [90.0, 240.0], "light": [80.0, 220.0], "heavy": [60.0, 160.0], "storm": [45.0, 110.0]}
 var wx_state := "clear"
+var wx_precip := "rain"    # what falls here now: rain, snow, dust, ash or ""
+var ground_wet := 0.0      # soaks while it rains, dries in about a minute (footsteps listen to it)
 var wx_t := 0.0
 var wx_k := 0.0        # precipitation now (0..1), eases toward the state's level
 var wx_cloud := 0.0    # overcast now
@@ -3589,6 +3591,8 @@ func _wx_update(dt: float) -> void:
 			amb["snow"] = maxf(amb.get("snow", 0.0), 0.3 * sea.y)   # and a few flakes drift down even on calm days
 		amb["redleaves"] = maxf(amb.get("redleaves", 0.0), 0.55 * sea.x)
 		amb["petals"] = maxf(amb.get("petals", 0.0), 0.4 * sea.z)
+	wx_precip = precip
+	ground_wet = move_toward(ground_wet, 1.0 if precip == "rain" and wx_k > 0.3 else 0.0, dt / (12.0 if precip == "rain" and wx_k > 0.3 else 60.0))
 	for k in weather:
 		if k == "flies":
 			continue
