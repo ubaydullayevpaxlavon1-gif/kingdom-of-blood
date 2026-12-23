@@ -90,6 +90,7 @@ func W() -> Dictionary:
 ## rar: 0 common, 1 uncommon, 2 rare, 3 legendary
 const ITEMS := {
 	"herb": {"name": "Mossy Herb", "cat": "item", "rar": 0, "use": "heal", "v": 35, "price": 60, "desc": "Bitter grey leaves that close small wounds. Restores 35 HP."},
+	"fish": {"name": "Silver Herring", "cat": "item", "rar": 0, "use": "heal", "v": 28, "price": 40, "desc": "It jumped aboard on its own. Restores 28 HP."},
 	"bread": {"name": "Black Bread", "cat": "item", "rar": 0, "use": "heal", "v": 20, "price": 30, "desc": "Hard as a whetstone, but it is food. Restores 20 HP."},
 	"ember": {"name": "Ember of Wrath", "cat": "item", "rar": 1, "use": "buff_dmg", "v": 60, "price": 260, "desc": "A coal that never cools. Clench it: +25% damage for 60 seconds."},
 	"stoneskin": {"name": "Stoneskin Draught", "cat": "item", "rar": 1, "use": "buff_def", "v": 60, "price": 260, "desc": "Grey and gritty. You take 30% less damage for 60 seconds."},

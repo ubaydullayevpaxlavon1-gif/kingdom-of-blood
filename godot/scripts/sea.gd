@@ -33,6 +33,7 @@ var flot_t := 6.0
 var birds: Array = []
 var gull_t := 5.0
 var fx: Node2D
+var life: Node2D                 # fish, sharks, whales, pirates (scripts/sea_life.gd)
 var grounds: Array = []
 
 # ------------------------------------------------------------------ data
@@ -189,6 +190,10 @@ func place() -> void:
 	fx.z_index = 22
 	fx.draw.connect(_draw_fx)
 	add_child(fx)
+	life = preload("res://scripts/sea_life.gd").new()
+	life.sea = self
+	life.main = main
+	add_child(life)
 	for z in J.ports:
 		_harbour(z, J.ports[z])
 	_isle()
@@ -368,10 +373,10 @@ func _flotsam(dt: float) -> void:
 	for f in flot:
 		f.l -= dt
 		f.p += Vector2(sin(t * 0.4 + f.r), cos(t * 0.3 + f.r)) * 3.0 * dt
-		if s and s.hull_dist(f.p) < 14.0:
+		if s and s.hull_dist(f.p) < 14.0 and f.get("w", 0.0) < t:
 			f.l = -1.0
 			Sfx.play("chest")
-			var amt := 60 + int(f.r * 40.0) % 160
+			var amt: int = f.get("g", 60 + int(f.r * 40.0) % 160)
 			Game.gold += amt
 			main.popup(f.p + Vector2(0, -20), "+%d SOULS" % amt, false, Color("d8eef8"))
 			if int(f.r * 100.0) % 3 == 0:

@@ -19,3 +19,18 @@ save('ship_bell', x, .6)
 t = np.arange(int(R*1.5))/R; f = 90+40*np.sin(t*3)+lp(rg.normal(size=len(t)), .002)*900; ph = np.cumsum(f)/R; x = np.where((ph % 1) < .12, 1, 0)*rg.uniform(.6, 1, len(t)); x = lp(x-x.mean(), .35)*np.sin(np.pi*t/1.5)**1.5; save('ship_creak', x, .4)
 t = np.arange(int(R*.9))/R; x = lp(rg.normal(size=len(t)), .12)*np.exp(-6*t)*(1+np.sin(t*70)*.6)+np.sin(2*np.pi*70*t)*np.exp(-14*t)*.4; save('sail', x, .7)
 t = np.arange(int(R*3.4))/R; x = sum(a*np.sin(2*np.pi*f*t+.6*np.sin(2*np.pi*5*t))*np.minimum(1, t/(.05+i*.12))*np.exp(-1.1*t) for i, (f, a) in enumerate(((220, 1), (329.6, .8), (440, .7), (659.3, .6), (987.8, .4), (1318, .25)))); save('moonstone', x, .7)
+# --- the living sea: cannon, water, whales, dolphins, splintering oak, the thing below
+t = np.arange(int(R*1.7))/R; n = rg.normal(size=len(t))
+x = lp(n, .45)*np.exp(-34*t)*1.6+lp(n, .06)*np.exp(-4.2*t)*4.5+np.sin(2*np.pi*(52*t+22*(1-np.exp(-16*t))))*np.exp(-5*t)*1.3; x = np.tanh(x*1.5); save('cannon', x, .85)
+t = np.arange(int(R*1.1))/R; n = rg.normal(size=len(t)); x = (n-lp(n, .3))*.5*np.exp(-5*t)*np.minimum(1, t/.02)+lp(n, .10)*2.2*np.exp(-7*t)+sum(np.sin(2*np.pi*(f*(u:=np.clip(t-s, 0, None))+900*u*u))*np.exp(-26*u)*(t > s)*.25 for s, f in ((.2, 420), (.31, 560), (.42, 380), (.5, 640), (.63, 500))); save('splash', x, .6)
+t = np.arange(int(R*4.2))/R; f = 150+70*np.sin(2*np.pi*.23*t-.6)+60*np.exp(-((t-2.6)/.5)**2)+5*np.sin(2*np.pi*5*t); ph = 2*np.pi*np.cumsum(f)/R; x = (np.sin(ph)+.45*np.sin(2*ph)+.2*np.sin(3*ph))*np.sin(np.pi*t/4.2)**.8
+for d_, g in ((.31, .45), (.53, .32), (.87, .22)): d = int(d_*R); y = x.copy(); y[d:] += g*x[:-d]; x = y
+save('whale', x, .55)
+t = np.arange(int(R*.9))/R; x = np.zeros_like(t)
+for s, l, a, b in ((0, .16, 5200, 7600), (.2, .12, 6400, 5000), (.36, .22, 4600, 8000)): q = (t >= s) & (t < s+l); u = (t[q]-s)/l; x[q] += np.sin(2*np.pi*np.cumsum(a+(b-a)*u+300*np.sin(u*30))/R)*np.sin(np.pi*u)
+for k in range(14): i = int((.62+k*.017)*R); x[i:i+40] += np.hanning(40)*rg.uniform(-1, 1, 40)*1.4
+save('dolphin', x, .28)
+t = np.arange(int(R*.8))/R; n = rg.normal(size=len(t)); x = np.zeros_like(t)
+for s in (0, .05, .09, .16, .24, .33): u = np.clip(t-s, 0, None); x += (t > s)*(lp(n, .5)*np.exp(-60*u)+np.sin(2*np.pi*rg.uniform(160, 420)*u)*np.exp(-30*u)*.8)*rg.uniform(.5, 1)
+save('splinter', x, .7)
+t = np.arange(int(R*3.2))/R; f = 46+16*np.sin(t*2.2)+lp(rg.normal(size=len(t)), .004)*260; ph = 2*np.pi*np.cumsum(f)/R; x = np.tanh((np.sin(ph)+.7*np.sin(1.51*ph)+.5*np.sin(2.03*ph)+lp(rg.normal(size=len(t)), .08)*2)*1.8)*np.sin(np.pi*t/3.2)**.7; save('kraken', x, .8)

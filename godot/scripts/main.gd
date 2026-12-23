@@ -3213,7 +3213,7 @@ func _process(dt: float) -> void:
 		zm = vw[0]
 		look = look.lerp(vw[1], minf(1.0, dt * 4.0))
 	elif player.sailing:
-		zm = player.sailing.SPEC[player.sailing.kind][4]
+		zm = player.sailing.SPEC[player.sailing.kind][4] * (0.82 if ocean.life.fighting() else 1.0)      # more sea in sight when it comes to blows
 		want_look = player.sailing.vel * Vector2(0.42, 0.40) + Vector2(0, -26)
 		look = look.lerp(want_look, minf(1.0, dt * 1.4))
 	if absf(cam.zoom.x - zm) > 0.001:

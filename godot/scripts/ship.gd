@@ -32,6 +32,19 @@ var trail_d := 0.0
 var creak_t := 4.0
 var bump_t := 0.0
 var lamp: PointLight2D
+# --- she can fight (scripts/sea_life.gd): hull, guns, and for pirates a will of her own
+var hp := 320.0
+var mhp := 320.0
+var pirate := false
+var mul := 1.0                 # how much of her class's speed she makes
+var rel := [0.0, 0.0]          # reloading: port, starboard
+var calm := 99.0               # seconds since she was last hit
+var hurt_k := 0.0
+var aggro := false             # these four are what the HUD's boss bar reads
+var dead := false
+var enraged := false
+var sink_t := 0.0
+var ai := {}
 var len_ := 200.0
 var beam_ := 60.0
 
@@ -49,6 +62,9 @@ func _ready() -> void:
 		S = JSON.parse_string(FileAccess.get_file_as_string(A + "ships.json"))
 	add_to_group("ship")
 	len_ = float(S[kind].len); beam_ = float(S[kind].beam)
+	if not pirate:
+		mhp = 320.0 if kind == "carrack" else 150.0
+		hp = mhp
 	wake = Node2D.new()
 	wake.z_index = -6
 	wake.draw.connect(_draw_wake)
@@ -92,7 +108,7 @@ func _pose() -> void:
 	var o := Vector2(-int(I.ox), -int(I.oy) + bob)
 	hull.region_rect = r; rig.region_rect = r; shade.region_rect = r
 	hull.position = o; rig.position = o; shade.position = o + Vector2(7, 9)
-	var want := ("trader_set" if trader else kind + "_set") if sails else kind + "_furl"
+	var want := ("trader_set" if trader else (("pirate_set" if kind == "carrack" else "cutter_set") if pirate else kind + "_set")) if sails else kind + "_furl"
 	if rig.texture != tex(want):
 		rig.texture = tex(want)
 	crew.position = (local(-0.33 * len_, 0, 37.0) if kind == "carrack" else local(-0.27 * len_, 0, 8.0)) + Vector2(0, bob)
@@ -135,7 +151,7 @@ func steer(dt: float, inp: Vector2, sprint: bool) -> void:
 		var da := wrapf(inp.angle() - head, -PI, PI)
 		var rate: float = Q[2] * (0.5 + 0.5 * clampf(spd / 90.0, 0.0, 1.0)) * (0.8 if full else 1.0)
 		head = wrapf(head + clampf(da, -rate * dt, rate * dt), -PI, PI)
-		want = (Q[1] if full else Q[0]) * clampf(0.35 + 0.65 * cos(da), 0.12, 1.0) * clampf(inp.length(), 0.4, 1.0)
+		want = mul * (Q[1] if full else Q[0]) * clampf(0.35 + 0.65 * cos(da), 0.12, 1.0) * clampf(inp.length(), 0.4, 1.0)
 	spd = move_toward(spd, want, (Q[3] if want > spd else Q[3] * 0.62) * dt)
 	vel = fwd() * spd
 	var was := global_position
@@ -158,12 +174,16 @@ func _keep_off(dt: float, was: Vector2) -> void:
 				push += (global_position - q).normalized() * 0.6 - s * b * 0.7
 				nose = nose or a > 0.3
 	for o in get_tree().get_nodes_in_group("ship"):
-		if o == self or o.global_position.distance_squared_to(global_position) > 90000.0:
+		if o == self or o.dead or o.global_position.distance_squared_to(global_position) > 90000.0:
 			continue
 		for a in [-0.4, 0.0, 0.45]:
 			var q: Vector2 = global_position + f * len_ * a
 			if o.hull_dist(q) < beam_ * 0.42:
 				push += (global_position - o.global_position).normalized()
+				if a > 0.3 and spd > 150.0 and bump_t <= 0.0 and (pirate != o.pirate) and not o.trader:
+					# rammed: the bow bites deep, and costs her something too
+					o.hurt(spd * 0.20, q)
+					hurt(spd * 0.05, q)
 				nose = nose or a > 0.3
 	if push == Vector2.ZERO:
 		return
@@ -178,8 +198,40 @@ func _keep_off(dt: float, was: Vector2) -> void:
 		global_position = was + push.limit_length(1.0) * 40.0 * dt
 		spd = minf(spd, 20.0)
 
+const GUNS := {"carrack": [-52.0, -26.0, 0.0, 26.0, 50.0], "sloop": [-12.0, 12.0]}
+## Where the guns of one side stand (-1 port, 1 starboard), on the water and on the screen.
+func muzzle(i: int, side: float) -> Array:
+	var f: float = GUNS[kind][i]
+	var s := Vector2(-sin(head), cos(head))
+	return [global_position + fwd() * f + s * side * beam_ * 0.42, global_position + local(f, side * beam_ * 0.44, 11.0 if kind == "carrack" else 7.0)]
+
+func reload_time() -> float:
+	return 2.5 if kind == "carrack" else 1.7
+
+func hurt(d: float, at: Vector2) -> void:
+	if dead:
+		return
+	hp -= d
+	calm = 0.0
+	hurt_k = 1.0
+	Sfx.play("splinter")
+	for i in 12:
+		main._part(at + Vector2(randf_range(-6, 6), randf_range(-16, 0)), Vector2(randf_range(-80, 80), randf_range(-130, -30)), randf_range(0.4, 0.9), [Color("8a5a36"), Color("c08c52"), Color("4a2e20")][i % 3], 2 if i % 3 == 0 else 1, 260.0)
+	if helm:
+		main.shake(4.0 + d * 0.15)
+		main.hurt_flash()
+	if hp <= 0.0:
+		hp = 0.0
+		main.ocean.life.lost(self)
+
 func _process(dt: float) -> void:
 	t += dt
+	calm += dt
+	hurt_k = maxf(0.0, hurt_k - dt * 5.0)
+	rel[0] = maxf(0.0, rel[0] - dt)
+	rel[1] = maxf(0.0, rel[1] - dt)
+	if not pirate and hp < mhp and (calm > 9.0 or not helm and not trader):
+		hp = minf(mhp, hp + mhp * (0.04 if helm else 0.2) * dt)       # the crew caulks and hammers
 	var pl: Node2D = main.player if main else null
 	if pl == null:
 		return
@@ -190,6 +242,29 @@ func _process(dt: float) -> void:
 		trail.clear()
 		return
 	_pose()
+	var low := 1.0 - clampf(hp / mhp, 0.0, 1.0)
+	var c := Color(1, 1, 1).lerp(Color(0.80, 0.72, 0.78), 1.0 if pirate else 0.0).lerp(Color(0.55, 0.45, 0.42), low * 0.5).lerp(Color(2.2, 1.7, 1.5), hurt_k * 0.6)
+	if dead:
+		# going down: the sea takes her colour, then her
+		sink_t += dt
+		var k := clampf(sink_t / 4.2, 0.0, 1.0)
+		c = c.lerp(Color(0.10, 0.26, 0.36), minf(1.0, k * 1.5))
+		c.a = 1.0 - smoothstep(0.55, 1.0, k)
+		for l in [hull, rig]:
+			l.position.y += k * 22.0
+			l.position.x += sin(sink_t * 9.0) * (1.0 - k)
+		shade.modulate.a = 0.42 * (1.0 - k)
+		hull.z_index = -4 if k > 0.3 else 0
+		rig.z_index = -4 if k > 0.6 else 0
+		if randf() < dt * 30.0:
+			main._part(global_position + fwd() * randf_range(-0.5, 0.5) * len_ + Vector2(0, randf_range(-18, 12)), Vector2(randf_range(-10, 10), randf_range(-40, -8)), randf_range(0.5, 1.1), Color(0.86, 0.95, 1.0, 0.8), 2, -10.0)
+	elif low > 0.45 and randf() < dt * 22.0 * low:
+		var sp := global_position + local(randf_range(-40, 30) * len_ / 206.0, randf_range(-8, 8), 22.0)
+		main._part(sp, Vector2(randf_range(-8, 14), randf_range(-46, -22)), randf_range(0.7, 1.5), Color(0.10, 0.09, 0.11, 0.6), 3, -16.0, 0.6)
+		if low > 0.65:
+			main._part(sp, Vector2(randf_range(-6, 6), randf_range(-36, -14)), randf_range(0.2, 0.5), Color(1.0, 0.55, 0.18, 0.9), 2, -20.0)
+	hull.modulate = c
+	rig.modulate = c
 	if helm:
 		crew.queue_redraw()
 	if spd > 8.0:

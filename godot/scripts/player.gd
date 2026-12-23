@@ -201,6 +201,10 @@ func _physics_process(dt: float) -> void:
 		if hd and hd.blocking():
 			iv = Vector2.ZERO
 		sailing.steer(dt, iv, Input.is_key_pressed(KEY_SHIFT) or Input.is_action_pressed("dodge") or (TouchUI.active and iv.length() > 0.92))
+		if main.ocean and not (hd and hd.blocking()) and _atk_pressed():
+			main.ocean.life.broadside(get_global_mouse_position())
+		if sailing == null:
+			return
 		global_position = sailing.global_position
 		velocity = Vector2.ZERO
 		face = sailing.fwd()

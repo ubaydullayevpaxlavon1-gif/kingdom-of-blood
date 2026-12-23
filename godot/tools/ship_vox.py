@@ -134,6 +134,11 @@ def rig(L, B, big, set_, style):
             ex, ez = yy/9.0, (v-0.5)*(z1-z0)/11.0
             drop = (ex**2+(ez+0.25)**2 < 0.34) | ((ez > -0.1) & (ez < 1.0) & (np.abs(ex) < 0.5*(1.0-ez)*0.9))
             ring = (ex**2+(ez-0.05)**2 < 1.25) & (ex**2+(ez-0.05)**2 > 0.98)
+            if style['sail'][0] < 64:      # the black sail: skull over crossed bones
+                sk = ((ex/0.78)**2+((ez-0.22)/0.72)**2 < 1) | ((np.abs(ex) < 0.42) & (ez > -0.72) & (ez < -0.2))
+                sk &= ~(((np.abs(ex)-0.34)**2+((ez-0.20))**2) < 0.055) & ~((np.abs(ex) < 0.09) & (np.abs(ez+0.12) < 0.12)) & ~((np.abs(np.abs(ex)-0.17) < 0.045) & (ez < -0.42))
+                bn = ((np.abs(ez+0.80-ex*0.42) < 0.13) | (np.abs(ez+0.80+ex*0.42) < 0.13)) & (np.abs(ex) < 1.35)
+                drop, ring = sk, bn & ~(np.abs(ex) < 0.0)
             col = np.where((drop | ring)[..., None], np.array(style['emb'], float), col)
         for dx in (0, 0.7):
             q = np.round(np.stack([xx+dx, yy, zz], -1)).astype(int).reshape(-1, 3)+r.o
