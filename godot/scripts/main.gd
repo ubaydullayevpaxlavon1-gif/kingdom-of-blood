@@ -221,6 +221,10 @@ func _ready() -> void:
 		var tg = preload("res://scripts/tall_grass.gd").new()
 		tg.main = self
 		add_child(tg)
+		tgrass = tg
+	stealth = preload("res://scripts/stealth.gd").new()
+	stealth.main = self
+	add_child(stealth)
 	_make_stain()
 	var cam: Camera2D = player.get_node("Cam")
 	cam.limit_left = int(ocean.OPEN.position.x)
@@ -284,7 +288,7 @@ func _ready() -> void:
 func _inputs() -> void:
 	var keys := {"up": [KEY_W, KEY_UP], "down": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT],
 		"attack": [KEY_J], "dodge": [KEY_SPACE], "interact": [KEY_E], "restart": [KEY_R], "potion": [KEY_Q],
-		"pause": [KEY_ESCAPE], "confirm": [KEY_ENTER], "block": [KEY_K], "map": [KEY_M, KEY_TAB], "lock": [KEY_F], "heavy": [KEY_L], "art": [KEY_C, KEY_U], "blood": [KEY_V, KEY_X], "journal": [KEY_N], "mount": [KEY_H], "whistle": [KEY_G]}
+		"pause": [KEY_ESCAPE], "confirm": [KEY_ENTER], "block": [KEY_K], "map": [KEY_M, KEY_TAB], "lock": [KEY_F], "heavy": [KEY_L], "art": [KEY_C, KEY_U], "blood": [KEY_V, KEY_X], "journal": [KEY_N], "mount": [KEY_H], "whistle": [KEY_G], "crouch": [KEY_Z]}
 	for a in keys:
 		if InputMap.has_action(a):
 			continue
@@ -3226,6 +3230,8 @@ func _process(dt: float) -> void:
 	if absf(cam.zoom.x - zm) > 0.001:
 		var ease_z: bool = mine != null or player.sailing != null or ocean.zoom_t > 0.0
 		cam.zoom = Vector2.ONE * (zm if absf(cam.zoom.x - zm) < 0.004 or not ease_z else lerpf(cam.zoom.x, zm, minf(1.0, dt * 4.5)))
+	if stealth and stealth.zoom != 1.0 and player.sailing == null:
+		cam.zoom = Vector2.ONE * zm * stealth.zoom
 	cam.offset = (Vector2(0, -12) + look + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake_amt).round()
 	if floor_mat:
 		floor_mat.set_shader_parameter("player", player.global_position.floor())
@@ -4022,7 +4028,7 @@ func _souls_update(dt: float) -> void:
 	if fog_boss and not hud.talking:
 		hud.hint("boss", "THE FOG", "A great enemy has sealed the arena. Break its stance with heavy blows, then riposte.")
 	# lock-on
-	if Input.is_action_just_pressed("lock") and not hud.blocking() and not player.dead:
+	if Input.is_action_just_pressed("lock") and not hud.blocking() and not player.dead and not stealth.press():
 		if lock:
 			lock = null
 			Sfx.play("unlock")
@@ -4503,6 +4509,8 @@ func _register_static(c: Node) -> void:
 			l.visible = false
 
 var ops: Node2D               # the outposts (scripts/outposts.gd)
+var tgrass: Node2D
+var stealth: Node2D          # who sees Kael, the hidden blade, executions
 var scat_b := {}
 func _scatter_near(p: Vector2, r: float) -> Array:
 	if scat_b.is_empty():

@@ -7,6 +7,11 @@ var shot_cd := 1.5
 var draw_k := 0.0
 var saw := false
 
+func sight() -> float:
+	return 200.0
+func sneaky() -> bool:
+	return true
+
 func _ready() -> void:
 	super._ready()
 	spawn_t = 0.0
@@ -30,8 +35,22 @@ func _physics_process(dt: float) -> void:
 	if pl == null or pl.dead:
 		return
 	var d: Vector2 = pl.global_position - foot
-	fs = 1.0 if d.x >= 0.0 else -1.0
-	aggro = d.length() < 215.0
+	var was := aggro
+	if aggro:
+		look_a = d.angle()
+		_lose(dt, pl, d.length())
+		if d.length() > 260.0: aggro = false
+	else:
+		look_to += dt * 0.55 * strafe           # the watchman's eyes sweep the yard
+		if invest_t > 0.0:
+			invest_t -= dt
+			look_to = (last_pos - foot).angle()
+		look_a = lerp_angle(look_a, look_to, minf(1.0, dt * 4.0))
+		aggro = _sense(dt, pl, d, d.length())
+	if aggro and not was:
+		alert = 0.8
+		_spotted()
+	fs = 1.0 if cos(look_a) >= 0.0 else -1.0
 	# chopping at the foot of the tower shakes him loose
 	var hit: bool = pl.swing > 0.0 and pl.hit_done
 	if hit and not saw and d.length() < 44.0 and Game.weapon != "bow":

@@ -326,6 +326,10 @@ func setup(k: String, pos: Vector2, zone := "forest", lv := 1) -> void:
 	elif kind in GUARDS: arch = "guard"
 	elif kind in BRUTES: arch = "brute"
 	strafe = 1.0 if int(pos.x + pos.y) % 2 == 0 else -1.0
+	look_a = float(absi(int(pos.x * 7.0 + pos.y * 13.0)) % 628) / 100.0
+	look_to = look_a
+	fs = 1.0 if cos(look_a) >= 0.0 else -1.0
+	walk_t = 0.5 + fmod(look_a, 2.0)
 
 func _ready() -> void:
 	add_to_group("enemy")
@@ -397,9 +401,15 @@ func _physics_process(dt: float) -> void:
 	if not aggro and d.length() > 420.0 and not raider:
 		return
 	var dist := d.length()
-	if not aggro and dist < aggro_r and not pl.dead:
+	var spot := dist < aggro_r
+	if sneaky() and pl == ply:
+		if aggro: _lose(dt, ply, dist)
+		else: spot = _sense(dt, ply, d, dist)
+	if aggro: look_a = d.angle(); look_to = look_a
+	if not aggro and spot and not pl.dead and stun <= 0.0:
 		aggro = true
-		alert = 0.6
+		alert = 0.8
+		if sneaky() and pl == ply: _spotted()
 		if is_boss:
 			roar_t = 1.1
 			get_tree().get_first_node_in_group("main").shake(4.0)
@@ -536,6 +546,8 @@ func _physics_process(dt: float) -> void:
 			mv = dn * speed
 			if dist < 60.0 and arch != "brute":
 				mv += dn.orthogonal() * strafe * speed * 0.25
+	elif sneaky():
+		mv = _watch_walk(dt)
 	else:
 		var h := home - global_position
 		if h.length() > 6.0:
@@ -559,6 +571,125 @@ func _physics_process(dt: float) -> void:
 		queue_redraw()
 
 var pose_key := ""
+
+# ------------------------------------------------------------------ eyes and ears (scripts/stealth.gd)
+var seen := 0.0              # how sure he is that somebody is there: 1 = he has Kael
+var seen_hold := 0.0
+var look_a := 0.0            # where he is looking
+var look_to := 0.0
+var last_pos := Vector2.ZERO # where he last saw or heard something
+var invest_t := 0.0          # time left for going to look
+var lost_t := 0.0
+var walk_to := Vector2.INF
+var walk_t := 0.0
+var stuck_t := 0.0
+var exe := {}                # body language forced on him while Kael's blade works
+var hm := false
+var hushed := false         # killed by the hidden blade: he just folds up, no smoke
+
+func sneaky() -> bool:
+	return not is_boss and not raider and not summoned and aggro_r > 20.0 and aggro_r < 400.0
+
+func sight() -> float:
+	return aggro_r * 1.3
+
+func _sense(dt: float, ply: Node2D, d: Vector2, dist: float) -> bool:
+	var S = get_tree().get_first_node_in_group("main").stealth
+	if S == null or not S.on():
+		return dist < aggro_r
+	seen = minf(seen, 0.98)
+	var see := 0.0
+	var R := sight()
+	if dist < R:
+		var ang := absf(angle_difference(look_a, d.angle()))
+		if ang < 1.05: see = 1.0
+		elif ang < 1.8 and dist < R * 0.4: see = 0.4
+		if dist < 15.0 and not ply.crouch: see = maxf(see, 0.8)
+		if S.vis < 0.16 and dist > 24.0: see = 0.0            # nothing there but grass
+		if see > 0.0 and get("foot") == null and not S.los(global_position, ply.global_position): see = 0.0
+	if see > 0.0:
+		var k := 1.0 - dist / R
+		seen += (0.45 + 3.4 * k * k) * see * S.vis * dt
+		seen_hold = 0.6
+		last_pos = ply.global_position
+		if seen > 0.4: invest_t = maxf(invest_t, 4.0)
+	elif dist < S.noise and (S.noise > 60.0 or S.los(global_position, ply.global_position)):
+		# a step, a clank: he turns his head
+		seen = maxf(seen, minf(0.56, seen + dt * 1.5))
+		seen_hold = 0.8
+		last_pos = ply.global_position
+		if seen > 0.3: invest_t = maxf(invest_t, 3.5)
+	else:
+		seen_hold -= dt
+		if seen_hold <= 0.0: seen = maxf(0.0, seen - dt * (0.12 if invest_t > 0.0 else 0.34))
+	if seen > 0.42 and not hm:
+		hm = true
+		Sfx.play("suspect", -4.0)
+	elif seen < 0.1: hm = false
+	if seen >= 1.0:
+		seen = 1.0
+		return true
+	return false
+
+func _spotted() -> void:
+	seen = 1.0
+	lost_t = 0.0
+	invest_t = 0.0
+	var S = get_tree().get_first_node_in_group("main").stealth
+	if S:
+		S.shout(self)
+		if S.hunted == 0: Sfx.play("spotted", -2.0)
+
+## Kael slipped out of sight: a few breaths of hunting blind, then he goes to look where he saw him last.
+func _lose(dt: float, ply: Node2D, dist: float) -> void:
+	var S = get_tree().get_first_node_in_group("main").stealth
+	if S == null or not S.on(): return
+	var sees: bool = dist < 34.0 or (S.vis > 0.16 and (get("foot") != null or S.los(global_position, ply.global_position)))
+	if sees:
+		lost_t = 0.0
+		last_pos = ply.global_position
+		return
+	lost_t += dt
+	if lost_t > 4.0 and wind <= 0.0 and act == "" and dash_t <= 0.0:
+		aggro = false
+		npc_t = null
+		lost_t = 0.0
+		seen = 0.7
+		seen_hold = 1.0
+		invest_t = 7.0
+
+## On watch: strolls round his post, stops, looks about; or goes to see what that noise was.
+func _watch_walk(dt: float) -> Vector2:
+	var mv := Vector2.ZERO
+	var to := Vector2.INF
+	if invest_t > 0.0:
+		invest_t -= dt
+		if seen > 0.4 or (last_pos - global_position).length() > 30.0: to = last_pos
+		if seen < 0.4 and invest_t < 1.5: to = Vector2.INF
+	elif walk_to != Vector2.INF: to = walk_to
+	if to != Vector2.INF and to.distance_to(global_position) > 9.0:
+		var dv := to - global_position
+		mv = dv.normalized() * speed * (0.62 if invest_t > 0.0 else 0.36)
+		look_to = dv.angle()
+		if velocity.length() < mv.length() * 0.3: stuck_t += dt
+		else: stuck_t = 0.0
+		if stuck_t > 0.9:
+			stuck_t = 0.0
+			walk_to = Vector2.INF
+			walk_t = 0.6
+			invest_t = minf(invest_t, 1.2)
+			mv = Vector2.ZERO
+	else:
+		if walk_to != Vector2.INF: walk_to = Vector2.INF; walk_t = randf_range(1.4, 3.6)
+		walk_t -= dt
+		if walk_t <= 0.0:
+			walk_t = randf_range(1.6, 3.8)
+			if global_position.distance_to(home) > 60.0: walk_to = home
+			elif randf() < 0.5: walk_to = home + Vector2.from_angle(randf() * TAU) * randf_range(14.0, 46.0) * Vector2(1, 0.75)
+			else: look_to = look_a + randf_range(1.2, 2.8) * (1.0 if randf() < 0.5 else -1.0)
+	look_a = lerp_angle(look_a, look_to, minf(1.0, dt * (6.0 if invest_t > 0.0 else 3.0)))
+	if absf(cos(look_a)) > 0.12: fs = 1.0 if cos(look_a) > 0.0 else -1.0
+	return mv
 
 ## Mobs are not only after Kael: townsfolk and knights close by are prey too. Whoever is nearest
 ## draws them (Kael wins ties); bosses and casters keep their eyes on the hero.
@@ -1093,6 +1224,7 @@ func take_hit(d: float, dir: Vector2, crit := false, pz := 1.0, dot := false) ->
 	flash = 0.1
 	if not dot:
 		hit_t = 0.24
+	if not aggro and not npc_kill and hp > 0.0 and sneaky(): _spotted()
 	aggro = true
 	if not dot:
 		kb = dir * (40.0 if is_boss else 140.0 * (1.0 + pz * 0.25))
@@ -1122,13 +1254,14 @@ func take_hit(d: float, dir: Vector2, crit := false, pz := 1.0, dot := false) ->
 	var main := get_tree().get_first_node_in_group("main")
 	main.blood(global_position + Vector2(0, -10 if not is_boss else -24), 5 if not is_boss else 8)
 	var hy := -minf(height() * 0.5, 30.0)
-	if crit:
+	if hushed and not crit: pass
+	elif crit:
 		main.pfx("impacts/crit-hit", global_position + Vector2(0, hy), {"flip": dir.x < 0.0, "tint": Color(0.95, 0.18, 0.15)})
 	elif pz >= 2.5:
 		main.pfx("impacts/blunt-hit", global_position + Vector2(0, hy), {"flip": dir.x < 0.0})
 	else:
 		main.pfx("impacts/hit-spark", global_position + Vector2(0, hy), {"flip": dir.x < 0.0, "tint": Color(1.0, 0.45, 0.3)})
-	if d > 0.0:
+	if d > 0.0 and not (hushed and hp <= 0.0):
 		main.popup(global_position + Vector2(0, -height() - 4), str(int(d)) + ("!" if crit else ""), crit)
 	if crit:
 		Sfx.play("crit")
@@ -1152,6 +1285,7 @@ func take_hit(d: float, dir: Vector2, crit := false, pz := 1.0, dot := false) ->
 		Sfx.play("die")
 		if is_boss:
 			main.pfx("shadow/dark-explosion", global_position, {"z": 22})
+		elif hushed: pass
 		elif kind in ["skel", "ghoul", "wraith", "banshee", "drowned", "witch", "fiend", "imp"]:
 			main.pfx("shadow/shadow-flames", global_position, {"life": 1.0})
 			main.pfx("spawn/poof", global_position)
@@ -1160,6 +1294,7 @@ func take_hit(d: float, dir: Vector2, crit := false, pz := 1.0, dot := false) ->
 		remove_from_group("enemy")
 		col.set_deferred("disabled", true)
 		var by_npc := npc_kill
+		if not by_npc and not is_boss: Game.add_exec(9.0)
 		if not by_npc:
 			Game.kills += 1
 		if not is_boss and not by_npc:
@@ -1292,6 +1427,7 @@ func _draw() -> void:
 	if act == "blink":
 		a *= clampf(absf(act_t - 0.25) / 0.2, 0.0, 1.0)
 	var A := _anim()
+	for ek in exe: A[ek] = exe[ek]
 	if A.has("rot"):
 		rot = float(A["rot"]) * fs
 	var sx := fs
@@ -1357,7 +1493,7 @@ func _draw() -> void:
 		var y := -height() - 5.0
 		draw_rect(Rect2(-8, y, 16, 2), Color(0, 0, 0, 0.7))
 		draw_rect(Rect2(-8, y, 16.0 * hp / mhp, 2), Color("c0202a"))
-	if alert > 0.0 and not is_boss:
+	if alert > 0.0 and not is_boss and not sneaky():
 		var ya := -height() - 10.0 - sin(alert / 0.6 * PI) * 3.0
 		draw_rect(Rect2(-2, ya, 4, 8), Color("1a0808"))
 		draw_rect(Rect2(-1, ya + 1, 2, 4), Color("ff4a3a"))
@@ -1757,6 +1893,8 @@ func _draw8() -> void:
 	var mv: bool = aa8.get("mv", false)
 	if mv:
 		view8 = 1 if absf(v.x) > absf(v.y) * 0.7 else (0 if v.y > 0.0 else 2)
+	elif not aggro and not dead and sneaky():
+		view8 = 1 if absf(cos(look_a)) > 0.62 else (0 if sin(look_a) > 0.0 else 2)
 	if wind > 0.0 or float(aa8.get("sl", 0.0)) > 0.0:
 		view8 = 1
 	var work := 0

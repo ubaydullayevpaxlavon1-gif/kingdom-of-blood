@@ -130,7 +130,16 @@ var dungeons_cleared := {}
 var fury := 0.0
 var chain := 0
 var chain_t := 0.0
+var exec_g := 0.0          # the execution gauge: fills with blows, parries and kills; full, [F] finishes a wounded foe
+func add_exec(v: float) -> void:
+	var was := exec_g
+	exec_g = clampf(exec_g + v, 0.0, 100.0)
+	if was < 100.0 and exec_g >= 100.0:
+		Sfx.play("exec_ready", -3.0)
+		var h := get_tree().get_first_node_in_group("hud")
+		if h: h.hint("finish", "EXECUTION", "The skull beside your health fills with every blow, parry and kill. When it is full, a badly wounded foe is marked with a skull: press F and end him. It heals you, and those who see it falter. The great lords can only be torn open while they reel.")
 func add_fury(v: float) -> void:
+	add_exec(v * 0.55)
 	fury = clampf(fury + v, 0.0, 100.0)
 func add_chain(n: int) -> void:
 	chain += n
@@ -301,6 +310,7 @@ func _ready() -> void:
 	light_tex = gt
 
 func reset() -> void:
+	exec_g = 0.0
 	lv = 1; xp = 0; gold = 20; potions = 3; mhp = 100.0; hp = 100.0; mst = 100.0; st = 100.0
 	tod = 0.70; day = 1; quest = 0; bosses = {}; kills = 0; pending_load = false
 	vig = 1; endu = 1; strn = 1; estus_max = 3; bonfire = ""; lit = {}; stain = {}; deaths = 0; chests = {}; lore_seen = {}; hints = {}; weapons = ["sword"]; weapon = "sword"; shards_bought = 0; mine_best = 0
@@ -439,4 +449,5 @@ func light(color: Color, energy: float, scale: float) -> PointLight2D:
 	l.energy = energy
 	l.texture_scale = scale
 	l.blend_mode = Light2D.BLEND_MODE_ADD
+	l.add_to_group("lamp_l")
 	return l

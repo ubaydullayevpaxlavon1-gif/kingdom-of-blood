@@ -682,6 +682,8 @@ func _physics_process(dt: float) -> void:
 		h = aim if call_t <= 0.0 else mainn.player.global_position - global_position
 	elif h.length() < 9.0 and aggro:
 		h = mainn.player.global_position - global_position
+	elif h.length() < 9.0 and sneaky():
+		h = Vector2.from_angle(look_a) * 10.0
 	if h.length() > 1.0 and not dead and act != "sweep":
 		fa = lerp_angle(fa, h.angle(), minf(1.0, dt * 11.0))
 	queue_redraw()

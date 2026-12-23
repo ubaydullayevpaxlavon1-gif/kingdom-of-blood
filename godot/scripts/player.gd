@@ -83,6 +83,8 @@ var turn_t := 0.0           # turning on the spot through the front
 var twirl_t := 0.0          # a flourish of the blade after the finisher
 var crouch_t := 0.0         # reaching down to open / take something
 var spin_dir := 1.0
+var crouch := false         # stealth: down low, slow and quiet (scripts/stealth.gd)
+var exec := {}              # a silent kill or an execution being carried out (see _exec_update)
 # ---- afflictions from the foes' signature moves
 var slow_t := 0.0          # webbed / chilled: legs drag
 var slow_k := 1.0
@@ -231,6 +233,16 @@ func _physics_process(dt: float) -> void:
 		if hop_t > 0.0:
 			_hop_update(dt)
 		return
+	if not exec.is_empty():
+		_exec_update(dt)
+		_pose(dt)
+		queue_redraw()
+		return
+	if Input.is_action_just_pressed("crouch") and not (hud and hud.blocking()) and not swimming and main and main.stealth.on():
+		crouch = not crouch
+		pz_sqv += -2.0 if crouch else 1.5
+		Sfx.play("equip", -14.0)
+	if crouch and (swimming or hurt_t > 0.2 or knock_t > 0.0 or drink > 0.7 or heavy and swing > 0.0): crouch = false
 	if whistle_t > 0.0:
 		inp = Vector2.ZERO
 	if approach_t > 0.0:
@@ -276,6 +288,8 @@ func _physics_process(dt: float) -> void:
 		if swimming:
 			sp = SPEED * (0.5 if water == 1 else 0.42)
 		# Shift while moving: run (burns stamina)
+		if crouch and Input.is_key_pressed(KEY_SHIFT) and inp.length() > 0.1: crouch = false      # up and running
+		if crouch: sp *= 0.55
 		sprinting = Input.is_key_pressed(KEY_SHIFT) and not swimming and swing <= 0.0 and inp.length() > 0.1 and not locked and Game.st > 2.0 and drink <= 0.0
 		if sprinting:
 			sp *= 1.55
@@ -331,7 +345,9 @@ func _physics_process(dt: float) -> void:
 				dodge_dir = inp.normalized() if inp.length() > 0.1 else face
 				swing = 0.0
 				Sfx.play("dodge")
-				if main: main.dust(global_position, 6)
+				if main:
+					main.dust(global_position, 6)
+					main.stealth.make_noise(62.0)
 			elif (Input.is_action_just_pressed("heavy") or (_atk_pressed() and Input.is_key_pressed(KEY_SHIFT))) and swing <= 0.0 and Game.st >= 20.0:
 				heavy = true
 				shot_done = false
@@ -389,10 +405,10 @@ func _physics_process(dt: float) -> void:
 		if floor(p0 / PI) != floor(ph / PI):
 			step_i += 1
 			var sk := _step_kind()
-			Sfx.play(sk)
+			Sfx.play(sk, -11.0 if crouch else 0.0)
 			if sk == "step_snow" or sk == "step_sand":
 				_footprint(sk == "step_snow")
-			if main and not swimming:
+			if main and not swimming and not crouch:
 				if sprinting:
 					main.dust(global_position - velocity.normalized() * 4.0 + Vector2(0, 1), 3)
 				elif step_i % 2 == 0:
@@ -487,6 +503,9 @@ func _pose(dt: float) -> void:
 			var k := 1.0 - dodge / 0.26
 			tsq = 0.86 if k < 0.14 else (0.9 if k > 0.8 else 0.97)
 			tln = clampf(dodge_dir.x, -1.0, 1.0) * (4.5 if k < 0.8 else -1.5)   # driving forward, then braking back
+	if crouch and phase in ["", "run"]:
+		tsq = 0.86 + (0.012 * sin(t * 2.3) if phase == "" else 0.02 * absf(cos(ph)))
+		tln = fs * 1.6 if phase == "" else clampf(velocity.x / SPEED, -1.0, 1.0) * 4.0 + fs * 0.8
 	if dead:
 		tsq = 1.0; tln = 0.0; toff = Vector2.ZERO
 	# ---- one-shot accents on state changes
@@ -638,6 +657,11 @@ func _act_pose(anim: String, pr: float) -> Dictionary:
 			return {"swa": [100.0, 96.0, 80.0][v], "hoff": Vector2(0, 2)} if isw else {}
 		"kneel":
 			return {}
+	if crouch and parry_ok <= 0.0 and parry_anim <= 0.0 and riposte_fx <= 0.25 and not Input.is_action_pressed("block"):
+		# stalking: knees bent, head down, the blade held low and back so that it catches no light
+		var C := {"dy": 2.0} if moving else {"fi": 8, "dy": 2.0}
+		if isw: C.merge({"swa": [150.0, 165.0, 40.0][v], "hoff": Vector2(-1, 2), "L": 13})
+		return C
 	if not isw:
 		return {}
 	# ---- states outside the strike
@@ -1044,6 +1068,7 @@ func _strike() -> void:
 	var reach: float = (34.0 if heavy else (32.0 if combo == 2 else 26.0)) * float(Wp.reach)
 	var any := false
 	var rip := false
+	if main and main.stealth: main.stealth.make_noise(110.0 if heavy else 70.0)
 	if heavy:
 		Sfx.play("heavy")
 		if main: main.dust(global_position + face * 18.0, 8)
@@ -1319,7 +1344,7 @@ func _bark(id: String, chance: float) -> void:
 		hd.subtitle("Kael", txt, 2.6)
 
 func take_hit(d: float, from: Vector2, attacker: Node = null, unblockable := false) -> void:
-	if dead or sailing:
+	if dead or sailing or not exec.is_empty():
 		return
 	if dodge > 0.0 and (0.26 - dodge) < 0.17 and perfect_cd <= 0.0 and attacker != null:
 		# rolled through the blow at the last instant: time slows, the attacker is left open
@@ -1398,6 +1423,7 @@ func take_hit(d: float, from: Vector2, attacker: Node = null, unblockable := fal
 
 ## Status from a foe's move: "slow" (webbed), "frost" (chilled), "root", "burn", "poison", "pull".
 func afflict(k: String, dur: float, src: Node2D = null) -> void:
+	if not exec.is_empty(): return
 	if dead or (dodge > 0.0 and k != "drag") or _art_inv():
 		return
 	var label := ""
@@ -1525,6 +1551,12 @@ func can_ride() -> String:
 	return ""
 
 func whistle(hud: Node) -> void:
+	if crouch and main and main.stealth:
+		# down in the grass it is not for the horse: a low whistle, and somebody comes to see
+		Sfx.play("whistle", -9.0)
+		whistle_t = 0.7
+		main.stealth.lure()
+		return
 	var why := can_ride()
 	if why != "":
 		if hud and why != "no": hud.toast(why.to_upper())
@@ -1756,6 +1788,9 @@ func _draw() -> void:
 		return
 	if int(Game.flags.get("prologue", 0)) == 1:
 		_draw_king()
+		return
+	if not exec.is_empty() and not dead:
+		_draw_exec()
 		return
 	var fs := 1.0 if face.x >= 0.0 else -1.0
 	# dodge afterimages
@@ -2020,3 +2055,271 @@ func _draw_king() -> void:
 		var c := Vector2(0, -14)
 		draw_line(c, c + Vector2.from_angle(a) * 20.0, Color(0.85, 0.88, 0.95), 2.0)
 		draw_arc(c, 18.0, a0, a, 10, Color(1, 0.95, 0.8, 0.5 * (1.0 - pr)), 2.0)
+
+
+# ================================================================== the hidden blade and the executions
+# len: how long it takes · hit: the blow lands · kill: the foe is let go · gap: how far from the foe he plants his feet
+const EXEC := {
+	"back": {"len": 1.0, "hit": 0.34, "kill": 0.70, "gap": 9.0},        # a hand over the mouth, the dagger under the ribs
+	"throat": {"len": 0.95, "hit": 0.36, "kill": 0.62, "gap": 8.0},     # pulled back, the blade drawn across
+	"pounce": {"len": 0.95, "hit": 0.30, "kill": 0.62, "gap": 5.0},     # out of the grass at a bound, both go down
+	"knife": {"len": 0.62, "hit": 0.36, "kill": 0.37, "gap": -1.0},     # thrown up at the man in the tower
+	"through": {"len": 1.25, "hit": 0.26, "kill": 0.86, "gap": 13.0},   # run through to the hilt, held, kicked off the blade
+	"whirl": {"len": 1.2, "hit": 0.62, "kill": 0.66, "gap": 15.0},      # a cut to the knees, a full turn, the head-high stroke
+	"sky": {"len": 1.15, "hit": 0.48, "kill": 0.56, "gap": 12.0}}       # up into the air and down with all his weight
+
+func start_exec(e: Node2D, mode: String) -> void:
+	var v := ""
+	if mode == "finish": v = ["through", "whirl", "sky"][randi() % 3] if not e.is_boss else "sky"
+	elif e.get("foot") != null: v = "knife"
+	elif velocity.length() > 90.0: v = "pounce"
+	else: v = ["back", "throat", "back", "pounce"][randi() % 4]
+	begin_exec(e, mode, v)
+
+func begin_exec(e: Node2D, mode: String, v: String) -> void:
+	var d: Vector2 = (e.global_position - global_position).normalized()
+	if d == Vector2.ZERO: d = face
+	if mode == "stealth" and v != "knife":
+		# straight behind him, along the way he is looking
+		d = Vector2.from_angle(e.look_a)
+		if absf(d.x) > 0.35: d = Vector2(signf(d.x), 0.0)
+		else: d = Vector2(0.0, signf(d.y))
+	elif absf(d.x) > 0.4: d = Vector2(signf(d.x), 0.0)
+	var to: Vector2 = global_position
+	if float(EXEC[v].gap) >= 0.0:
+		to = e.global_position - d * (float(EXEC[v].gap) + e.rad * (0.35 if not e.is_boss else 0.9)) + Vector2(0, -1 if mode == "stealth" and d.x != 0.0 else 1) * absf(d.x)
+		to = global_position.lerp(to, main.stealth.ray(global_position, to))
+	exec = {"e": e, "m": mode, "v": v, "t": 0.0, "d": d, "from": global_position, "to": to, "hit": false, "kill": false, "cut": false, "at": e.global_position}
+	face = d
+	swing = 0.0; art_t = 0.0; dodge = 0.0; drink = 0.0; lunge_t = 0.0; approach_t = 0.0; crouch_t = 0.0; riposte_fx = 0.0
+	hurt_t = 0.0
+	heavy = false
+	velocity = Vector2.ZERO
+	sprinting = false
+	moving = false
+	e.exe = {}
+	if mode == "finish":
+		Game.exec_g = 0.0
+		main.slowmo(0.25, 0.45)
+		Sfx.play("heavy_wind")
+	else: Sfx.play("dodge", -10.0)
+
+func _exec_update(dt: float) -> void:
+	var x := exec
+	var E: Dictionary = EXEC[x.v]
+	x.t += dt
+	var tt: float = x.t
+	var ok: bool = is_instance_valid(x.e)
+	var e = x.e if ok else null
+	velocity = Vector2.ZERO
+	var arrive := 0.14 if x.v not in ["pounce", "sky"] else float(E.hit)
+	global_position = (x.from as Vector2).lerp(x.to, ease(clampf(tt / arrive, 0.0, 1.0), 0.45 if arrive < 0.2 else 0.8))
+	if tt < 0.14 and int(tt * 60.0) % 2 == 0: ghosts.append({"p": global_position, "l": 0.22, "fs": 1.0 if face.x >= 0.0 else -1.0})
+	if ok and not x.kill and not e.dead:
+		# the foe is held: no blow, no step until it is over
+		e.stun = maxf(e.stun, 0.3)
+		e.velocity = Vector2.ZERO
+		e.kb = Vector2.ZERO
+		e.wind = 0.0
+		e.exe = _exec_foe(x.v, tt, E)
+		e.queue_redraw()
+	var c: Vector2 = x.at + Vector2(0, -12)
+	if x.v == "whirl" and not x.cut and tt > 0.2:
+		x.cut = true
+		Sfx.play("hit")
+		main.blood(c + Vector2(0, 5), 8)
+		main.shake(2.5)
+	if not x.hit and tt >= float(E.hit):
+		x.hit = true
+		if x.m == "stealth":
+			Sfx.play("blade" if x.v != "knife" else "arrow_hit")
+			main.blood(c, 14)
+			main.hitstop(0.07)
+			main.slowmo(0.45, 0.35)
+			main.shake(2.0)
+			if x.v == "pounce": main.dust(x.at, 8)
+		else:
+			Sfx.play("execute")
+			main.blood(c, 26)
+			main.sparks(c, 10)
+			main.hitstop(0.14)
+			main.slowmo(0.6, 0.28)
+			main.shake(8.0 if x.v == "sky" else 5.0)
+			main.impact(1.0)
+			if x.v == "sky":
+				main.dust(x.at, 14)
+				main.pfx("impacts/blunt-hit", x.at, {})
+	if x.hit and not x.kill and x.v in ["back", "through"] and int(tt * 60.0) % 5 == 0: main.blood(c, 2)
+	if not x.kill and tt >= float(E.kill):
+		x.kill = true
+		if ok and not e.dead: _exec_kill(e, x)
+	if tt >= float(E.len):
+		if ok: e.exe = {}
+		exec = {}
+		hurt_t = 0.0
+
+func _exec_kill(e: Node2D, x: Dictionary) -> void:
+	e.exe = {}
+	e.stun = 0.6
+	if e.get("hushed") != null: e.hushed = true
+	if e.get("reformed") != null: e.reformed = true          # this time the bones stay down
+	var d: Vector2 = x.d
+	var up := Vector2(0, -e.height() - 14)
+	if x.m == "stealth":
+		var full: bool = e.elite == ""
+		var dmg: float = e.hp + 1.0 if full else e.mhp * 0.6
+		if e.hp <= dmg:
+			Game.add_xp(maxi(1, int(e.xp * 0.5)))
+			Game.add_exec(8.0)
+			main.popup(e.global_position + up, "SILENT KILL", true, Color(0.75, 0.7, 1.0))
+		else: main.popup(e.global_position + up, "GRIEVOUS WOUND", true, Color(0.75, 0.7, 1.0))
+		e.take_hit(dmg, d, false, 0.0)
+		if not e.dead: e.hushed = false
+		if e.dead:
+			e.die_t = 0.22
+			main.stealth.witness(e)
+	else:
+		if e.is_boss:
+			e.riposte = 0.0
+			e.take_hit(e.mhp * 0.14, d, true, 0.0)
+			main.popup(e.global_position + up, "TORN OPEN", true, Color(1.0, 0.45, 0.3))
+		else:
+			e.take_hit(e.hp + 1.0, d, true, 0.0)
+			e.kb = d * 190.0
+			main.popup(e.global_position + up, "EXECUTED", true, Color(1.0, 0.45, 0.3))
+		Game.hp = minf(Game.mhp, Game.hp + Game.mhp * 0.12)
+		main.heal_fx(global_position)
+		# those who saw it lose heart for a moment
+		for o in get_tree().get_nodes_in_group("enemy"):
+			if o != e and not o.dead and not o.is_boss and o.global_position.distance_to(global_position) < 90.0: o.stun = maxf(o.stun, 0.8)
+
+## What the blade does to the body of the one it is in.
+func _exec_foe(v: String, tt: float, E: Dictionary) -> Dictionary:
+	var h: float = E.hit
+	var after := clampf((tt - h) / maxf(0.05, float(E.kill) - h), 0.0, 1.0)
+	var tw := 1 if int(tt * 40.0) % 2 == 0 else -1
+	match v:
+		"back", "throat":
+			if tt < 0.13: return {}
+			if tt < h: return {"arms": 0.8, "shake": tw, "sq": 1.04, "hy": -1}
+			return {"arms": 0.7 * (1.0 - after), "kneel": after, "hy": 1 if after > 0.4 else -1, "sq": 1.07 - 0.12 * after}
+		"pounce":
+			return {} if tt < h else {"kneel": minf(1.0, after * 3.0), "sq": 0.8, "hy": 2, "arms": 0.4}
+		"through":
+			if tt < h: return {"arms": 0.3}
+			return {"arms": 0.9 - 0.7 * after, "shake": tw if after < 0.4 else 0, "sq": 1.06 - 0.08 * after, "hy": -1 if after < 0.5 else 1, "kneel": after * 0.6}
+		"whirl":
+			return {} if tt < 0.2 else {"kneel": clampf((tt - 0.2) / 0.14, 0.0, 1.0), "hy": 1, "arms": 0.3}
+		"sky":
+			return {"arms": 0.8, "sq": 0.96, "hy": -1} if tt < h else {"kneel": 1.0, "sq": 0.78, "hy": 2}
+	return {}
+
+func _exec_pose(x: Dictionary) -> Dictionary:
+	var v := 0 if face.y > 0.45 else (2 if face.y < -0.45 else 1)
+	var F: float = [90.0, 0.0, -90.0][v]
+	var fwd: Vector2 = [Vector2(0, 2), Vector2(3, 0), Vector2(0, -2)][v]
+	var tt: float = x.t
+	var E: Dictionary = EXEC[x.v]
+	var h: float = E.hit
+	var k: float = float(E.kill)
+	var n: float = E.len
+	match x.v:
+		"back":
+			if tt < 0.14: return {"fi": 9, "swa": F + 160.0, "L": 8, "dy": 1.0}
+			if tt < h: return {"fi": 8, "swa": F + 170.0 - 20.0 * (tt - 0.14) / 0.2, "hoff": -fwd * 1.5 + Vector2(0, -2), "L": 8}
+			if tt < k: return {"fi": 9, "swa": F + sin(tt * 50.0) * 5.0, "hoff": fwd * 1.2 + Vector2(0, -1), "L": 8, "dy": roundf(2.0 * (tt - h) / (k - h))}
+			return {"fi": 8, "swa": lerpf(F + 20.0, F + 130.0, (tt - k) / (n - k)), "L": 8, "dy": 2.0, "glint": tt > n - 0.12}
+		"throat":
+			if tt < 0.14: return {"fi": 9, "swa": F + 160.0, "L": 8, "dy": 1.0}
+			if tt < h: return {"fi": 11, "swa": F - 70.0, "hoff": fwd * 1.6 + Vector2(0, -7), "L": 8}
+			if tt < k: return {"fi": 9, "swa": lerpf(F - 70.0, F + 110.0, ease((tt - h) / 0.14, 0.4) if tt - h < 0.14 else 1.0), "hoff": Vector2(0, -7), "L": 8}
+			return {"fi": 8, "swa": F + 130.0, "L": 8, "dy": 1.0, "glint": tt > n - 0.12}
+		"pounce":
+			if tt < h: return {"fi": 9, "swa": F - 100.0, "hoff": Vector2(0, -7), "L": 8}
+			if tt < k: return {"fi": 8, "swa": 80.0 if v == 1 else F, "hoff": fwd * 1.5, "L": 8, "dy": 2.0}
+			return {"fi": 8, "swa": F + 140.0, "L": 8, "dy": 2.0 if tt < n - 0.12 else 1.0}
+		"knife":
+			if tt < 0.2: return {"fi": 8, "swa": F - 130.0, "hoff": Vector2(-1, -8), "L": 7}
+			return {"fi": 9, "swa": F, "hoff": fwd + Vector2(0, -4), "L": 1}
+		"through":
+			if tt < 0.12: return {"fi": 8, "swa": F + 175.0, "hoff": -fwd}
+			if tt < h: return {"fi": 9, "swa": F, "hoff": fwd, "L": 16}
+			if tt < k - 0.14: return {"fi": 9, "swa": F + (sin(tt * 55.0) * 6.0 if tt < h + 0.25 else -4.0), "hoff": fwd * 2.0, "L": 16}
+			if tt < k: return {"fi": 8, "swa": F - 6.0, "hoff": -fwd * 1.5, "L": 16}
+			return {"fi": 11, "swa": lerpf(F - 60.0, F + 130.0, ease(clampf((tt - k) / 0.22, 0.0, 1.0), 0.4)), "glint": tt > n - 0.14}
+		"whirl":
+			if tt < 0.14: return {"fi": 8, "swa": F - 110.0, "hoff": Vector2(0, -3)}
+			if tt < 0.3: return {"fi": 9, "swa": F + 40.0, "hoff": fwd, "L": 16}
+			if tt < h + 0.08:
+				var sp := clampf((tt - 0.3) / (h + 0.08 - 0.3), 0.0, 1.0)
+				var d := face.rotated(-spin_dir * sp * TAU)
+				var vv := 0 if d.y > 0.45 else (2 if d.y < -0.45 else 1)
+				var sx := -1.0 if (vv == 1 and d.x < 0.0) else 1.0
+				return {"fi": 9, "view": vv, "sx": sx, "swa": rad_to_deg(Vector2(absf(d.x) if vv == 1 else d.x, d.y).angle()), "hoff": Vector2(0, -5), "L": 16}
+			return {"fi": 11 if tt > k + 0.2 else 9, "swa": F + (60.0 if v == 1 else 30.0), "hoff": Vector2(0, -1), "glint": tt > n - 0.14}
+		"sky":
+			if tt < 0.1: return {"fi": 8, "swa": F + 150.0, "dy": 2.0}
+			if tt < h - 0.06: return {"fi": 8, "swa": [-100.0, -110.0, -80.0][v], "hoff": Vector2(0, -8), "L": 16, "glint": tt > 0.28 and tt < 0.36, "behind": false}
+			if tt < k + 0.25: return {"fi": 8, "swa": [92.0, 62.0, -88.0][v], "hoff": fwd * 1.6, "L": 16, "dy": 2.0}
+			return {"fi": 11, "swa": F + 120.0 * clampf((tt - k - 0.25) / 0.2, 0.0, 1.0)}
+	return {}
+
+func _draw_exec() -> void:
+	var x := exec
+	var tt: float = x.t
+	var h: float = EXEC[x.v].hit
+	var P := _exec_pose(x)
+	var isw := Game.weapon == "sword"
+	var fin: bool = x.m == "finish"
+	var lift := 0.0
+	if x.v == "pounce" and tt < h: lift = sin(clampf(tt / h, 0.0, 1.0) * PI) * 15.0
+	if x.v == "sky" and tt > 0.1 and tt < h: lift = sin(pow(clampf((tt - 0.1) / (h - 0.1), 0.0, 1.0), 1.4) * PI) * 32.0
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.35))
+	draw_circle(Vector2.ZERO, 7.0 - lift * 0.08, Color(0, 0, 0, 0.35))
+	draw_set_transform(Vector2.ZERO)
+	var at := Vector2(0, -10 - roundf(lift))
+	for g in ghosts:
+		HeroArt.draw(self, g.p - global_position + Vector2(0, -10), 1.0, {"face": face, "alpha": g.l * 1.4, "zone": _zone(), "tint": Color(0.3, 0.05, 0.08), "pose": P, "body": true, "blade": false})
+	if fin and tt < 0.5 or x.v == "sky" and lift > 0.0:
+		HeroArt.draw(self, at - face * 4.0 + Vector2(0, 5 if x.v == "sky" else 0), 1.0, {"face": face, "alpha": 0.3, "zone": _zone(), "tint": Color(0.6, 0.05, 0.06), "pose": P, "body": true, "blade": false})
+	var blade: bool = isw or not fin
+	HeroArt.draw(self, at, 1.0, {"face": face, "zone": _zone(), "t": t, "x": global_position.x, "anim": "", "sq": pz_sq, "ln": pz_ln, "pose": P, "body": true, "blade": blade})
+	if not blade:
+		var sx: float = P.get("sx", -1.0 if (absf(face.y) <= 0.45 and face.x < 0.0) else 1.0)
+		var wv := Vector2.from_angle(deg_to_rad(float(P.get("swa", 0.0)))) * Vector2(sx, 1)
+		draw_set_transform(at + Vector2(3.0 * sx, 1), wv.angle(), Vector2.ONE)
+		WeaponArt.draw(self, Game.weapon, 0.7)
+		draw_set_transform(Vector2.ZERO)
+	# the stroke itself: a hard crescent, gone in a blink
+	var a := face.angle()
+	var c := at + Vector2(0, -2)
+	var hot := Color(0.75, 0.06, 0.1)
+	if x.v == "whirl":
+		if tt > 0.14 and tt < 0.26:
+			_crescent(c + Vector2(0, 6), a - 1.1, a + 0.9, 23.0, 7.0, hot)
+			_crescent(c + Vector2(0, 6), a - 1.0, a + 0.8, 21.0, 4.0, Color("f0e8dc"))
+		elif tt > 0.32 and tt < h + 0.12:
+			var sp := clampf((tt - 0.3) / (h + 0.08 - 0.3), 0.0, 1.0)
+			var th := a - spin_dir * sp * TAU
+			var tl := th + spin_dir * minf(sp * TAU, 2.6)
+			_crescent(c, minf(tl, th), maxf(tl, th), 28.0, 9.0, hot)
+			_crescent(c, minf(tl, th), maxf(tl, th), 26.0, 4.0, Color("f0e8dc"))
+	elif x.v == "throat" and tt > h and tt < h + 0.12:
+		_crescent(c + face * 5.0 + Vector2(0, -3), a - 1.2, a + 1.2, 9.0, 3.0, Color("f0e8dc"))
+	elif x.v == "through" and tt > 0.12 and tt < h + 0.08:
+		for i in 4: draw_line(c + face * -14.0 + face.orthogonal() * (i * 4.0 - 6.0), c + face * (6.0 - i % 2 * 6.0) + face.orthogonal() * (i * 4.0 - 6.0), Color(0.9, 0.85, 0.8, 0.5), 1.0)
+	elif x.v == "sky" and tt > h - 0.07 and tt < h + 0.07:
+		draw_rect(Rect2(face * 10.0 + Vector2(-3, -52), Vector2(6, 52)), Color(hot, 0.8))
+		draw_rect(Rect2(face * 10.0 + Vector2(-1, -56), Vector2(2, 56)), Color("fff0e0"))
+	elif x.v == "sky" and tt > h and tt < h + 0.35:
+		var rk := (tt - h) / 0.35
+		draw_set_transform(face * 10.0, 0.0, Vector2(1, 0.45))
+		draw_arc(Vector2.ZERO, 10.0 + 34.0 * rk, 0, TAU, 32, Color(1.0, 0.5, 0.35, 1.0 - rk), 3.0)
+		draw_set_transform(Vector2.ZERO)
+	if x.v == "knife" and tt > 0.2 and tt < h:
+		var kk := (tt - 0.2) / (h - 0.2)
+		var kp := at.lerp(x.at - global_position + Vector2(0, -12), kk)
+		draw_set_transform(kp, tt * 45.0)
+		draw_rect(Rect2(-5, -1, 7, 2), Color("eef0ea"))
+		draw_rect(Rect2(2, -1, 3, 2), Color("4a3323"))
+		draw_set_transform(Vector2.ZERO)

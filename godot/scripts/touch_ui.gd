@@ -26,6 +26,7 @@ const BTN := [
 	["potion", Vector2(380, 166), 11.0, KEY_Q, "tap"],
 	["quick", Vector2(412, 146), 11.0, KEY_R, "tap"],
 	["lock", Vector2(458, 146), 10.0, KEY_F, "tap"],
+	["sneak", Vector2(352, 146), 11.0, KEY_Z, "tap"],
 	["interact", Vector2(330, 178), 14.0, KEY_E, "tap"],
 	["pause", Vector2(186, 11), 9.0, KEY_ESCAPE, "tap"],
 	["map", Vector2(210, 11), 9.0, KEY_M, "tap"],
@@ -469,6 +470,12 @@ func _draw_btn(c: Node2D, b: Array) -> void:
 		"quick":
 			ready = Game.count(Game.quick) > 0
 	var rim := RED.lightened(0.25) if (id == "attack" or id == "ok") else GOLD
+	var steel: bool = id == "lock" and m != null and m.stealth != null and (m.stealth.prey != null or m.stealth.blade != null)
+	if steel:
+		rim = Color(1.0, 0.3, 0.2)
+		r += 3.0 + sin(t * 8.0)
+		c.draw_circle(p, r + 4.0, Color(1.0, 0.2, 0.1, 0.25))
+	if id == "sneak" and pl and pl.crouch: rim = Color("8fd0a0")
 	if id == "interact":
 		rim = Color(1.0, 0.85, 0.45)
 		r += sin(t * 5.0) * 1.0
@@ -490,7 +497,8 @@ func _draw_btn(c: Node2D, b: Array) -> void:
 		c.draw_colored_polygon(PackedVector2Array([tip, p + av * (r + 2.0) + av.orthogonal() * 4.0, p + av * (r + 2.0) - av.orthogonal() * 4.0]), Color(1.0, 0.35, 0.25, 0.9))
 		c.draw_arc(p, r + 3.0, av.angle() - 0.5, av.angle() + 0.5, 8, Color(1.0, 0.5, 0.3, 0.8), 2.0)
 		p += av * 3.0
-	_icon(c, id, p, r, ic)
+	if steel and m.stealth.prey != null: m.stealth.skull(c, p, 1.0, Color("ffd0b0"))
+	else: _icon(c, "blade" if steel else id, p, r, ic)
 	if id == "potion" and Game.potions > 0:
 		_num(c, str(Game.potions), p + Vector2(r * 0.55, r * 0.35))
 	if id == "quick" and Game.count(Game.quick) > 0:
@@ -507,6 +515,16 @@ func _num(c: Node2D, s: String, p: Vector2) -> void:
 func _icon(c: Node2D, id: String, p: Vector2, r: float, col: Color) -> void:
 	var s := r / 14.0
 	match id:
+		"blade":
+			c.draw_line(p + Vector2(0, 7) * s, p + Vector2(0, 3) * s, Color("8a5a38"), 3.0)
+			c.draw_line(p + Vector2(-4, 2) * s, p + Vector2(4, 2) * s, GOLD, 2.0)
+			c.draw_colored_polygon(PackedVector2Array([p + Vector2(-2, 1) * s, p + Vector2(2, 1) * s, p + Vector2(0, -10) * s]), Color("f4ece0"))
+		"sneak":
+			# a hood, and two eyes in the dark of it
+			c.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -9) * s, p + Vector2(7, -2) * s, p + Vector2(8, 8) * s, p + Vector2(-8, 8) * s, p + Vector2(-7, -2) * s]), col)
+			c.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -4) * s, p + Vector2(4, 0) * s, p + Vector2(4, 6) * s, p + Vector2(-4, 6) * s, p + Vector2(-4, 0) * s]), Color(0.08, 0.04, 0.05))
+			c.draw_circle(p + Vector2(-2, 1) * s, 1.0, Color("ff5a40"))
+			c.draw_circle(p + Vector2(2, 1) * s, 1.0, Color("ff5a40"))
 		"attack":
 			# a sword, point up and to the right
 			var a := Vector2(-7, 7) * s

@@ -42,7 +42,7 @@ func held_n(z := "") -> int:
 func place() -> void:
 	KIT.ready_up()
 	for q in JSON.parse_string(FileAccess.get_file_as_string("res://world/outposts.json")):
-		var o := {"id": q.id, "z": q.z, "s": int(q.s), "t": q.t, "n": q.n, "c": Vector2(q.x, q.y), "fallen": {}, "wave": 0, "live": {}, "nodes": [], "up": false, "seen": false}
+		var o := {"id": q.id, "z": q.z, "s": int(q.s), "t": q.t, "n": q.n, "c": Vector2(q.x, q.y), "fallen": {}, "wave": 0, "live": {}, "nodes": [], "up": false, "seen": false, "alarm": false}
 		o.r = Rect2(o.c - SZ[o.s] / 2.0, SZ[o.s])
 		_plan(o)
 		all.append(o)
@@ -420,6 +420,7 @@ func rest() -> void:
 		if held(o): continue
 		o.fallen = {}
 		o.wave = 0
+		o.alarm = false
 		o.men = o.base.duplicate()
 		for i in o.live:
 			if is_instance_valid(o.live[i]): o.live[i].queue_free()
@@ -481,7 +482,10 @@ func _watch(o: Dictionary, pp: Vector2, out: float) -> void:
 		var e = o.live[i]
 		if not is_instance_valid(e) or e.dead:
 			o.fallen[i] = true
+			if is_instance_valid(e) and not e.hushed: o.alarm = true      # an open killing; only the hidden blade is quiet
 			o.live.erase(i)
+		elif e.aggro and not o.alarm:
+			o.alarm = true
 		elif o.men[i].role != "arch":
 			# nobody gets lost: a man chased far beyond the walls goes home when no one looks
 			var away: Vector2 = (e.global_position - o.c).abs() - o.half
@@ -491,11 +495,11 @@ func _watch(o: Dictionary, pp: Vector2, out: float) -> void:
 	if out < 0.0 and not o.seen:
 		o.seen = true
 		main.hud.zone_banner(o.n.to_upper(), "%s of %s" % [RANK[o.s], FOLK[o.t].who])
-		main.hud.hint("outpost", "OUTPOSTS", "Defeat everyone inside, then raise your banner on the pole. The outpost becomes yours: a garrison, a bonfire to travel to, and tribute every day. Archers on the towers fall to a bow, or to blows at the foot of the tower.")
+		main.hud.hint("outpost", "OUTPOSTS", "Defeat everyone inside, then raise your banner on the pole. The outpost becomes yours: a garrison, a bonfire to travel to, and tribute every day. Archers on the towers fall to a bow, or to blows at the foot of the tower. Take it without ever being seen and no horn will sound - and the prize is half as large again.")
 	elif out > 300.0: o.seen = false
 	# the horn: more come running through the gate
 	var W: Array = WAVES[o.s]
-	if out < 120.0 and o.wave < W.size() and left(o) <= int(o.base.size() * (0.55 if o.wave == 0 and W.size() > 1 else 0.3)):
+	if o.alarm and out < 120.0 and o.wave < W.size() and left(o) <= int(o.base.size() * (0.55 if o.wave == 0 and W.size() > 1 else 0.3)):
 		var pool: Array = FOLK[o.t].mobs
 		Sfx.play("war_horn")
 		main.shake(3.0)
@@ -588,6 +592,8 @@ func _take(o: Dictionary) -> void:
 			n.mine = true
 			main.sparks(n.global_position + Vector2(0, -n.hang), 8)
 	var souls: int = [180, 480, 1300][o.s] + main.ZLV[o.z] * [40, 110, 260][o.s]
+	var ghost: bool = not o.alarm          # nobody ever saw him: the whole place taken in silence
+	if ghost: souls = int(souls * 1.5)
 	Game.gold += souls
 	Game.add_xp([60, 160, 420][o.s] * main.ZLV[o.z])
 	var gift: Array = [["herb", 2], ["iron", 3], ["silver", 2]][o.s]
@@ -597,7 +603,7 @@ func _take(o: Dictionary) -> void:
 	Sfx.play("war_horn")
 	Sfx.play("level_up")
 	main.shake(3.0)
-	main.hud.big_text("OUTPOST TAKEN", "%s is yours  ·  +%d souls  ·  %d of %d" % [o.n, souls, held_n(), all.size()], Color("f0d080"), 4.0, "lit")
+	main.hud.big_text("TAKEN UNSEEN" if ghost else "OUTPOST TAKEN", "%s is yours  ·  +%d souls  ·  %d of %d" % [o.n, souls, held_n(), all.size()], Color("f0d080"), 4.0, "lit")
 	_own(o)
 	for n in [o.fire_n, o.chest_n]: main._register_static(n)
 	o.fire_n.kindle()

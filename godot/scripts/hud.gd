@@ -254,6 +254,7 @@ func _draw_hud() -> void:
 		return
 	var ui_on := not talking and not died
 	if ui_on:
+		if main and main.stealth: main.stealth.draw_bands(self)
 		_draw_status()
 	# the hit chain
 	if Game.chain >= 3:
@@ -308,6 +309,7 @@ func _draw_hud() -> void:
 	if ui_on:
 		_draw_quest()
 		if main and not main.inside and not main.mine: main.ops.draw_panel(self)
+		if main and main.stealth: main.stealth.draw_hud(self)
 		_draw_minimap_frame()
 	if ui_on:
 		if not TouchUI.active:
@@ -1753,7 +1755,7 @@ func _draw_info() -> void:
 				["Weapon", str(Game.weapon).capitalize()], ["Curse", "%d%%" % int(Game.curse)], ["Deaths", str(Game.deaths)]]
 		"skills":
 			rows = [["Attack", "LMB"], ["Heavy attack", "Shift + LMB"], ["Parry / block", "RMB"], ["Dodge dash", "Space"], ["Whistle for horse", "G"], ["Ride / dismount", "H"], ["Run / gallop", "Shift"], ["Weapon art", "C  (half fury)"],
-				["Blood rite", "V  (costs blood)"], ["Lock-on", "F"], ["Estus", "Q"], ["Quick item", "R"], ["Riposte", "strike a reeling foe"], ["Whirlwind", "heavy with the sword"]]
+				["Blood rite", "V  (costs blood)"], ["Lock-on", "F"], ["Sneak", "Z"], ["Silent kill", "F  from behind"], ["Execute", "F  when the skull is full"], ["Estus", "Q"], ["Quick item", "R"], ["Riposte", "strike a reeling foe"], ["Whirlwind", "heavy with the sword"]]
 		"quests":
 			var q := Game.quest_text()
 			rows = [["Main quest", ""], [q[0], ""], ["  " + String(q[1]), ""], ["", ""], ["Journal pages", "%d" % Game.pages.size()], ["Bosses felled", str(Game.flags.keys().filter(func(k): return String(k).begins_with("card_")).size())]]
