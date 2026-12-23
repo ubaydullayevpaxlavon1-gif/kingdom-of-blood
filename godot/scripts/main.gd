@@ -3276,6 +3276,7 @@ func _process(dt: float) -> void:
 				break
 	refl_k = 0.0 if player.sailing != null else move_toward(refl_k, mirror, dt * 2.0)
 	pm.set_shader_parameter("refl", refl_k)
+	pm.set_shader_parameter("swimmer", player.get_global_transform_with_canvas().origin + Vector2(0, -6) if player.swimming else Vector2(-999, -999))
 	var dayk := smoothstep(0.26, 0.34, Game.tod) * (1.0 - smoothstep(0.7, 0.78, Game.tod))
 	pm.set_shader_parameter("cshadow", 0.0 if (mine or inside) else dayk * (1.0 - wx_cloud))
 	pm.set_shader_parameter("vignette", 0.6 if mine else (0.45 if ZFOG.get(zone, 0.0) > 0.5 else 0.36))

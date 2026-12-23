@@ -47,6 +47,7 @@ uniform vec3 ray_col = vec3(1.0, 0.62, 0.28);
 uniform sampler2D wmap : filter_nearest;
 uniform vec2 wtiles = vec2(0.0);
 uniform float refl = 0.0;
+uniform vec2 swimmer = vec2(-999.0);      // Kael in the water: the mirror must not be laid over him
 bool wat(vec2 w) {
 	vec2 t = floor(w / 16.0);
 	if (t.x < 0.0 || t.y < 0.0 || t.x >= wtiles.x || t.y >= wtiles.y) return false;
@@ -109,7 +110,8 @@ void fragment() {
 				vec2 rs = vec2(sp.x + rip, sp.y - 2.0 * dd - 1.0);
 				if (rs.y > 1.0 && dd >= 0.0) {
 					vec3 r = texture(screen_tex, rs / scr).rgb;
-					float k = refl * 0.55 * (1.0 - smoothstep(6.0, 56.0, dd)) * smoothstep(0.0, 3.0, dd);
+					float k = refl * 0.80 * (1.0 - smoothstep(14.0, 60.0, dd)) * smoothstep(0.0, 3.0, dd);
+					k *= smoothstep(12.0, 18.0, length((sp - swimmer) * vec2(1.0, 1.15)));
 					col = mix(col, r * vec3(0.72, 0.84, 0.98) + vec3(0.0, 0.01, 0.03), k);
 				}
 			}
