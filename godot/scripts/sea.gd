@@ -278,7 +278,9 @@ func details(ch: Node, b: Vector2i) -> void:
 # ------------------------------------------------------------------ building it all
 func place() -> void:
 	load_isle()
+	await main._breath()
 	patch()
+	await main._breath()
 	fx = Node2D.new()
 	fx.z_index = 22
 	fx.draw.connect(_draw_fx)
@@ -289,8 +291,11 @@ func place() -> void:
 	add_child(life)
 	for z in J.ports:
 		_harbour(z, J.ports[z])
+		await main._breath()
 	_isle()
-	far.place()
+	await main._breath(0.68)
+	await far.place()
+	await main._breath()
 	far.z_index = -3
 	add_child(far)
 	_traders()

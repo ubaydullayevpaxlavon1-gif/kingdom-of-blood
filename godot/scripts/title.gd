@@ -241,9 +241,11 @@ func _unhandled_input(ev: InputEvent) -> void:
 func _process(dt: float) -> void:
 	t += dt
 	if leaving != "":
-		fade = minf(1.0, fade + dt * 1.4)
+		# while the opening is still on its way the menu stays in sight, only dimmed: never a black screen
+		var here: bool = leaving == "quit" or Game.have(1)
+		fade = minf(1.0 if here else 0.5, fade + dt * 1.4)
 		Music.duck(false)
-		if fade >= 1.0 and (leaving == "quit" or Game.have(1)):
+		if fade >= 1.0 and here:
 			_go()
 			return
 	else:
@@ -339,13 +341,21 @@ func _draw_ui() -> void:
 	_txt(f_mono, hint, hp2, 13, Color(0.85, 0.66, 0.35, 0.85 * a), false)
 	_txt(f_mono, "LMB attack  ·  Shift+LMB heavy  ·  RMB block / tap to parry  ·  Space roll", hp2 + Vector2(0, 22), 13, Color(0.6, 0.55, 0.48, 0.75 * a), false)
 	_txt(f_mono, "F lock-on  ·  Q estus  ·  E interact / rest  ·  Tab map  ·  Esc pause", hp2 + Vector2(0, 44), 13, Color(0.6, 0.55, 0.48, 0.75 * a), false)
-	_txt(f_mono, "v3.9.1  ·  THE TWELVE WOUNDS", Vector2(1640, 1050), 12, Color(0.6, 0.55, 0.48, 0.55 * a), false)
+	_txt(f_mono, "v3.9.2  ·  THE TWELVE WOUNDS", Vector2(1640, 1050), 12, Color(0.6, 0.55, 0.48, 0.55 * a), false)
 	if fade > 0.0:
 		ui.draw_rect(Rect2(0, 0, 1920, 1080), Color(0, 0, 0, fade))
 		if leaving != "" and not Game.have(1):
 			var pk: float = Game.packs.progress(1)
-			ui.draw_rect(Rect2(660, 538, 600, 4), Color(0.3, 0.24, 0.18, fade))
-			ui.draw_rect(Rect2(660, 538, 600.0 * pk, 4), Color(0.85, 0.62, 0.3, fade))
+			var fa := clampf(fade * 3.0, 0.0, 1.0)
+			ui.draw_rect(Rect2(0, 710, 1920, 200), Color(0.03, 0.02, 0.03, 0.78 * fa))
+			ui.draw_rect(Rect2(0, 710, 1920, 2), Color(0.85, 0.62, 0.3, 0.5 * fa))
+			ui.draw_rect(Rect2(0, 908, 1920, 2), Color(0.85, 0.62, 0.3, 0.5 * fa))
+			var ms := "Preparing the story" + ".".repeat(int(t * 2.0) % 4)
+			var mw := f_bold.get_string_size("Preparing the story", HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x
+			_txt(f_bold, ms, Vector2(960 - mw / 2.0, 798), 40, Color(0.97, 0.92, 0.8, fa))
+			ui.draw_rect(Rect2(560, 836, 800, 12), Color(0.25, 0.2, 0.15, fa))
+			ui.draw_rect(Rect2(560, 836, 800.0 * pk, 12), Color(0.85, 0.62, 0.3, fa))
+			_txt(f_reg, "%d%%" % int(pk * 100.0), Vector2(934, 888), 26, Color(0.9, 0.82, 0.68, fa))
 
 func _diamond(c: Vector2) -> PackedVector2Array:
 	return PackedVector2Array([c + Vector2(0, -5), c + Vector2(5, 0), c + Vector2(0, 5), c + Vector2(-5, 0)])

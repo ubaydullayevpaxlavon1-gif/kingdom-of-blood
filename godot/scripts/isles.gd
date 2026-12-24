@@ -147,6 +147,7 @@ func seen(k: String) -> bool:
 func place() -> void:
 	for k in L:
 		_build(L[k])
+		await main._breath()
 	fauna = preload("res://scripts/fauna.gd").new()
 	fauna.main = main
 	fauna.isles = self

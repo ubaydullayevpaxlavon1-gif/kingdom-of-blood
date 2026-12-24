@@ -107,7 +107,8 @@ func _notification(what: int) -> void:
 
 ## --------------------------------------------------------------------------- state
 func _main() -> Node:
-	return get_tree().get_first_node_in_group("main")
+	var m := get_tree().get_first_node_in_group("main")
+	return m if m and m.get("built") else null      # still going up behind the loading screen
 
 func _ctx() -> String:
 	var m := _main()

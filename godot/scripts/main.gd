@@ -178,6 +178,20 @@ class FX extends Node2D:
 			draw_string(f, pos, p.t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(p.c.r, p.c.g, p.c.b, a2))
 
 # ================================================================== world generation
+# Raised behind the loading screen (see loading.gd) the world is built in small bites, a frame drawn between them, so
+# the screen never stands still. Run on its own - the tests do - it is built in one go.
+signal go
+var staged := false
+var built := false
+var built_k := 0.0        # how much of it stands, 0..1
+var _bt := 0
+
+func _breath(k := -1.0) -> void:
+	if k >= 0.0: built_k = k
+	if not staged or Time.get_ticks_msec() - _bt < 30: return
+	await get_tree().process_frame
+	_bt = Time.get_ticks_msec()
+
 func _ready() -> void:
 	add_to_group("main")
 	_inputs()
@@ -202,11 +216,18 @@ func _ready() -> void:
 	var baked := "--rebake" not in OS.get_cmdline_user_args() and _load_world()
 	if not baked:
 		_generate()
-	_spawn_live()
+	await _breath(0.08)
+	await _spawn_live()
+	var _n := 0
 	for c in ents.get_children():
+		_n += 1
+		if _n % 40 == 0: await _breath(0.97)
 		if c != castle and not c.is_in_group("ship"):   # far too big to cull by its corner; the renderer clips it anyway
 			_register_static(c)
 	print("world built in ", Time.get_ticks_msec() - t0, " ms")
+	built_k = 1.0
+	built = true
+	if staged: await go
 	player = preload("res://scripts/player.gd").new()
 	player.position = villages["town"].c + Vector2(0, 52)
 	if Game.pending_load:
@@ -1726,6 +1747,7 @@ func _cemeteries() -> void:
 					_cemetery(Vector2(c) * T + Vector2(8, 8), z, r)
 					done = true
 					break
+		await _breath()
 		if not done: print("no cemetery spot in ", z)
 
 func _cemetery(c: Vector2, z: String, r: RandomNumberGenerator) -> void:
@@ -1794,6 +1816,7 @@ func _arrange_plazas() -> void:
 		for f in fire_spots:
 			if (f[2] as Vector2).distance_to(c) < 80.0:
 				f[2] = c + Vector2(0, 8)
+		await _breath()
 		# widen the cobbles into a real square
 		var ct: Vector2i = ce[2]
 		var R := 14.0 if ce[1] else 11.0
@@ -4383,6 +4406,22 @@ func _dense_flora() -> void:
 	scatter_ix.clear()
 	for i in scatter_kinds.size():
 		scatter_ix[scatter_kinds[i]] = i
+	# where every tree falls was worked out once, on our own machine; only a world that has changed since is searched again
+	var key := hash(blocked)
+	if FileAccess.file_exists(FLORA) and "--rebake" not in OS.get_cmdline_user_args():
+		var ff := FileAccess.open_compressed(FLORA, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+		var d = ff.get_var() if ff else null
+		if d is Dictionary and d.key == key:
+			var fk: PackedInt32Array = d.k
+			var fb: PackedByteArray = d.b
+			for i in fk.size():
+				_flora(fk[i], fb[i * 3], fb[i * 3 + 1], fb[i * 3 + 2])
+				if i % 2000 == 1999: await _breath()
+			return
+		print("flora.dat is out of date: run tests/bake_flora")
+	flora_k.clear()
+	flora_b.clear()
+	flora_key = key
 	# keep clear of every placed feature: doors, chests, shrines, mines, bonfires
 	var keep := {}
 	var marks: Array = []
@@ -4419,41 +4458,65 @@ func _dense_flora() -> void:
 					bad = true
 			if bad:
 				continue
-			var kinds: Array = DENSE_KIND[z]
-			var kind: String = kinds[pick % kinds.size()]
-			if not scatter_ix.has(kind):
-				scatter_ix[kind] = scatter_kinds.size()
-				scatter_kinds.append(kind)
-			scatter_kind.append(scatter_ix[kind])
-			scatter_pos.append(Vector2(tx * T + 8 + (pick % 9) - 4, ty * T + 12 + (pick / 9 % 7) - 3))
-			scatter_seed.append(k + 500000)
-			scatter_zone.append(zmap[k])
-			blocked[k] = 3
+			var kx: int = pick % DENSE_KIND[z].size()
+			_flora(k, kx, pick % 9, pick / 9 % 7)
+			flora_k.append(k)
+			flora_b.append_array([kx, pick % 9, pick / 9 % 7])
+		await _breath()
+
+const FLORA := "res://world/flora.dat"
+var flora_k := PackedInt32Array()
+var flora_b := PackedByteArray()
+var flora_key := 0
+
+func _flora(k: int, kx: int, dx: int, dy: int) -> void:
+	var kind: String = DENSE_KIND[ZN[zmap[k]]][kx]
+	if not scatter_ix.has(kind):
+		scatter_ix[kind] = scatter_kinds.size()
+		scatter_kinds.append(kind)
+	scatter_kind.append(scatter_ix[kind])
+	scatter_pos.append(Vector2(k % MW * T + 4 + dx, k / MW * T + 9 + dy))
+	scatter_seed.append(k + 500000)
+	scatter_zone.append(zmap[k])
+	blocked[k] = 3
 
 func _spawn_live() -> void:
-	_arrange_plazas()
-	_cemeteries()
+	await _arrange_plazas()
+	await _breath(0.14)
+	await _cemeteries()
+	await _breath(0.2)
 	_gardens()
+	await _breath()
 	_frost_keep()
+	await _breath(0.24)
 	_kob_dress()
-	_dense_flora()
+	await _breath(0.28)
+	await _dense_flora()
+	await _breath(0.4)
 	_kob_scatter()
+	await _breath(0.44)
 	_uw_place()
+	await _breath()
 	_ar_place()
+	await _breath(0.5)
 	ops = preload("res://scripts/outposts.gd").new()
 	ops.main = self
 	add_child(ops)
 	ops.place()
+	await _breath(0.58)
 	ocean = preload("res://scripts/sea.gd").new()
 	ocean.main = self
 	add_child(ocean)
-	ocean.place()
+	await ocean.place()
+	await _breath(0.72)
 	_floor(floor_rgb)
+	await _breath(0.76)
 	for z in lairs:
 		if not Game.bosses.get(LAIRS[z], false):
 			var e := preload("res://scripts/enemy.gd").new()
 			e.setup(LAIRS[z], lairs[z], z, ZLV[z])
 			ents.add_child(e)
+			await _breath()
 			bosses[LAIRS[z]] = e
 	# the three tragic guardians of the ideas document
 	for bk in kob_boss:
@@ -4462,17 +4525,22 @@ func _spawn_live() -> void:
 			var e2 := preload("res://scripts/enemy.gd").new()
 			e2.setup(bk, kob_boss[bk][0], bz, ZLV[bz] + 1)
 			ents.add_child(e2)
+			await _breath()
 			bosses[bk] = e2
 	for f in fire_spots:
 		_make_fire(f)
+		await _breath()
 	for m in merchant_specs:
 		_make_merchant(m[0], m[1])
+		await _breath()
 	for c in chest_specs:
 		_make_chest(c)
+		await _breath(0.84)
 	for sh in shrine_specs:
 		_make_shrine(sh)
 	for dsp in dungeon_specs:
 		_make_door(dsp)
+		await _breath()
 	if not elder_spec.is_empty() and villages.has("town") and (elder_spec[1] as Vector2).distance_to(villages.town.c + Vector2(0, 8)) < 48.0:
 		elder_spec[1] = villages.town.c + Vector2(-40, 50)      # by the hearth, not in it
 	if not elder_spec.is_empty():
@@ -4483,7 +4551,9 @@ func _spawn_live() -> void:
 		elder.group = [elder]
 		ents.add_child(elder)
 	if OS.get_environment("NOCASTLE") == "": _make_castle()
+	await _breath(0.9)
 	_index_buckets()
+	await _breath(0.94)
 	ops.clear_buckets()
 	ops.settle()
 	story.spawn_pages()

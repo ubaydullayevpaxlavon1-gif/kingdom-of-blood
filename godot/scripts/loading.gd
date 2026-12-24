@@ -2,17 +2,20 @@ extends Node2D
 ## The loading screen, in the manner of the great open-world studios: slow painted shots that drift and zoom,
 ## comic-book panels that slam in on slanted gutters, character cards for the lords of the Twelve Wounds,
 ## a line of lore under the crest, and a quiet spinner in the corner. Renders at 1920x1080 for crisp paintings;
-## the pixel-art viewport is restored right before the world takes over.
+## the pixel-art viewport is restored right before the world takes over (veil.gd holds the last painting meanwhile).
 
 const W := 1920.0
 const H := 1080.0
 const SHOT := 4.6
-const MIN_TIME := 9.0
+const MIN_TIME := 5.0
 const GUT := 24.0
 
 var t := 0.0
 var loaded: PackedScene = null
 var asked := false
+var ready_f := 0          # frames drawn since the world's files arrived
+var world: Node = null    # the world, going up out of sight behind this screen
+var shown_k := 0.0
 var leaving := -1.0
 var tex := {}
 var sprites: Node2D
@@ -84,7 +87,8 @@ func _ready() -> void:
 
 func _process(dt: float) -> void:
 	t += dt
-	if loaded == null and Game.have(2) and not asked:
+	if Game.have(2): ready_f += 1
+	if loaded == null and not asked and ready_f > 3 and t > 0.9:
 		asked = true
 		ResourceLoader.load_threaded_request("res://main.tscn")
 	elif loaded == null and asked:
@@ -93,24 +97,80 @@ func _process(dt: float) -> void:
 			loaded = ResourceLoader.load_threaded_get("res://main.tscn")
 		elif st == ResourceLoader.THREAD_LOAD_FAILED or st == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 			loaded = load("res://main.tscn")
-	if leaving < 0.0 and loaded != null and t >= MIN_TIME:
+	if loaded != null and world == null:
+		world = loaded.instantiate()
+		world.staged = true
+		world.visible = false
+		world.process_mode = Node.PROCESS_MODE_DISABLED
+		get_tree().root.add_child(world)
+	var up: bool = world != null and world.built
+	if leaving < 0.0 and up and warm_i >= WARM.size() and t >= MIN_TIME:
 		leaving = 0.0
 	if leaving >= 0.0:
 		leaving += dt
-		grade.set_shader_parameter("fade", clampf(leaving / 1.0, 0.0, 1.0))
-		if leaving > 1.1:
-			var w := get_window()
-			w.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
-			w.content_scale_size = Vector2i(480, 270)
-			get_tree().change_scene_to_packed(loaded)
+		if leaving > 0.25:
+			_enter()
 			return
 	else:
 		grade.set_shader_parameter("fade", clampf(1.0 - t / 0.8, 0.0, 1.0))
+	_warm()
 	queue_redraw()
+
+## Into the world: this very picture stays up as a veil until the world is being drawn.
+func _enter() -> void:
+	set_process(false)
+	var img := get_viewport().get_texture().get_image()
+	var w := get_window()
+	w.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
+	w.content_scale_size = Vector2i(480, 270)
+	var v = preload("res://scripts/veil.gd").new()
+	v.world = world
+	v.pic = TextureRect.new()
+	if img:
+		if img.get_width() > 1280: img.resize(1280, 1280 * img.get_height() / img.get_width(), Image.INTERPOLATE_BILINEAR)
+		v.pic.texture = ImageTexture.create_from_image(img)
+	v.pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	v.pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	v.pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	v.pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.pic.set_anchors_preset(Control.PRESET_FULL_RECT)
+	get_tree().root.add_child(v)
+	get_tree().current_scene = world
+	queue_free()
+
+## Graphics drivers build each shader the first time it is drawn, and the big ones take seconds on some machines.
+## They are drawn here once, two pixels wide and under the painting, instead of all together on the first frame of the world.
+const WARM := ["ground:l", "post:d", "atmos:d", "mist:d", "transition:d", "sway:l", "sway:d", "details:l", "tuft:l", "water:l", "folk:l", "folk:d", "pfx_tint:l", "circle:d", "dungeon_fog:d"]
+var warm_i := 0
+func _warm() -> void:
+	if t < 1.0 or warm_i >= WARM.size() or not Game.have(2) or Engine.get_process_frames() % 2 == 0: return
+	if warm_i == 0:
+		var li := PointLight2D.new()
+		var im := Image.create(8, 8, false, Image.FORMAT_RGBA8)
+		im.fill(Color.WHITE)
+		li.texture = ImageTexture.create_from_image(im)
+		li.position = Vector2(60, 60)
+		li.energy = 0.05
+		li.z_index = -20
+		li.range_z_max = -10
+		add_child(li)
+	var a: PackedStringArray = WARM[warm_i].split(":")
+	warm_i += 1
+	var p := "res://shaders/%s.gdshader" % a[0]
+	if not ResourceLoader.exists(p): return
+	var c := ColorRect.new()
+	c.size = Vector2(2, 2)
+	c.position = Vector2(60, 60) if a[1] == "l" else Vector2(400, 60)
+	c.z_index = -15
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var m := ShaderMaterial.new()
+	m.shader = load(p)
+	c.material = m
+	add_child(c)
 
 func _unhandled_input(e: InputEvent) -> void:
 	# once the world is ready, any key goes straight in
-	if loaded != null and leaving < 0.0 and t > 3.0 and (e is InputEventKey or e is InputEventMouseButton) and e.is_pressed():
+	if world != null and world.built and warm_i >= WARM.size() and leaving < 0.0 and t > 1.5 and (e is InputEventKey or e is InputEventMouseButton) and e.is_pressed():
 		leaving = 0.0
 
 # ---------------------------------------------------------------- drawing
@@ -227,13 +287,23 @@ func _draw() -> void:
 	draw_colored_polygon(PackedVector2Array([sc + Vector2(0, -12) * pulse, sc + Vector2(7, 2) * pulse, sc + Vector2(0, 9) * pulse, sc + Vector2(-7, 2) * pulse]), Color(0.72, 0.06, 0.06))
 	draw_circle(sc + Vector2(0, 3) * pulse, 7.0 * pulse, Color(0.72, 0.06, 0.06))
 	draw_circle(sc + Vector2(-2, 1), 1.8, Color(1, 0.6, 0.55, 0.8))
+	# how far along: the files coming down the line (web), then the world going up
+	var web: bool = Game.packs != null
+	var goal := 0.0
+	var what := "Gathering the realm"
 	if not Game.have(2):
-		# the world is still coming down the line
-		var pk: float = Game.packs.progress(2)
-		draw_rect(Rect2(178, H - 60, 500, 5), Color(1, 1, 1, 0.12))
-		draw_rect(Rect2(178, H - 60, 500.0 * pk, 5), Color(0.9, 0.68, 0.36, 0.95))
-		draw_string(fsr, Vector2(694, H - 51), "%d%%" % int(pk * 100.0), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(0.9, 0.82, 0.68, 0.9))
-	if loaded != null and t > 3.0 and leaving < 0.0:
+		goal = Game.packs.progress(2) * 0.5
+	else:
+		goal = 0.5 if web else 0.05
+		what = "Opening the gates"
+		if world != null:
+			goal = lerpf(0.6 if web else 0.15, 0.96, world.built_k) + 0.04 * warm_i / WARM.size()
+			what = "Ready" if world.built else "Raising the kingdom"
+	shown_k = maxf(shown_k, goal)
+	draw_rect(Rect2(178, H - 62, 500, 8), Color(1, 1, 1, 0.14))
+	draw_rect(Rect2(178, H - 62, 500.0 * shown_k, 8), Color(0.9, 0.68, 0.36, 0.95))
+	draw_string(fsr, Vector2(694, H - 51), "%d%%  ·  %s" % [int(shown_k * 100.0), what], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(0.9, 0.82, 0.68, 0.95))
+	if world != null and world.built and warm_i >= WARM.size() and leaving < 0.0:
 		var hint := "Press any key"
 		var ha := 0.45 + 0.35 * sin(t * 3.0)
 		draw_string(fsr, Vector2(W - 150 - fsr.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x, H - 88), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.9, 0.85, 0.75, ha))

@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0a0607">
 <link rel="preload" as="fetch" crossorigin="anonymous" href="g/e-d85698ef7ee6/index.wasm" type="application/wasm">
-<link rel="preload" as="fetch" crossorigin="anonymous" href="g/p0-0b16f8cbe2b8.pck">
+<link rel="preload" as="fetch" crossorigin="anonymous" href="g/p0-b695b4999a0b.pck">
 <style>
 html,body,#canvas{margin:0;padding:0;border:0}
 body{color:#fff;background:#0a0607;overflow:hidden;touch-action:none}
@@ -41,7 +41,7 @@ h1 b{color:#c81e1e}
 <script>
 // The rest of the game, part after part, while the menu and the opening are on the screen.
 window.KOB = {
-  parts: [{"u": "g/p1-c7574a44938c.pck", "n": 5334024}, {"u": "g/p2-061995d9096d.pck", "n": 24533656}, {"u": "g/p3-4998bd9c915f.pck", "n": 12457648}, {"u": "g/p4-22c6e73ebf90.pck", "n": 27872608}], buf: [], got: [], ready: 0, on: false,
+  parts: [{"u": "g/p1-c7574a44938c.pck", "n": 5334024}, {"u": "g/p2-30a686a9da6c.pck", "n": 25055936}, {"u": "g/p3-4998bd9c915f.pck", "n": 12457648}, {"u": "g/p4-22c6e73ebf90.pck", "n": 27872608}], buf: [], got: [], ready: 0, on: false,
   start() { if (this.on) return; this.on = true; this.run(); },
   async run() {
     for (let i = 0; i < this.parts.length; i++) {
@@ -71,10 +71,10 @@ window.KOB = {
   if (miss.length) { fail('This browser cannot run the game. Missing:\n' + miss.join('\n')); return; }
   let last = 0;
   // as soon as the first screen is down the line is free for the rest (does not wait for a frame to be drawn)
-  const need = ['g/e-d85698ef7ee6/index.wasm', 'g/p0-0b16f8cbe2b8.pck'], tm = setInterval(() => {
+  const need = ['g/e-d85698ef7ee6/index.wasm', 'g/p0-b695b4999a0b.pck'], tm = setInterval(() => {
     if (need.every(u => performance.getEntriesByName(new URL(u, location.href).href).some(e => e.responseEnd > 0))) { clearInterval(tm); KOB.start(); }
   }, 200);
-  new Engine({"args": [], "canvasResizePolicy": 2, "emscriptenPoolSize": 8, "ensureCrossOriginIsolationHeaders": true, "executable": "g/e-d85698ef7ee6/index", "experimentalVK": false, "fileSizes": {"g/p0-0b16f8cbe2b8.pck": 1963484, "g/e-d85698ef7ee6/index.wasm": 39514754}, "focusCanvas": true, "gdextensionLibs": [], "godotPoolSize": 4, "mainPack": "g/p0-0b16f8cbe2b8.pck"}).startGame({
+  new Engine({"args": [], "canvasResizePolicy": 2, "emscriptenPoolSize": 8, "ensureCrossOriginIsolationHeaders": true, "executable": "g/e-d85698ef7ee6/index", "experimentalVK": false, "fileSizes": {"g/p0-b695b4999a0b.pck": 1970276, "g/e-d85698ef7ee6/index.wasm": 39514754}, "focusCanvas": true, "gdextensionLibs": [], "godotPoolSize": 4, "mainPack": "g/p0-b695b4999a0b.pck"}).startGame({
     onProgress(cur, total) {
       if (!(cur > 0 && total > 0)) return;
       const k = Math.max(last, Math.min(1, cur / total)); last = k;
@@ -88,7 +88,7 @@ window.KOB = {
 <script>
 // ---- the game kept on this device: only with the player's leave
 (function () {
-  const FILES = ["/", "/manifest.webmanifest", "/poster.jpg", "/index.icon.png", "/index.apple-touch-icon.png", "/icon-512.png", "/g/e-d85698ef7ee6/index.js", "/g/e-d85698ef7ee6/index.audio.worklet.js", "/g/e-d85698ef7ee6/index.audio.position.worklet.js", "/g/e-d85698ef7ee6/index.wasm", "/g/p0-0b16f8cbe2b8.pck", "/g/p1-c7574a44938c.pck", "/g/p2-061995d9096d.pck", "/g/p3-4998bd9c915f.pck", "/g/p4-22c6e73ebf90.pck"], MB = 112, BOX = 'kob', card = document.getElementById('keep');
+  const FILES = ["/", "/manifest.webmanifest", "/poster.jpg", "/index.icon.png", "/index.apple-touch-icon.png", "/icon-512.png", "/g/e-d85698ef7ee6/index.js", "/g/e-d85698ef7ee6/index.audio.worklet.js", "/g/e-d85698ef7ee6/index.audio.position.worklet.js", "/g/e-d85698ef7ee6/index.wasm", "/g/p0-b695b4999a0b.pck", "/g/p1-c7574a44938c.pck", "/g/p2-30a686a9da6c.pck", "/g/p3-4998bd9c915f.pck", "/g/p4-22c6e73ebf90.pck"], MB = 112, BOX = 'kob', card = document.getElementById('keep');
   if (!('serviceWorker' in navigator) || !window.caches || !window.isSecureContext) return;
   const get = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const set = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
@@ -147,7 +147,7 @@ window.KOB = {
   setTimeout(() => {
     show('<b>Save the game on this device?</b><p>It will open much faster next time, even without internet, and your progress is kept safer. Takes about ' + MB + ' MB.</p><button class="yes">Yes, save</button><button>Not now</button>');
     const b = card.querySelectorAll('button');
-    const idle = setTimeout(back, 45000);      // no answer: out of the way, asked again next time
+    const idle = setTimeout(back, 25000);      // no answer: out of the way, asked again next time
     b[0].onclick = () => { clearTimeout(idle); yes(); };
     b[1].onclick = () => { clearTimeout(idle); set('kob_keep', String(Date.now() + 7 * 864e5)); back(); };
   }, 1500);

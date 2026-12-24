@@ -378,6 +378,7 @@ func _ui_draw() -> void:
 	var f: Font = Game.font_m
 	var fs: Font = Game.font_s
 	# curse and exposure: two slim bars beside the souls counter
+	if main.hud == null: return
 	if end_t < 0.0 and not main.hud.blocking():
 		if Game.curse > 0.5:
 			var cx := 128.0

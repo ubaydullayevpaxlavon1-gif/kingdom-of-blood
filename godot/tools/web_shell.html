@@ -147,7 +147,7 @@ window.KOB = {
   setTimeout(() => {
     show('<b>Save the game on this device?</b><p>It will open much faster next time, even without internet, and your progress is kept safer. Takes about ' + MB + ' MB.</p><button class="yes">Yes, save</button><button>Not now</button>');
     const b = card.querySelectorAll('button');
-    const idle = setTimeout(back, 45000);      // no answer: out of the way, asked again next time
+    const idle = setTimeout(back, 25000);      // no answer: out of the way, asked again next time
     b[0].onclick = () => { clearTimeout(idle); yes(); };
     b[1].onclick = () => { clearTimeout(idle); set('kob_keep', String(Date.now() + 7 * 864e5)); back(); };
   }, 1500);
