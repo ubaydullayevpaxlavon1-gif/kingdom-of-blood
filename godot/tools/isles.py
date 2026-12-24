@@ -2,7 +2,7 @@
 """Six far isles, none smaller than the whole land of Greenvale: shape, terraces, lakes, lava, roads, landings.
    Writes assets/sea/isle_<k>.dat (tiles), isle_<k>.png (map) and isles.json (what stands where).
    Needs: gcc -O3 -shared -fPIC -o /home/claude/sea/dij.so tools/dij.c"""
-import numpy as np, json, zlib, ctypes, sys, time
+import numpy as np, json, zlib, zstandard, ctypes, sys, time
 from PIL import Image
 from scipy import ndimage as nd
 O = 'assets/sea/'
@@ -24,7 +24,11 @@ I = {
  'coral': dict(n='The Coral Throne', W=1800, H=1350, ox=-130, oy=3170, th=5, z='desert', seed=505, g=(6, 11, 6, 9), beach=6, path=15, lobes=((3, .06, 1.0), (6, .05, .3)), lv=(.30,)),
  'grave': dict(n='Gravewater', W=1440, H=1080, ox=-1910, oy=640, th=6, z='hollow', seed=606, g=(5, 5, 3, 5), beach=3, path=13, lobes=((3, .14, .9), (5, .06, 2.4)), lv=(.60, .34)),
 }
+sys.path.insert(0, 'tools')
+from wilds import WILD
+I.update(WILD)
 def build(k, P):
+    new = P.get('new', False)
     t0 = time.time(); W, H = P['W'], P['H']; rng = np.random.default_rng(P['seed']); sd = P['seed']; S = min(W/1440.0, H/1080.0)
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32); u, v = (xx-W/2)/(W*.47), (yy-H/2)/(H*.47)
     n1 = fbm((H, W), 128, sd); n2 = fbm((H, W), 48, sd+1, 4); n3 = fbm((H, W), 16, sd+2, 3); n4 = fbm((H, W), 8, sd+3, 2)
@@ -54,6 +58,9 @@ def build(k, P):
     if k == 'grave':
         d = np.maximum(d, bay(.62, 1.0, .26)); d = np.maximum(d, bay(-.4, -1.02, .24)); d = np.maximum(d, bay(-1.02, .4, .22)); d = np.maximum(d, bay(1.02, -.25, .2))
         for q in ((-.86, -.8, .10), (.9, .8, .08), (-.85, .9, .10)): d = np.minimum(d, islet(*q))
+    if new:
+        for q in P['bays']: d = np.maximum(d, bay(*q))
+        for q in P.get('islets', [(.92, .86, .08), (-.9, -.86, .09), (-.92, .88, .06)]): d = np.minimum(d, islet(*q))
     ed = np.minimum(np.minimum(xx, W-1-xx), np.minimum(yy, H-1-yy))+(n2-.5)*60; d = d+np.clip((44-ed)/44.0, 0, 1)*1.8
     land = d < 1; land = nd.binary_opening(land, iterations=2); lab, m = nd.label(land); sz = np.bincount(lab.ravel()); sz[0] = 0; land = (sz > 260)[lab]; land = ~nd.binary_opening(~land, iterations=2)
     lab, m = nd.label(~land); sz = np.bincount(lab.ravel()); hole = (lab != lab[2, 2]) & ~land; land |= hole & (sz[lab] < 500)
@@ -80,7 +87,7 @@ def build(k, P):
             rr = 3*int(hi[x]-lo[x]); l = lo[x]
             for i in range(rr): F[y+i, x] = (i+1) | (rr << 3); E[y+i, x] = l
     F[(M >= 17)] = 0
-    TX, TY = {'hrim': (.02, -.12), 'skarn': (.0, -.10), 'verd': (.05, -.10), 'aval': (.0, -.10), 'coral': (.0, .0), 'grave': (-.02, -.10)}[k]; TX, TY = int(W/2+TX*W*.47), int(H/2+TY*H*.47)
+    TX, TY = {'hrim': (.02, -.12), 'skarn': (.0, -.10), 'verd': (.05, -.10), 'aval': (.0, -.10), 'coral': (.0, .0), 'grave': (-.02, -.10)}.get(k, (.0, -.10)); TX, TY = int(W/2+TX*W*.47), int(H/2+TY*H*.47)
     def flat(x, y, rx, ry): q = np.s_[max(0, y-ry):y+ry+1, max(0, x-rx):x+rx+1]; return (F[q] == 0).all() and (E[q] == E[y, x]).all() and (M[q] < 17).all()
     def settle(x, y, rx, ry, R=500):
         for rad in range(0, R, 5):
@@ -91,7 +98,7 @@ def build(k, P):
     TX, TY = settle(TX, TY, 24, 20)
     lm = {'heart': (TX, TY)}
     cand = {'hrim': [(-.62, -.45), (.62, -.40), (.10, .60)], 'skarn': [(-.62, -.40), (.66, -.42), (.55, .55)], 'verd': [(-.45, -.62), (.62, -.30), (.52, .62), (-.52, .30)],
-            'aval': [(-.62, -.45), (.62, -.45), (-.55, .55), (.62, .48), (.02, .72)], 'coral': [(-.62, -.42), (.68, -.05), (-.30, .72)], 'grave': [(-.60, -.35), (.60, -.45), (-.30, .62)]}[k]
+            'aval': [(-.62, -.45), (.62, -.45), (-.55, .55), (.62, .48), (.02, .72)], 'coral': [(-.62, -.42), (.68, -.05), (-.30, .72)], 'grave': [(-.60, -.35), (.60, -.45), (-.30, .62)]}.get(k) or P['seal']
     for i, (x, y) in enumerate(cand): lm['seal%d' % i] = settle(int(W/2+x*W*.47), int(H/2+y*H*.47), 9, 9)
     # lakes and rivers of fire, on level ground away from everything named
     keep = np.zeros((H, W), bool)
@@ -100,13 +107,16 @@ def build(k, P):
     solid = nd.binary_dilation(F > 0, iterations=5) | keep
     for dx in (-1, 1): solid |= np.roll(E, dx, 1) != E
     solid |= np.roll(E, -1, 0) != E; solid = nd.binary_dilation(solid, iterations=5)
-    lk = (n1*.5+n2*.5 < {'hrim': .40, 'skarn': .405, 'verd': .41, 'aval': .42, 'coral': .33, 'grave': .41}[k]) & land & (dl > 18) & ~solid; lk = nd.binary_opening(lk, iterations=3); lab, m = nd.label(lk); sz = np.bincount(lab.ravel()); sz[0] = 0; lk = (sz > 120)[lab]
+    lk = (n1*.5+n2*.5 < {'hrim': .40, 'skarn': .405, 'verd': .41, 'aval': .42, 'coral': .33, 'grave': .41}.get(k, P.get('lake', .4))) & land & (dl > 18) & ~solid; lk = nd.binary_opening(lk, iterations=3); lab, m = nd.label(lk); sz = np.bincount(lab.ravel()); sz[0] = 0; lk = (sz > 120)[lab]
     if k == 'skarn': lk |= (np.abs(fbm((H, W), 96, sd+9)-.5) < .012) & land & (dl > 14) & ~solid
+    if P.get('river'): lk |= (np.abs(fbm((H, W), P['rs'], sd+9)-.5) < P['river']) & land & (dl > 9) & ~solid; lk = nd.binary_opening(lk, iterations=1)
     M[lk] = 18 if k == 'skarn' else (8 if k == 'hrim' else 17)
     ring = nd.binary_dilation(lk, iterations=3) & ~lk & (M < 17) & (F == 0)
     if k in ('verd', 'aval', 'grave'): M[ring] = {'verd': 9, 'aval': 0, 'grave': 9}[k]
+    if new: M[ring] = P['g'][3] if P['fx'] != 7 else P['g'][2]
+    if P['th'] == 12: r2 = nd.binary_dilation(lk, iterations=9) & ~nd.binary_dilation(lk, iterations=3) & (M < 17) & (F == 0); M[r2] = P['g'][1]
     # moon mere before the marble temple; the crater before the forge
-    if k in ('aval', 'skarn', 'grave'):
+    if k in ('aval', 'skarn', 'grave') or P.get('mere'):
         q = ((np.hypot(xx-TX, (yy-(TY+32))*1.4) < 22) & (np.hypot(xx-TX, (yy-(TY+26))*1.4) > 14)) & (F == 0) & (E == E[TY, TX]) & (yy > TY+14); M[q] = 18 if k == 'skarn' else 17
     land_ports = []
     def shore(x, y, dy):
@@ -130,9 +140,10 @@ def build(k, P):
     if k == 'aval': harbour(*c(.0, -.4)); jetty(*c(.45, .4)); jetty(*c(-.45, .4))
     if k == 'coral': harbour(*c(-.02, -.62)); jetty(*c(.30, .62))
     if k == 'grave': jetty(*c(.62, .3))
+    if new: [jetty(*c(*q)) for q in P['jet'][:3 if W > 2400 else 2]]
     # hamlets
     ham = []
-    for x, y in {'aval': [(-.35, -.55), (.38, -.60), (-.30, .28), (.40, .22)], 'coral': [(.52, .50)], 'verd': [(-.42, .02)]}.get(k, []):
+    for x, y in {'aval': [(-.35, -.55), (.38, -.60), (-.30, .28), (.40, .22)], 'coral': [(.52, .50)], 'verd': [(-.42, .02)]}.get(k, P.get('ham', [])):
         X, Y = settle(*c(x, y), 26, 22); ham.append((X, Y)); q = ((xx-X)/16.0)**2+((yy-Y)/11.0)**2 < 1+(n4-.5)*.8; M[q] = P['path']; lm['ham%d' % len(ham)] = (X, Y+4)
     side = np.zeros((H, W), bool)
     for dx in (-1, 1): side |= (np.roll(E, dx, 1) > E) & (np.roll(F, dx, 1) == 0) & (F == 0)
@@ -178,7 +189,7 @@ def build(k, P):
             if all((p_[0]-q[0])**2+(p_[1]-q[1])**2 > gap*gap for q in out) and (ok is None or ok(*p_)): out.append(p_)
             if len(out) >= n_: break
         return out
-    ar = land.sum()/1.0e6; camps = spread(int(38*ar), 95); chests = spread(int(13*ar)+4, 150); great = spread(int(9*ar)+6, 170, lambda x, y: flat(x, y, 9, 8))
+    ar = land.sum()/1.0e6; camps = spread(int(P.get('cd', 38)*ar), 95 if not new else 120); chests = spread(int((13 if not new else 6)*ar)+4, 150); great = spread(int((9 if not new else 6.5)*ar)+6, 170, lambda x, y: flat(x, y, 9, 8))
     if k == 'coral': 
         ys2, xs2 = np.nonzero((M == 17) & (dw > 6)); pp = rng.permutation(len(ys2)); reef = []
         for i in pp:
@@ -194,17 +205,25 @@ def build(k, P):
     for x, y in great: clear(x, y, 8, 7)
     for x, y in chests: clear(x, y, 3, 3)
     for t_, x, y in land_ports: clear(x, y+(14 if t_ == 'harbour' else -8), 44 if t_ == 'harbour' else 14, 22 if t_ == 'harbour' else 10)
-    zz = Z[P['z']]; rgb = np.stack([RG, F, (zz*16+E.astype(np.int32)).astype(np.uint8)], -1); body = rgb.tobytes()+M.tobytes()+B.tobytes(); open(O+'isle_%s.dat' % k, 'wb').write(np.array([W, H, len(body)], np.uint32).tobytes()+zlib.compress(body, 9))
+    ix = np.nonzero((RG != M).ravel())[0].astype(np.uint32)
+    zz = Z[P['z']]; rgb = np.stack([RG, F, (zz*16+E.astype(np.int32)).astype(np.uint8)], -1); body = rgb.tobytes()+B.tobytes()+ix.tobytes()+M.ravel()[ix].tobytes(); open(O+'isle_%s.dat' % k, 'wb').write(np.array([W, H, len(body), len(ix)], np.uint32).tobytes()+zstandard.ZstdCompressor(level=22).compress(body))
     gi = Image.open('assets/tiles/ground.png').convert('RGB'); av = np.array([np.array(gi.crop(((q % 8)*64, (q//8)*64, (q % 8)*64+64, (q//8)*64+64))).reshape(-1, 3).mean(0) for q in range(20)])
-    tn = {'hrim': (1.0, 1.04, 1.12), 'skarn': (1.0, .92, .92), 'verd': (.85, 1.18, .80), 'aval': (1.42, 1.12, .62), 'coral': (1.06, 1.05, .98), 'grave': (.95, .82, .92)}[k]
+    tn = {'hrim': (1.0, 1.04, 1.12), 'skarn': (1.0, .92, .92), 'verd': (.85, 1.18, .80), 'aval': (1.42, 1.12, .62), 'coral': (1.06, 1.05, .98), 'grave': (.95, .82, .92)}.get(k, (1, 1, 1))
     mm = av[RG]*np.array(tn); mm[M == 17] = {'coral': (92, 206, 200), 'verd': (74, 160, 160)}.get(k, (70, 116, 140)); mm[M == 13] = (128, 122, 122)
+    if new:
+        q = P['pal']; C = np.array(q['c'], float); mm[RG == P['beach']] = np.mean(q['sand'], 0); mm[rd] = np.mean(q['path'], 0)
+        for i in (3, 2, 1, 0): mm[RG == P['g'][i]] = (C[i*2]+C[i*2+1])/2
+        if P['fx'] == 3: tone = fbm((H, W), 60, sd+30, 3); [mm.__setitem__((RG < 12) & (tone > a_) & (tone <= b_), np.array(c_)) for a_, b_, c_ in ((.60, 1, (206, 96, 132)), (.535, .60, (222, 178, 92)), (.40, .45, (150, 110, 190)), (0, .40, (226, 214, 214)))]
+        mm[M == 17] = np.array(q['wat'][:3])*1.05
     if k == 'skarn': mm[M == 18] = (255, 120, 36)
     if k == 'hrim': mm[M == 8] = (150, 200, 226)
     mm[F > 0] *= .5; mm[rd] *= 1.15; mm *= (1+.09*E)[..., None]; al = np.where(M == 19, np.clip(1-(dw-14)/14.0, 0, 1), 1)*255
-    im = Image.fromarray(np.dstack([np.clip(mm, 0, 255), al]).astype(np.uint8)); im.resize((W//3, H//3), Image.BOX).save(O+'isle_%s.png' % k)
+    im = Image.fromarray(np.dstack([np.clip(mm, 0, 255), al]).astype(np.uint8)); im.resize((W//(3 if not new else 5), H//(3 if not new else 5)), Image.BOX).save(O+'isle_%s.png' % k)
     X = lambda p_: [(P['ox']+p_[0])*16+8, (P['oy']+p_[1])*16+8]
     print('%s %dx%d land %.2fM tiles (Greenvale 1.08M) levels %s bad %s paths %s camps %d  %.0fs' % (k, W, H, ar, np.bincount(E[land]), bad, L, len(camps), time.time()-t0))
-    return dict(n=P['n'], ox=P['ox'], oy=P['oy'], w=W, h=H, th=P['th'], lm={a_: X(q) for a_, q in lm.items()}, ports=[[t_, (P['ox']+x)*16+8, (P['oy']+y)*16] for t_, x, y in land_ports], camps=[X(q) for q in camps], chests=[X(q) for q in chests], great=[X(q) for q in great], reef=[X(q) for q in reef], ham=[X(q) for q in ham])
+    out = dict(n=P['n'], ox=P['ox'], oy=P['oy'], w=W, h=H, th=P['th'], lm={a_: X(q) for a_, q in lm.items()}, ports=[[t_, (P['ox']+x)*16+8, (P['oy']+y)*16] for t_, x, y in land_ports], camps=[X(q) for q in camps], chests=[X(q) for q in chests], great=[X(q) for q in great], reef=[X(q) for q in reef], ham=[X(q) for q in ham])
+    if new: out['pal'] = P['pal']; out['g'] = P['g']; out['wild'] = 1
+    return out
 if __name__ == '__main__':
     only = sys.argv[1:]; J = json.load(open(O+'isles.json')) if only else {}
     for k, P in I.items():

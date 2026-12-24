@@ -187,7 +187,7 @@ func _places() -> Array:
 		for P in main.ocean.piers:
 			if P.isle == I.k: pr = P.p
 		if pr == Vector2.INF: pr = I.rect.get_center()
-		a.append([nice(main.ZTITLE[I.k]), "An island far out at sea.", func(): _to(pr, nice(main.ZTITLE[I.k]))])
+		a.append([nice(main.ZTITLE[I.k]), (str(main.Wild.D[I.k].e) + "." if main.Wild.D.has(I.k) else "An island far out at sea."), func(): _to(pr, nice(main.ZTITLE[I.k]))])
 	a.append(["The Open Sea", "At the helm of your own sloop, with nothing but water around.", func(): _to(Vector2(-9000, main.WORLD.y * 0.45), "the open sea")])
 	for d in main.dungeon_specs:
 		a.append([str(d[1]), "The door of a dungeon.", func(): _to((d[3] as Vector2) + Vector2(0, 40), str(d[1]))])

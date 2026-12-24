@@ -28,13 +28,13 @@ func _process(dt: float) -> void:
 	# ---- forest spirit
 	if spirit.is_empty():
 		spirit_t -= dt
-		if spirit_t <= 0.0 and out and main.zone in ["forest", "hollow", "swamp"] and main.atm_k.x > 0.12:
+		if spirit_t <= 0.0 and out and (main.zone in ["forest", "hollow", "swamp"] or main.Wild.D.get(main.zone, {}).has("spirit")) and main.atm_k.x > 0.12:
 			var side := -1.0 if rng.randf() < 0.5 else 1.0
 			spirit = {"p": c + Vector2(side * rng.randf_range(110, 170), rng.randf_range(-10, 60)), "v": Vector2(-side * rng.randf_range(7, 12), 0), "life": 0.0, "max": rng.randf_range(16, 24)}
 	else:
 		spirit.life += dt
 		spirit.p += spirit.v * dt
-		if spirit.life > spirit.max or not out or not main.zone in ["forest", "hollow", "swamp"]:
+		if spirit.life > spirit.max or not out or not (main.zone in ["forest", "hollow", "swamp"] or main.Wild.D.get(main.zone, {}).has("spirit")):
 			spirit = {}
 			spirit_t = rng.randf_range(45, 110)
 	# ---- sand worm in the storm
@@ -75,7 +75,9 @@ func _draw() -> void:
 	var t := Time.get_ticks_msec() / 1000.0
 	if not spirit.is_empty():
 		var k: float = minf(1.0, spirit.life / 4.0) * minf(1.0, (spirit.max - spirit.life) / 4.0)
-		_spirit((spirit.p as Vector2).round(), k * (0.45 + main.atm_k.x * 0.5), t)
+		draw_set_transform((spirit.p as Vector2).round())      # far out at sea world numbers grow too coarse for small shapes
+		_spirit(Vector2.ZERO, k * (0.45 + main.atm_k.x * 0.5), t)
+		draw_set_transform(Vector2.ZERO)
 	if not worm.is_empty():
 		var e: float = sin(clampf(worm.life / worm.max, 0.0, 1.0) * PI)
 		_worm(worm.p, worm.d, e, main.storm_k, t)

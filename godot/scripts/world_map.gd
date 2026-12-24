@@ -60,7 +60,7 @@ func _clamp_center() -> void:
 
 func _zoom_at(q: Vector2, f: float) -> void:
 	var before := to_world(q)
-	zoom = clampf(zoom * f, 0.34, 40.0)
+	zoom = clampf(zoom * f, 0.29, 40.0)
 	var after := to_world(q)
 	center += before - after
 	_clamp_center()
@@ -229,7 +229,7 @@ func _draw_isle(S: Node2D, I) -> void:
 	var cut := box.intersection(R)
 	var tex: Texture2D = I.tmap()
 	var tk: Vector2 = tex.get_size() / box.size
-	draw_texture_rect_region(tex, cut, Rect2((cut.position - a) * tk, cut.size * tk), Color.WHITE if known else Color(0.24, 0.36, 0.48, 0.32))
+	draw_texture_rect_region(tex, cut, Rect2((cut.position - a) * tk, cut.size * tk), Color.WHITE if known else (Color(0.62, 0.68, 0.74, 0.80) if I.J.has("wild") else Color(0.24, 0.36, 0.48, 0.32)))
 	var c := box.get_center()
 	if not known:
 		for i in 9:

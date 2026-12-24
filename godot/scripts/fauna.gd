@@ -2,12 +2,13 @@ extends Node2D
 ## The gentle side of the far isles: strange animals that graze, play and take fright, birds that peck about in little
 ## companies and burst into the air, skeins passing over. Move slowly and most of them will let Kael stroke them.
 ## Everything met, gentle or not, is written into the bestiary (Inventory > Tips).
-const WHO := {"hrim": [["foxfire", "mammoth"], ["ptarmigan"]], "skarn": [["emberling", "ashtortoise"], ["emberraven"]], "verd": [["capybara", "leaffawn"], ["macaw", "toucan"]],
+static var WHO: Dictionary = {"hrim": [["foxfire", "mammoth"], ["ptarmigan"]], "skarn": [["emberling", "ashtortoise"], ["emberraven"]], "verd": [["capybara", "leaffawn"], ["macaw", "toucan"]],
 	"aval": [["cloudsheep", "wolpert"], ["peacock", "goldfinch"]], "coral": [["cococrab", "sealpup"], ["flamingo", "cockatoo"]], "grave": [["lampsnail", "ghostcat"], ["gravecrow", "soulowl"]]}
 ## speed at a walk, at a run, how near a hurried stranger may come, body height
 const HOW := {"foxfire": [34, 150, 74, 20], "mammoth": [20, 70, 40, 26], "emberling": [38, 170, 70, 14], "ashtortoise": [8, 14, 0, 24], "capybara": [18, 90, 34, 20], "leaffawn": [28, 180, 100, 34], "cloudsheep": [18, 96, 52, 22],
 	"wolpert": [32, 190, 90, 20], "cococrab": [26, 110, 56, 14], "sealpup": [16, 60, 40, 20], "lampsnail": [5, 6, 0, 22], "ghostcat": [30, 130, 58, 18]}
 const FLOCK := {"ptarmigan": 5, "emberraven": 4, "macaw": 3, "toucan": 2, "peacock": 1, "goldfinch": 8, "flamingo": 6, "cockatoo": 4, "gravecrow": 6, "soulowl": 1}
+static func _static_init() -> void: WHO.merge(preload("res://scripts/wilds.gd").col("who"))
 const TXT := {
 	"rimehorn": ["Rimehorn", "Its horns are ice that never melts. It lowers them, and the ground behind it freezes into spikes."], "stalker": ["Glass Stalker", "Hold it to the light and you could read through it. It strikes twice, always twice."], "frostowl": ["Frost Owl", "It loses feathers on purpose. Each one is cold enough to cut."], "yeti": ["The Old Hunger", "The court of Hrimfell fed it once a year. It has been a long time since the last feast."],
 	"magmacrab": ["Slag Crab", "It carries a small volcano and is proud of it."], "cinderhound": ["Cinder Hound", "Two heads, one fire. They take turns being angry."], "sootwing": ["Sootwing", "What falls from its wings is still burning."], "kilnwyrm": ["Kiln Wyrm", "The smiths of Skarn did not build their first furnace. They found it asleep."],

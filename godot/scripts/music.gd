@@ -88,7 +88,8 @@ func _gen(kind: String) -> AudioStreamWAV:
 	st.loop_end = n
 	return st
 
-const TRACKS := {"title": "explore", "village": "town", "forest": "forest", "town": "town", "snow": "high", "high": "high", "swamp": "swamp",
+static func _static_init() -> void: TRACKS.merge(preload("res://scripts/wilds.gd").col("mus"))
+static var TRACKS: Dictionary = {"title": "explore", "village": "town", "forest": "forest", "town": "town", "snow": "high", "high": "high", "swamp": "swamp",
 	"hollow": "hollow", "desert": "explore", "japan": "japan", "lava": "blood", "sunken": "sunken", "blood": "blood", "capital": "capital", "interior": "town", "sea": "explore", "veil": "sunken", "isle": "sunken",
 	"hrim": "high", "skarn": "blood", "verd": "swamp", "aval": "japan", "coral": "explore", "grave": "hollow"}
 

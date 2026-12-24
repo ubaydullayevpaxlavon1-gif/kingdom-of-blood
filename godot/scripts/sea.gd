@@ -5,7 +5,7 @@ const Prop = preload("res://scripts/sea_prop.gd")
 const Ship = preload("res://scripts/ship.gd")
 const D := "res://assets/sea/"
 const T := 16
-const OPEN := Rect2(-34000, -37500, 151000, 124000)   # how far one can sail
+const OPEN := Rect2(-97600, -41600, 272000, 130000)   # how far one can sail
 const STONES := ["stone_wreck", "stone_crystal", "stone_tree", "stone_face"]
 const STONE_LORE := {"stone_wreck": "\"We came for its silver. It let us land.\"", "stone_crystal": "\"The rock here grows toward the moon, as we once did.\"",
 	"stone_tree": "\"It drinks the light and remembers every name.\"", "stone_face": "\"He closed his eyes so that the thing below would sleep.\""}
@@ -121,6 +121,24 @@ func show_isle(I) -> void:
 	m.set_shader_parameter("isl_o", Vector2(I.ox, I.oy))
 	m.set_shader_parameter("isl_n", Vector2(I.w, I.h))
 	m.set_shader_parameter("isl_th", int(I.J.get("th", 0)))
+	if I.J.has("pal"): _paint(m, I.J)
+
+## The colours one of the wild lands wears (tools/wilds.py): each ground gets a dark and a light tone of its own.
+func _paint(m: ShaderMaterial, j: Dictionary) -> void:
+	var P: Dictionary = j.pal
+	var v := func(a: Array, d := 255.0) -> Vector3: return Vector3(a[0], a[1], a[2]) / d
+	var cs := PackedVector3Array()
+	for a in P.c: cs.append(v.call(a))
+	for a in P.path: cs.append(v.call(a))
+	for a in P.sand: cs.append(v.call(a))
+	m.set_shader_parameter("w_c", cs)
+	m.set_shader_parameter("w_g", Vector4i(int(j.g[0]), int(j.g[1]), int(j.g[2]), int(j.g[3])))
+	m.set_shader_parameter("w_rock", v.call(P.rock))
+	for q in ["wat", "vein", "sp1", "sp2"]:
+		var c: Vector3 = v.call(P[q])
+		m.set_shader_parameter("w_" + q, Vector4(c.x, c.y, c.z, float(P[q][3])))
+	m.set_shader_parameter("w_spg", float(P.spg))
+	m.set_shader_parameter("w_fx", int(P.fx))
 
 ## Rewrites the kingdom's tiles where the harbours, the lake and the new roads lie, and clears what stood there.
 func patch() -> void:
@@ -267,6 +285,7 @@ func details(ch: Node, b: Vector2i) -> void:
 				continue
 			if cur != own:
 				var G: Dictionary = far.GROW[cur.k]
+				if far.W[cur.k].has("tuft"): ch.modulate = far.W[cur.k].tuft
 				if G.has(imat[k]) and r.randf() < G[imat[k]][0]:
 					ch.add(main._pick(G[imat[k]][1], r), Vector2(tx * T + r.randf_range(5, 11), ty * T + r.randf_range(10, 15)), r.randf() < 0.5)
 				continue

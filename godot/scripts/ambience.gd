@@ -6,6 +6,7 @@ extends Node
 
 const LAYERS := ["wind", "dunes", "rain", "downpour", "roof", "snow", "water", "sea", "ship", "gulls", "birds", "crickets", "frogs", "cave"]
 const GAIN := {"wind": -3.0, "dunes": -3.0, "rain": -3.0, "downpour": -4.0, "roof": -3.0, "snow": -2.0, "water": -3.0, "sea": -3.0, "ship": -3.0, "gulls": -9.0, "birds": -5.0, "crickets": -8.0, "frogs": -6.0, "cave": -3.0}
+const Wild = preload("res://scripts/wilds.gd")
 const WIND := {"high": 0.75, "snow": 0.8, "desert": 0.55, "lava": 0.35, "blood": 0.4, "hollow": 0.4, "sunken": 0.35, "capital": 0.22, "town": 0.22, "forest": 0.16, "swamp": 0.14, "japan": 0.24, "sea": 0.6, "veil": 0.45, "isle": 0.35, "hrim": 0.85, "skarn": 0.4, "verd": 0.16, "aval": 0.2, "coral": 0.4, "grave": 0.45}
 
 var main: Node
@@ -88,9 +89,9 @@ func _process(d: float) -> void:
 	var precip: String = main.wx_precip
 	var sail: bool = main.player.get("sailing") != null
 	var want := {}
-	var blow := clampf(WIND.get(z, 0.25) + wk * 0.35 + storm * wk * 0.35, 0.0, 1.0)
+	var blow := clampf(float(WIND.get(z, Wild.D[z].wind if Wild.D.has(z) else 0.25)) + wk * 0.35 + storm * wk * 0.35, 0.0, 1.0)
 	# the desert has its own wind: sand hissing over the dunes, a roar in a sandstorm
-	var arid := z == "desert"
+	var arid: bool = z == "desert" or (Wild.D.has(z) and Wild.D[z].has("arid"))
 	want["dunes"] = clampf(blow + wk * 0.4, 0.0, 1.0) if arid else 0.0
 	want["wind"] = 0.0 if arid else blow
 	# a shower patters on the leaves; a storm is a wall of water
@@ -106,9 +107,9 @@ func _process(d: float) -> void:
 	want["ship"] = 0.7 if sail else 0.0
 	var calm := 1.0 - clampf(wk * 1.2, 0.0, 1.0)
 	want["gulls"] = (1.0 - night) * calm * water_k * (0.6 if salt and z != "grave" else 0.0)
-	want["birds"] = (1.0 - night) * calm * (0.8 if z in ["town", "forest", "japan", "capital", "swamp"] and not sail else 0.0)
-	want["crickets"] = smoothstep(0.35, 0.8, night) * calm * (0.9 if z in ["town", "forest", "japan", "capital", "high", "isle", "verd", "aval", "coral"] and not sail else 0.0)
-	want["frogs"] = (0.35 + 0.65 * night) * (1.0 if z == "swamp" else 0.0)
+	want["birds"] = (1.0 - night) * calm * (0.8 if z in ["town", "forest", "japan", "capital", "swamp"] and not sail else 0.0) if not Wild.D.has(z) else (1.0 - night) * calm * 0.8 * float(Wild.D[z].bird)
+	want["crickets"] = smoothstep(0.35, 0.8, night) * calm * (0.9 if z in ["town", "forest", "japan", "capital", "high", "isle", "verd", "aval", "coral"] and not sail else 0.0) if not Wild.D.has(z) else smoothstep(0.35, 0.8, night) * calm * 0.9 * float(Wild.D[z].cricket)
+	want["frogs"] = (0.35 + 0.65 * night) * (1.0 if z == "swamp" or (Wild.D.has(z) and Wild.D[z].has("frog")) else 0.0)
 	want["cave"] = 0.0
 	if cave:
 		for k in want:

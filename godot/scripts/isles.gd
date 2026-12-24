@@ -3,12 +3,13 @@ extends Node2D
 ## the kingdom or larger (tools/isles.py), with its own ground, woods, beasts, keepers, a riddle and a door behind it.
 ## Tiles are read only when a ship draws near and dropped again far away; scenery is grown bucket by bucket.
 const Prop = preload("res://scripts/sea_prop.gd")
+const Wild = preload("res://scripts/wilds.gd")
 const D := "res://assets/sea/"
 const T := 16
-const TITLE := {"hrim": "HRIMFELL", "skarn": "SKARN", "verd": "VERDANCE", "aval": "AVALORN", "coral": "THE CORAL THRONE", "grave": "GRAVEWATER"}
+static var TITLE: Dictionary = {"hrim": "HRIMFELL", "skarn": "SKARN", "verd": "VERDANCE", "aval": "AVALORN", "coral": "THE CORAL THRONE", "grave": "GRAVEWATER"}
 
 ## z: whose ground, props and tints it borrows · mobs: what camps there · seal: what must be woken · gate: what it opens
-const W := {
+static var W: Dictionary = {
 	"hrim": {"z": "snow", "lv": 8, "gate": "icegate", "door": ["Halls of the Hoarfrost King", "castle"], "seal": "brazier", "verb": "Light the frost brazier", "done": "The blue flame holds",
 		"keep": [["knight", "Hroth, Shield of Ice"], ["polarbear", "Old Whitejaw"], ["wraith", "The Sleeping Queen"]],
 		"mobs": [["rimehorn", "rimehorn"], ["stalker", "stalker", "stalker"], ["frostowl", "frostowl"], ["rimehorn", "frostowl"], ["stalker", "wolf", "wolf"], ["polarbear", "stalker"], ["skel", "knight", "frostowl"]],
@@ -47,10 +48,10 @@ const W := {
 		"open": "Something inside unbolts the door", "land": "Mourners' Landing", "ship": "The Last Passage", "gift": "ring_life", "col": Color(1.0, 0.35, 0.4), "gift2": "dmg"}}
 
 ## one old terror to each isle, asleep beside its wonders
-const TERROR := {"hrim": "yeti", "skarn": "kilnwyrm", "verd": "coil", "aval": "chimera", "coral": "angler", "grave": "gravebeast"}
+static var TERROR: Dictionary = {"hrim": "yeti", "skarn": "kilnwyrm", "verd": "coil", "aval": "chimera", "coral": "angler", "grave": "gravebeast"}
 
 ## what grows: ground material -> [how thick, {kind: weight}] ("*" = voxel relic, "kind@zone" = another land's look)
-const FLORA := {
+static var FLORA: Dictionary = {
 	"hrim": {2: [0.30, {"snowpine": 8, "icerock": 1.6, "rock": 0.8, "*icespike": 0.35, "dead": 0.5, "frozensoldier": 0.12, "buriedsword": 0.15}], 8: [0.05, {"icerock": 3, "*icespike": 0.8}]},
 	"skarn": {8: [0.17, {"charred": 5, "rock": 3, "*obsid": 0.9, "thorn": 0.5, "ribcage": 0.12}], 10: [0.34, {"thorn": 4, "charred": 2, "rock": 1, "*obsid": 0.6, "bloodtree": 0.08}]},
 	"verd": {1: [0.62, {"*jtree": 0.22, "*fern": 1.4, "giant": 0.7, "tree": 3.4, "palm": 1.6, "bamboo": 1.2, "bush": 2, "*blossom": 0.35, "*blossomv": 0.35, "log": 0.3, "willow": 0.8, "mosspillar": 0.1}],
@@ -61,7 +62,7 @@ const FLORA := {
 	"coral": {6: [0.17, {"palm": 7, "rock": 1, "bush@town": 0.7, "coral": 0.5}], 11: [0.42, {"palm": 6, "*fern": 1.6, "tree@town": 0.7, "bush@town": 2.5, "*blossom": 0.35, "giant": 0.15, "rock": 0.4}], 9: [0.44, {"palm": 4, "willow": 1, "bamboo": 1.5, "bush@forest": 2, "*blossomv": 0.4}]},
 	"grave": {5: [0.26, {"twisted": 3, "dead": 3, "hollowtree": 1.2, "grave": 2.2, "*graves": 0.55, "deadblack": 0.6, "mushglow": 0.4, "rock": 0.6, "*hangtree": 0.06, "lanterntree": 0.08}],
 		3: [0.20, {"dead": 3, "rock": 2, "grave": 1, "deadblack": 1}], 9: [0.36, {"willow": 3, "dead": 2, "mushglow": 1, "twisted": 1}]}}
-const GROW := {
+static var GROW: Dictionary = {
 	"hrim": {2: [0.28, {"grass_snow": 2, "snowmound": 2.2, "ice_crystals": 1.0, "pebbles": 0.3}], 8: [0.05, {"ice_crystals": 2, "snowmound": 1}]},
 	"skarn": {8: [0.30, {"ash": 3, "crack_lava": 1.2, "pebbles": 0.8, "bones": 0.4, "skull": 0.15}], 10: [0.42, {"grass_red": 4, "ash": 1, "blood_crystals": 0.2, "bones": 0.3}]},
 	"verd": {1: [0.66, {"fern_big": 3, "fern": 2.4, "grass_dark": 3, "mossrock": 0.5, "mush_red": 0.5, "mush_glow": 0.4, "flowers_pink": 0.3}], 0: [0.6, {"tallgrass": 3, "fern": 1.5, "flowers_red": 1, "flowers_purple": 0.7, "grass_a": 3}],
@@ -71,7 +72,7 @@ const GROW := {
 	"coral": {6: [0.12, {"shells": 3, "pebbles_sand": 1.4, "bones": 0.15, "skull": 0.05}], 11: [0.56, {"grass_a": 3, "tallgrass": 2, "flowers_red": 1, "flowers_pink": 1.4, "fern": 1}], 9: [0.5, {"fern_big": 2, "grass_swamp": 2, "flowers_pink": 0.5, "reeds": 1}]},
 	"grave": {5: [0.44, {"grass_purple": 3, "grave_a": 0.35, "grave_b": 0.35, "candles": 0.45, "bones": 0.5, "skull": 0.25, "mush_violet": 0.6}], 3: [0.34, {"grass_dry": 2, "pebbles": 1.5, "bones": 0.6, "grave_b": 0.2}], 9: [0.44, {"grass_swamp": 3, "reeds": 1.2, "mush_glow": 0.8, "candles": 0.2}]}}
 ## the wonders of each isle: [relic, what is gathered round it, how many, how wide]
-const GREAT := {
+static var GREAT: Dictionary = {
 	"hrim": [["*iceking", "*icespike", 3, 105], ["*iceship", "buriedsword", 6, 120], ["ruintower", "ruinwall", 4, 110], ["frozenbeast", "frozensoldier", 5, 90], ["icefall", "*icespike", 2, 100], ["*iceking", "frozensoldier", 7, 110]],
 	"skarn": [["*fireface", "*obsid", 3, 110], ["*columns", "*obsid", 2, 110], ["*dskull", "ribcage", 3, 130], ["ruintower", "ruinwall", 4, 110], ["*dskull", "buriedsword", 7, 140], ["*columns", "*columns", 2, 130]],
 	"verd": [["*serpent", "*blossom", 4, 115], ["*jtree", "mushglow", 5, 110], ["ruinarch", "mosspillar", 5, 100], ["*serpent", "*totemc", 2, 110], ["treehouse", "*blossomv", 4, 110], ["*jtree", "*blossomv", 6, 120]],
@@ -81,8 +82,15 @@ const GREAT := {
 const TOTEMS := ["totemd", "totemb", "totemc", "totem"]      # gold, red, green, violet: the order the stair wants
 const TOTEM_AT := [2, 0, 3, 1]                               # which seal ground each of them stands on
 ## the light that lies on each isle's woods
-const TONE := {"verd": Color(1.22, 1.34, 1.08), "aval": Color(1.0, 1.1, 1.15), "coral": Color(1.25, 1.28, 1.08)}
-const BIG := ["*jtree", "*goldtree", "*hangtree", "giant", "*columns", "bloodtree"]
+static var TONE: Dictionary = {"verd": Color(1.22, 1.34, 1.08), "aval": Color(1.0, 1.1, 1.15), "coral": Color(1.25, 1.28, 1.08)}
+static var BIG: Array = ["*jtree", "*goldtree", "*hangtree", "giant", "*columns", "bloodtree"]
+
+## the fifteen wild lands join the six isles in every table
+static func _static_init() -> void:
+	TITLE.merge(Wild.col("t")); W.merge(Wild.D); TERROR.merge(Wild.col("terror"))
+	FLORA.merge(Wild.col("flora")); GROW.merge(Wild.col("grow")); GREAT.merge(Wild.col("great")); TONE.merge(Wild.col("tone"))
+	HAM.merge(Wild.col("ham"))
+	BIG.append_array(Wild.BIG)
 
 class Isle:
 	var k := ""
@@ -102,9 +110,20 @@ class Isle:
 		var f := FileAccess.open("res://assets/sea/isle%s.dat" % ("" if k == "isle" else "_" + k), FileAccess.READ)
 		f.get_32(); f.get_32()
 		var n := f.get_32()
-		var r := f.get_buffer(f.get_length() - 12).decompress(n, FileAccess.COMPRESSION_DEFLATE)
-		n = w * h
-		rgb = r.slice(0, n * 3); mat = r.slice(n * 3, n * 4); blk = r.slice(n * 4, n * 5)
+		var q := w * h
+		if k == "isle":
+			var o := f.get_buffer(f.get_length() - 12).decompress(n, FileAccess.COMPRESSION_DEFLATE)
+			rgb = o.slice(0, q * 3); mat = o.slice(q * 3, q * 4); blk = o.slice(q * 4, q * 5)
+			return
+		# the floor map's red channel is the material, but for the few tiles under the jetties, listed at the end
+		var np := f.get_32()
+		var r := f.get_buffer(f.get_length() - 16).decompress(n, FileAccess.COMPRESSION_ZSTD)
+		rgb = r.slice(0, q * 3); blk = r.slice(q * 3, q * 4)
+		var im := Image.create_from_data(w, h, false, Image.FORMAT_RGB8, rgb)
+		im.convert(Image.FORMAT_R8)
+		mat = im.get_data()
+		for i in np:
+			mat[r.decode_u32(q * 4 + i * 4)] = r[q * 4 + np * 4 + i]
 	func drop() -> void:
 		mat = PackedByteArray(); blk = PackedByteArray(); rgb = PackedByteArray()
 	func tmap() -> Texture2D:
@@ -179,7 +198,7 @@ func _build(I: Isle) -> void:
 	main.ents.add_child(g)
 	gates[k] = g
 	sea._poi(gp, C.door[0], "dungeon")
-	var av: Array = {"hrim": ["*brazier", "frozensoldier"], "skarn": ["*obsid", "torch"], "verd": ["mosspillar", "torch"], "aval": ["*angel", "lamp"], "coral": ["palm", "torch"], "grave": ["*reaper", "lamp"]}[k]
+	var av: Array = {"hrim": ["*brazier", "frozensoldier"], "skarn": ["*obsid", "torch"], "verd": ["mosspillar", "torch"], "aval": ["*angel", "lamp"], "coral": ["palm", "torch"], "grave": ["*reaper", "lamp"]}.get(k, C.get("av", []))
 	for s in [-1.0, 1.0]:
 		_p(av[0] if k != "hrim" else "*icespike", gp + Vector2(s * 176, 40), z)
 		for i in 3:
@@ -196,13 +215,13 @@ func _build(I: Isle) -> void:
 		seals[k].append(m)
 		main.elite_specs.append([C.keep[i][0], at + Vector2(0, 74), z, int(C.lv) + 1, C.keep[i][1]])
 		for a in 4:
-			_p({"hrim": "*icespike", "skarn": "*obsid", "verd": "mosspillar", "aval": "pillar", "coral": "palm", "grave": "torch"}[k], at + Vector2.from_angle(PI * 0.25 + a * PI * 0.5) * Vector2(104, 70) + Vector2(0, -6), z)
+			_p({"hrim": "*icespike", "skarn": "*obsid", "verd": "mosspillar", "aval": "pillar", "coral": "palm", "grave": "torch"}.get(k, C.get("post", "torch")), at + Vector2.from_angle(PI * 0.25 + a * PI * 0.5) * Vector2(104, 70) + Vector2(0, -6), z)
 	g.lit = opened(k)
 	# landings
 	var np := 0
 	for P in J.ports:
 		var at := Vector2(P[1], P[2])
-		var nm: String = C.land if np == 0 else ["", "East Landing", "West Landing"][np] + " of " + TITLE[k].capitalize()
+		var nm: String = C.land if np == 0 else ["", "West Landing", "East Landing"][np] if C.has("t") else ["", "East Landing", "West Landing"][np] + " of " + TITLE[k].capitalize()
 		if k == "skarn" and np == 1: nm = "Slag Landing"
 		if P[0] == "harbour":
 			var hz := "town" if k == "aval" else "forest"
@@ -259,17 +278,18 @@ func _build(I: Isle) -> void:
 		_hamlet(I, v2(c), hi, r)
 		hi += 1
 
-const HAM := {"aval": ["Honeyfield", "Larksong", "Sunhollow", "Orchard End"], "coral": ["Driftwood"], "verd": ["Canopy's Edge"]}
+static var HAM: Dictionary = {"aval": ["Honeyfield", "Larksong", "Sunhollow", "Orchard End"], "coral": ["Driftwood"], "verd": ["Canopy's Edge"]}
 func _hamlet(I: Isle, c: Vector2, n: int, r: RandomNumberGenerator) -> void:
 	var k := I.k
-	var z: String = {"aval": "town", "coral": "desert", "verd": "forest"}[k]
+	var z: String = {"aval": "town", "coral": "desert", "verd": "forest"}.get(k, W[k].get("hz", "town"))
 	var gid := hash("ham_%s_%d" % [k, n])
 	var roles: Array = VillArt.ZN.get(z, {}).get("roles", ["idler"])
 	var nm: String = HAM[k][n]
 	var at := [Vector2(-226, -64), Vector2(-70, -138), Vector2(108, -132), Vector2(246, -50), Vector2(-250, 116), Vector2(248, 124)]
 	for i in at.size():
 		var role: String = roles[r.randi() % roles.size()]
-		_p("house", c + at[i], z, {"zone": z, "role": role})
+		if W[k].get("hut", false): _p("*stilthut", c + at[i], z)
+		else: _p("house", c + at[i], z, {"zone": z, "role": role})
 		var door: Vector2 = c + at[i] + Vector2(0, 14)
 		main.specs.append(["v", VillArt.look(r, role, {}, z), door + Vector2(r.randf_range(-26, 26), r.randf_range(22, 44)), door, ["Orrin", "Tamsin", "Wat", "Elsbeth", "Corin", "Maud", "Perrin", "Ysolt", "Hob"][(i + n * 2) % 9], 24.0, gid])
 	_p("well", c + Vector2(0, -8), z)
@@ -322,6 +342,7 @@ func grow(b: Vector2i) -> Array:
 			var kind: String = main._pick(F[m][1], r)
 			if kind in BIG and (I.blk[i - 4] != 0 or I.blk[i + 4] != 0 or I.blk[i - 3 * I.w] != 0 or I.blk[i + 3 * I.w] != 0):
 				kind = "bush" if z != "lava" else "rock"
+				if W[I.k].has("t"): kind = "*fern" if I.k in ["xoch", "mang"] else "*rockg"
 			if kind == "palm":
 				kind = _palm(p)
 			var n
@@ -370,7 +391,7 @@ func _near() -> Array:
 	return []
 
 func gate_off(k: String) -> Vector2:
-	return Vector2(0, {"pyramid": -8.0, "skullrock": -24.0}.get(W[k].gate, -34.0))
+	return Vector2(0, {"pyramid": -8.0, "skullrock": -24.0}.get(Wild.front(W[k].gate) if W[k].has("t") else W[k].gate, -34.0))
 
 func prompt() -> void:
 	var n := _near()
@@ -472,7 +493,7 @@ func _open(k: String) -> void:
 	get_tree().create_timer(3.8).timeout.connect(func():
 		main.shake(8.0)
 		Sfx.play("rumble")
-		main.hud.big_text(W[k].open.to_upper(), W[k].door[0] + " stands open", W[k].col, 4.0, "felled")
+		main.hud.big_text(str(W[k].open).to_upper(), W[k].door[0] + " stands open", W[k].col, 4.0, "felled")
 		Game.gold += 3000
 		Game.add_item(it)
 		main.popup(main.player.global_position + Vector2(0, -40), Game.ITEMS[it].name.to_upper(), true, Game.RAR_COL[Game.ITEMS[it].rar])
@@ -491,7 +512,7 @@ func _count() -> void:
 	if n >= L.size() and not Game.flags.get("isles_all", false):
 		Game.flags["isles_all"] = true
 		get_tree().create_timer(5.0).timeout.connect(func():
-			main.hud.big_text("LORD OF THE SIX ISLES", "Every wind on the Crimson Sea fills your sails now", Color("f0d890"), 5.0, "felled")
+			main.hud.big_text("LORD OF ALL THE ISLES", "Every wind on the Crimson Sea fills your sails now", Color("f0d890"), 5.0, "felled")
 			Game.gold += 12000
 			Game.add_item("ashen")
 			Game.save_game(main.world_pos()))
