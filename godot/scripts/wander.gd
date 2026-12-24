@@ -177,6 +177,9 @@ func _places() -> Array:
 		var gt: Vector2 = main.castle.position + main.Castle.GATE + Vector2(0, 46)
 		a.append(["Stormhold Castle", "The seat of King Stefan XV.", func(): _to(gt, "Stormhold")])
 	a.append(["The Coliseum of Blood", "Wager your souls against its champions.", func(): _to(main.AR_POS + Vector2(0, 44), "the Coliseum")])
+	for z: String in main.RC:
+		var rp: Vector2 = main.RC[z][0] + Vector2(0, 46)
+		a.append([main.RC[z][1], "Nine horses, one purse. " + ("Racing under the oaks." if z == "town" else "Racing on the frozen north."), func(): _to(rp, main.RC[z][1])])
 	if main.home_pos != Vector2.INF: a.append(["Kael's House", "Four walls of your own.", func(): _to(main.home_pos + Vector2(0, 26), "your house")])
 	if main.uw_gate_pos != Vector2.INF: a.append(["The Goblin Hole", "Something stirs below.", func(): _to(main.uw_gate_pos + Vector2(0, 44), "the Goblin Hole")])
 	for I in main.ocean.all:

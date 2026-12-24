@@ -186,6 +186,9 @@ func _pos(b: Array) -> Vector2:
 	return p + Vector2(0, Game.VH - 270.0)
 
 func _buttons() -> Array:
+	var mr := _main()
+	if mode == "game" and mr and mr.mine and mr.mine.has_method("drive"):
+		return BTN.filter(func(b): return b[0] in ["attack", "dodge", "pause"])
 	if mode == "game":
 		return BTN + WBTN if Game.wander else BTN
 	var m := _main()

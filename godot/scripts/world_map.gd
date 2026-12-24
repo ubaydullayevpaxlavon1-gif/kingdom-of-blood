@@ -286,7 +286,7 @@ func _draw() -> void:
 			if R.has_point(c):
 				var nm: String = main.ZTITLE[z]
 				_txt(nm, Vector2(c.x - _w(nm) / 2.0, c.y - 6), Color(0.95, 0.88, 0.7, 0.9))
-	var kc := {"town": Color("f0d890"), "hamlet": Color("c8b08a"), "shrine": Color("8ac8ff"), "mine": Color("a89080"), "village": Color("ffffff"), "lair": Color("ff4040"), "dungeon": Color("c88aff"), "city": Color("6af0d0"), "mission": Color("ff4a2a"), "arena": Color("ffb040"), "port": Color("bfe6ff"), "gate": Color("8fc8e8")}
+	var kc := {"town": Color("f0d890"), "hamlet": Color("c8b08a"), "shrine": Color("8ac8ff"), "mine": Color("a89080"), "village": Color("ffffff"), "lair": Color("ff4040"), "dungeon": Color("c88aff"), "city": Color("6af0d0"), "mission": Color("ff4a2a"), "arena": Color("ffb040"), "race": Color("f0d070"), "port": Color("bfe6ff"), "gate": Color("8fc8e8")}
 	for p in main.pois:
 		var key: String = "%s@%d,%d" % [p[1], int(p[0].x), int(p[0].y)]
 		if not Game.discovered.has(key):
@@ -308,6 +308,10 @@ func _draw() -> void:
 				draw_line(q + Vector2(0, -3), q + Vector2(0, 3), col, 1.0)
 				draw_line(q + Vector2(-2, -1), q + Vector2(2, -1), col, 1.0)
 				draw_arc(q + Vector2(0, 0.5), 3.0, 0.2, PI - 0.2, 8, col, 1.0)
+			"race":
+				# a horseshoe
+				Puppet.disc(self, q, 5.0, Color(0, 0, 0, 0.7))
+				draw_arc(q, 3.0, PI * 0.7, PI * 2.3, 12, col, 2.0)
 			"arena":
 				# crossed swords
 				Puppet.disc(self, q, 4.0, Color(0, 0, 0, 0.7))
@@ -320,7 +324,7 @@ func _draw() -> void:
 				draw_arc(q, 4.0, 0, TAU, 12, Color(0, 0, 0, 0.8), 1.0)
 			"outpost": continue
 			_: draw_rect(Rect2(q - Vector2(1, 1), Vector2(2, 2)), col)
-		if zoom >= 8.0 or (zoom >= 4.0 and p[2] in ["town", "village", "shrine", "dungeon", "city", "mission", "arena", "port"]):
+		if zoom >= 8.0 or (zoom >= 4.0 and p[2] in ["town", "village", "shrine", "dungeon", "city", "mission", "arena", "race", "port"]):
 			_txt(p[1], Vector2(q.x + 4, q.y + 3), Color(col.r, col.g, col.b, 0.9))
 	if zoom >= 1.6:
 		for m in main.ops.marks():

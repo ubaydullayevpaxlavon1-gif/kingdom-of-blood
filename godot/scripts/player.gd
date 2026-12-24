@@ -185,6 +185,11 @@ func _physics_process(dt: float) -> void:
 	dead_t = dead_t + dt if dead else 0.0
 	if dead: queue_redraw()
 	main = get_tree().get_first_node_in_group("main")
+	if main and main.mine and main.mine.has_method("drive"):
+		lantern.visible = false       # in the saddle on the racing ground: the race moves him and draws him
+		main.mine.drive(self)
+		queue_redraw()
+		return
 	lantern.energy = Game.night() * (0.5 if main and main.zone in ["snow", "high"] else 0.9) + (0.25 if main and main.zone == "forest" else 0.0)
 	lantern.visible = lantern.energy > 0.03 or (main != null and (main.mine != null or main.inside != null))
 	if main and main.mine:
@@ -1790,6 +1795,8 @@ func _draw_ride() -> void:
 		"walk": stepping, "ph": t * 12.0, "speed": 70.0})
 
 func _draw() -> void:
+	if main and main.mine and main.mine.has_method("drive"):
+		return
 	if riding and not dead:
 		_draw_ride()
 		return

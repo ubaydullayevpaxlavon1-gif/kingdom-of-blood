@@ -1029,6 +1029,69 @@ func _ar_place() -> void:
 	Game.discovered["%s@%d,%d" % ["The Coliseum of Blood", int(AR_POS.x), int(AR_POS.y)]] = true
 	fire_spots.append(["arena", "Coliseum Forecourt", AR_POS + Vector2(150, 74), "town"])
 
+# ---------------------------------------------------------------- THE RACING GROUNDS
+const RC := {"town": [Vector2(10632, 7256), "Greenvale Downs"], "snow": [Vector2(49208, 7336), "Frostmourne Oval"]}
+var courses := {}
+
+## Open ground for the two courses (called right after the Coliseum's).
+func _rc_place() -> void:
+	for z: String in RC:
+		var c: Vector2 = RC[z][0]
+		var r := Rect2(c + Vector2(-330, -390), Vector2(660, 620))
+		for i in scatter_pos.size():
+			if r.has_point(scatter_pos[i]): scatter_kind[i] = 255
+		specs = specs.filter(func(sp): return not (sp[0] == "p" and r.has_point(sp[2])))
+		spawns = spawns.filter(func(sp): return not r.grow(160).has_point(sp[1]))
+		chest_specs = chest_specs.filter(func(q): return not (q is Array and q.size() > 1 and q[1] is Vector2 and r.has_point(q[1])))
+		for ty in range(int(r.position.y / T), int(r.end.y / T) + 1):
+			for tx in range(int(r.position.x / T), int(r.end.x / T) + 1):
+				var k := ty * MW + tx
+				var py := ty * T - c.y
+				if absf(tx * T + 8 - c.x) < 300.0 and py < 6.0: blocked[k] = 2
+				elif face[k] == 0 and mat[k] < 17: blocked[k] = 1
+		var b = preload("res://scripts/racecourse.gd").new()
+		b.th = z
+		b.position = c
+		ents.add_child(b)
+		courses[z] = b
+		pois.append([c, RC[z][1], "race"])
+		Game.discovered["%s@%d,%d" % [RC[z][1], int(c.x), int(c.y)]] = true
+		fire_spots.append(["race_" + z, RC[z][1], c + Vector2(170, 84), z])
+
+func enter_race(z: String, cup: int) -> void:
+	if mine or inside: return
+	var Rc = preload("res://scripts/race.gd")
+	var pd: bool = Rc.left() > 0
+	if pd:
+		Game.gold -= int(Rc.CUPS[cup].fee)
+		var b: Dictionary = Game.flags.get("race", {})
+		b["n"] = (int(b.get("n", 0)) if int(b.get("day", -1)) == Game.day else 0) + 1
+		b["day"] = Game.day
+		Game.flags["race"] = b
+	if player.riding: player.dismount(true)
+	Game.save_game(world_pos())
+	Sfx.play("door")
+	lock = null
+	fade_mode = "dither"
+	_fade(func():
+		mine_from = RC[z][0] + Vector2(0, 44)
+		var cam: Camera2D = player.get_node("Cam")
+		mine_lim = [cam.limit_left, cam.limit_top, cam.limit_right, cam.limit_bottom]
+		mine = Rc.new()
+		mine.position = AR_AT + Vector2(0, 4000)
+		ents.add_child(mine)
+		mine.build(z, cup, pd)
+		mine.drive(player)
+		if is_instance_valid(companion):
+			companion.process_mode = Node.PROCESS_MODE_DISABLED
+			companion.visible = false
+		var b: Rect2 = mine.bounds()
+		cam.limit_left = int(b.position.x); cam.limit_top = int(b.position.y)
+		cam.limit_right = int(b.end.x); cam.limit_bottom = int(b.end.y)
+		cam.zoom = Vector2.ONE * float(mine.view(player)[0])
+		cam.reset_smoothing()
+		wx_off = true)
+
 ## Bouts still open today.
 func arena_left() -> int:
 	var a: Dictionary = Game.flags.get("arena", {})
@@ -3423,6 +3486,13 @@ func _process(dt: float) -> void:
 	if not inside and not mine and not hud.talking and not player.dead and coliseum != null and hud.menu == "" and absf(player.global_position.x - AR_POS.x) < 44.0 and player.global_position.y > AR_POS.y - 40.0 and player.global_position.y < AR_POS.y + 26.0:
 		near_ar = true
 		hud.prompt("Enter the Coliseum" if arena_left() > 0 else "The Coliseum · closed until dawn", AR_POS + Vector2(0, -92))
+	var near_rc := ""
+	if not inside and not mine and not hud.talking and not player.dead and hud.menu == "":
+		for rz: String in courses:
+			var rp: Vector2 = RC[rz][0]
+			if absf(player.global_position.x - rp.x) < 50.0 and player.global_position.y > rp.y - 40.0 and player.global_position.y < rp.y + 30.0:
+				near_rc = rz
+				hud.prompt("Enter the races", rp + Vector2(0, -150))
 	var near_gate := false
 	if not inside and not mine and not hud.talking and not player.dead and uw_gate != null and player.global_position.distance_to(uw_gate_pos + Vector2(0, -6)) < 30.0:
 		var m1 := int(Game.flags.get("m1", 0))
@@ -3484,6 +3554,10 @@ func _process(dt: float) -> void:
 				hud.toast("THE GATE IS NOT OPEN TO YOU YET")
 			else:
 				hud.open_arena()
+			return
+		if near_rc != "":
+			if int(Game.flags.get("prologue", 0)) in [1, 2]: hud.toast("THE GATE IS NOT OPEN TO YOU YET")
+			else: hud.open_race(near_rc)
 			return
 		if mine and mine.has_method("interact") and mine.interact(player.global_position):
 			return
@@ -4531,6 +4605,7 @@ func _spawn_live() -> void:
 	_uw_place()
 	await _breath()
 	_ar_place()
+	_rc_place()
 	await _breath(0.5)
 	ops = preload("res://scripts/outposts.gd").new()
 	ops.main = self

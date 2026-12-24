@@ -234,7 +234,8 @@ func _layer(n: String, on: bool, key: Array) -> void:
 
 func _layers() -> void:
 	var pl = get_tree().get_first_node_in_group("player")
-	var on: bool = pl != null and not talking and not died and not (card_t >= 0.0 and card_boss)
+	mini.visible = not racing()
+	var on: bool = pl != null and not racing() and not talking and not died and not (card_t >= 0.0 and card_boss)
 	var tick := int(t * 20.0)       # things that pulse do it 20 times a second
 	var full := Game.gold >= Game.xp_next()
 	_layer("status", on, [Game.hp, Game.mhp, shown_hp, int(Game.st), roundf(70.0 * Game.st / Game.mst), Game.mst, Game.fury, Game.gold, Game.lv, Game.flags.get("prologue", 0), Game.xp_next(),
@@ -307,6 +308,9 @@ func _draw_hud() -> void:
 		_draw_card()
 		return
 	var ui_on := not talking and not died
+	if racing():
+		if ui_on: main.mine.draw_hud(self)
+		ui_on = false
 	if ui_on:
 		if main and main.stealth: main.stealth.draw_bands(self)
 	# the hit chain
@@ -506,7 +510,7 @@ func _draw_world_map(pl: Node2D) -> void:
 		var nm: String = main.ZTITLE[z]
 		_txt(nm, Vector2(c.x - _w(nm) / 2.0, c.y - 5), Color(0.95, 0.88, 0.7, 0.9))
 	# discovered places: towns, hamlets, shrines, mines
-	var kc := {"town": Color("f0d890"), "hamlet": Color("c8b08a"), "shrine": Color("8ac8ff"), "mine": Color("a89080"), "village": Color("e9dcbd"), "lair": Color("c0202a"), "dungeon": Color("c88aff"), "city": Color("6af0d0"), "rift": Color("b070ff"), "home": Color("ffb060"), "mission": Color("ff4a2a"), "arena": Color("ffb040")}
+	var kc := {"town": Color("f0d890"), "hamlet": Color("c8b08a"), "shrine": Color("8ac8ff"), "mine": Color("a89080"), "village": Color("e9dcbd"), "lair": Color("c0202a"), "dungeon": Color("c88aff"), "city": Color("6af0d0"), "rift": Color("b070ff"), "home": Color("ffb060"), "mission": Color("ff4a2a"), "arena": Color("ffb040"), "race": Color("f0d070")}
 	var nd := 0
 	for p in main.pois:
 		var key: String = "%s@%d,%d" % [p[1], int(p[0].x), int(p[0].y)]
@@ -1032,6 +1036,105 @@ const AR_DIFF := [["EASY", Color("8ac070")], ["HARD", Color("7ab0e0")], ["BRUTAL
 var ar_stake := 0
 var ar_faces: Array = []
 
+## Kael is on the racing ground: the race draws its own panel.
+func racing() -> bool:
+	return main != null and main.mine != null and main.mine.has_method("draw_hud")
+
+const RC_ROW := [Rect2(62, 72, 172, 42), Rect2(62, 118, 172, 42), Rect2(62, 164, 172, 42)]
+const RC_GO := Rect2(270, 194, 118, 18)
+var rc_z := "town"
+var rc_pic: Texture2D = null
+var rc_h: Array = []
+
+func open_race(z: String) -> void:
+	menu = "race"
+	menu_sel = 0
+	menu_t = 0.0
+	rc_z = z
+	rc_pic = load("res://assets/race/%s_in.webp" % z)
+	if rc_h.is_empty():
+		for i in [2, 1, 3]: rc_h.append(load("res://assets/race/h%d.png" % i))
+	Sfx.play("ui")
+
+func _rc_input() -> void:
+	if menu_t < 0.25: return
+	var Rc = preload("res://scripts/race.gd")
+	var go := Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("confirm")
+	var o := menu_sel
+	if Input.is_action_just_pressed("up"): menu_sel = (menu_sel + 2) % 3
+	if Input.is_action_just_pressed("down"): menu_sel = (menu_sel + 1) % 3
+	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		if not has_meta("ar_m"):
+			set_meta("ar_m", true)
+			var m := bars.get_local_mouse_position()
+			for i in 3:
+				if RC_ROW[i].has_point(m): menu_sel = i
+			if RC_GO.grow(3).has_point(m): go = true
+	elif has_meta("ar_m"): remove_meta("ar_m")
+	if menu_sel != o:
+		Sfx.play("ui")
+		return
+	if Input.is_action_just_pressed("pause"):
+		menu = ""
+		menu_t = -1.0
+		Sfx.play("ui")
+		return
+	if not go: return
+	if Rc.left() > 0 and Game.gold < int(Rc.CUPS[menu_sel].fee):
+		Sfx.play("deny")
+		toast("YOU CANNOT PAY THE ENTRY FEE")
+		return
+	menu = ""
+	menu_t = -1.0
+	Sfx.play("whinny")
+	main.enter_race(rc_z, menu_sel)
+
+func _draw_race_menu() -> void:
+	var Rc = preload("res://scripts/race.gd")
+	var a := clampf(menu_t * 4.0, 0.0, 1.0)
+	bars.draw_rect(Rect2(-Game.PX, -Game.PY, Game.VW, Game.VH), Color(0.02, 0.01, 0.02, 0.6 * a))
+	var r := Rect2(50, 26, 380, 198)
+	bars.draw_rect(r, Color(0.045, 0.035, 0.035, 0.96))
+	Puppet.box(bars, r, Color(0.6, 0.42, 0.2))
+	Puppet.box(bars, r.grow(-3), Color(0.4, 0.14, 0.1, 0.9) if rc_z == "town" else Color(0.14, 0.22, 0.45, 0.9))
+	_txt(Rc.PLACE[rc_z], Vector2(62, 46), Color(0.96, 0.78, 0.45), Game.font_h, 14)
+	var left: int = Rc.left()
+	var ls := "PURSES TODAY  %d / %d" % [left, Rc.DAY_MAX]
+	_txt(ls, Vector2(418 - _w(ls), 40), Color("9ad08a") if left > 0 else Color("d06a5a"))
+	var gs := "SOULS  %d" % Game.gold
+	_txt(gs, Vector2(418 - _w(gs), 51), Color("d8eef8"))
+	bars.draw_line(Vector2(62, 58), Vector2(418, 58), Color(0.6, 0.42, 0.2), 1.0)
+	_txt("CHOOSE YOUR RACE", Vector2(62, 68), Color(0.6, 0.5, 0.4))
+	var bk: Dictionary = Game.flags.get("race", {})
+	for i in 3:
+		var C: Dictionary = Rc.CUPS[i]
+		var q: Rect2 = RC_ROW[i]
+		var on := i == menu_sel
+		bars.draw_rect(q, Color(0.36, 0.2, 0.1, 0.5) if on else Color(0.09, 0.065, 0.07, 0.9))
+		Puppet.box(bars, q, C.col if on else Color(0.3, 0.22, 0.16))
+		var f := int(menu_t * 13.0) % 6 if on else 0
+		bars.draw_texture_rect_region(rc_h[i], Rect2(q.position + Vector2(1, 3), Vector2(46, 38)), Rect2(f * 72 + 3, 122 if on else 2, 66, 56))
+		_txt(C.name, q.position + Vector2(52, 14), Color("f3e6c0") if on else Color("9a8a74"))
+		_txt("%d laps  ·  entry %d" % [C.laps, C.fee], q.position + Vector2(52, 25), Color("b8a888") if on else Color("7a6c5a"))
+		_txt("1st  %d souls" % C.win[0], q.position + Vector2(52, 36), C.col if on else Color("7a6c5a"))
+		var wn := int((bk.get("wins", {}) as Dictionary).get("%s_%d" % [rc_z, i], 0))
+		if wn > 0: _txt("%dW" % wn, Vector2(q.end.x - _w("%dW" % wn) - 5, q.position.y + 14), Color("8ab07a"))
+	# the course itself
+	var pr := Rect2(244, 66, 174, 90)
+	bars.draw_texture_rect(rc_pic, pr, false)
+	Puppet.box(bars, pr, Color(0.6, 0.42, 0.2))
+	var S: Dictionary = Rc.CUPS[menu_sel]
+	_ctxt(S.sub, 331, 167, Color("c8b898"))
+	_ctxt("Prizes   %d  /  %d  /  %d" % S.win if left > 0 else "No purse until dawn: ride for honour", 331, 178, Color("e8c060") if left > 0 else Color("a08a78"))
+	var bt := float((bk.get("best", {}) as Dictionary).get("%s_%d" % [rc_z, menu_sel], 0.0))
+	_ctxt("Your best   " + Rc.clk(bt) if bt > 0.0 else "Nine riders at the line", 331, 188, Color("8a9ab0"))
+	var ok: bool = left <= 0 or Game.gold >= int(S.fee)
+	var gp := 0.5 + 0.5 * sin(t * 5.0)
+	bars.draw_rect(RC_GO, Color(0.42 + 0.14 * gp, 0.1, 0.08) if ok else Color(0.14, 0.12, 0.12))
+	Puppet.box(bars, RC_GO, Color("e8b050") if ok else Color(0.35, 0.3, 0.28))
+	_ctxt("TO THE LINE" if ok else "NOT ENOUGH SOULS", 329, 207, Color("fff0d0") if ok else Color("8a7a6a"), Game.font_m, 9)
+	_ctxt("W/S race   ·   E ride   ·   ESC leave" if not TouchUI.active else "Tap a race, then TO THE LINE", 240, 220, Color(0.55, 0.46, 0.36))
+
 func open_arena() -> void:
 	menu = "arena"
 	menu_sel = 0
@@ -1178,6 +1281,9 @@ func _menu_input() -> void:
 	if menu == "book":
 		main.wander.input(self)
 		return
+	if menu == "race":
+		_rc_input()
+		return
 	if menu == "arena":
 		_ar_input()
 		return
@@ -1241,6 +1347,9 @@ func _stat_bar(x: float, y: float, lab: String, v: float, c: Color) -> void:
 func _draw_menu() -> void:
 	if menu == "book":
 		main.wander.draw_book(self)
+		return
+	if menu == "race":
+		_draw_race_menu()
 		return
 	if menu == "arena":
 		_draw_arena_menu()
