@@ -41,6 +41,7 @@ var own                          # Ys-Maren
 var all: Array = []
 var shown = null                 # the one the floor shader holds
 var keep_t := 0.0
+var rise := 0
 var piers: Array = []            # every landing: {p, id, jetty, isle}
 
 # ------------------------------------------------------------------ data
@@ -108,7 +109,15 @@ func _tend(dt: float) -> void:
 			bd = d; best = I
 		if d > 7000.0 and I != cur and I != shown and I.up():
 			I.drop()
-	if best != null and best != shown:
+	if best == null:
+		if coat != -2 and main.floor_mat: _dress(main.floor_mat, -2)
+	elif best != shown or coat != coat_of(best):
+		if not coats.has(coat_of(best)) and rise < 2:      # the first of its kind takes the graphics card a few seconds
+			if rise == 0: main.hud.toast("NEW SHORES RISE FROM THE SEA - A MOMENT")
+			rise += 1
+			keep_t = 0.12
+			return
+		rise = 0
 		show_isle(best)
 
 func show_isle(I) -> void:
@@ -121,21 +130,38 @@ func show_isle(I) -> void:
 	m.set_shader_parameter("isl_o", Vector2(I.ox, I.oy))
 	m.set_shader_parameter("isl_n", Vector2(I.w, I.h))
 	m.set_shader_parameter("isl_th", int(I.J.get("th", 0)))
-	_dress(m, int(I.J.pal.fx) if I.J.has("pal") else -1)
+	_dress(m, coat_of(I))
 	if I.J.has("pal"): _paint(m, I.J)
 
-## The wild lands paint their ground with a shader of their own, cut from the common one (see //WILD in ground.gdshader).
-## It is only built when a ship comes near such a land: together they were too heavy for graphics drivers on Windows.
-var coats := {}
-func _dress(m: ShaderMaterial, fx_: int) -> void:
+## The ground shader is cut to measure (see //COAT in ground.gdshader): the kingdom, the old isles and each kind of wild
+## land carry only their own part. All in one piece it kept graphics drivers on Windows busy for minutes.
+## coat: -2 the kingdom, -1 an old isle, 0 and up a wild land
+static var coats := {}
+static var noise_tex: ImageTexture
+var coat := -2
+func _dress(m: ShaderMaterial, c: int) -> void:
+	if c >= 0 and c not in [2, 3, 5, 7]: c = 0
+	coat = c
 	var base: Shader = preload("res://shaders/ground.gdshader")
-	if fx_ not in [2, 3, 5, 7]: fx_ = mini(fx_, 0)
-	if fx_ >= 0 and not coats.has(fx_):
+	if c > -2 and not coats.has(c):
 		var sh := Shader.new()
-		sh.code = base.code.replace("//WILD\n", "#define WILD\n#define FX %d\n" % fx_)
-		coats[fx_] = sh
-	var want: Shader = base if fx_ < 0 else coats[fx_]
+		sh.code = base.code.replace("//COAT\n", "#define ISLE\n" if c == -1 else "#define WILD\n#define FX %d\n" % c)
+		coats[c] = sh
+	var want: Shader = base if c == -2 else coats[c]
 	if m.shader != want: m.shader = want
+
+func coat_of(I) -> int:
+	return -1 if not I.J.has("pal") else (int(I.J.pal.fx) if int(I.J.pal.fx) in [2, 3, 5, 7] else 0)
+
+static func noise_tile() -> ImageTexture:
+	if noise_tex == null:
+		var r := RandomNumberGenerator.new()
+		r.seed = 4711
+		var b := PackedByteArray()
+		b.resize(256 * 256)
+		for i in b.size(): b[i] = r.randi() & 255
+		noise_tex = ImageTexture.create_from_image(Image.create_from_data(256, 256, false, Image.FORMAT_L8, b))
+	return noise_tex
 
 ## The colours one of the wild lands wears (tools/wilds.py): each ground gets a dark and a light tone of its own.
 func _paint(m: ShaderMaterial, j: Dictionary) -> void:

@@ -2954,7 +2954,7 @@ func _floor(rgb: PackedByteArray) -> void:
 	sm.set_shader_parameter("tiles", Vector2(MW, MH))
 	fl.material = sm
 	floor_mat = sm
-	ocean.show_isle(ocean.own)
+	sm.set_shader_parameter("nz", ocean.noise_tile())
 	add_child(fl)
 	move_child(fl, 0)
 
