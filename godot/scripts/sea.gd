@@ -121,7 +121,21 @@ func show_isle(I) -> void:
 	m.set_shader_parameter("isl_o", Vector2(I.ox, I.oy))
 	m.set_shader_parameter("isl_n", Vector2(I.w, I.h))
 	m.set_shader_parameter("isl_th", int(I.J.get("th", 0)))
+	_dress(m, int(I.J.pal.fx) if I.J.has("pal") else -1)
 	if I.J.has("pal"): _paint(m, I.J)
+
+## The wild lands paint their ground with a shader of their own, cut from the common one (see //WILD in ground.gdshader).
+## It is only built when a ship comes near such a land: together they were too heavy for graphics drivers on Windows.
+var coats := {}
+func _dress(m: ShaderMaterial, fx_: int) -> void:
+	var base: Shader = preload("res://shaders/ground.gdshader")
+	if fx_ not in [2, 3, 5, 7]: fx_ = mini(fx_, 0)
+	if fx_ >= 0 and not coats.has(fx_):
+		var sh := Shader.new()
+		sh.code = base.code.replace("//WILD\n", "#define WILD\n#define FX %d\n" % fx_)
+		coats[fx_] = sh
+	var want: Shader = base if fx_ < 0 else coats[fx_]
+	if m.shader != want: m.shader = want
 
 ## The colours one of the wild lands wears (tools/wilds.py): each ground gets a dark and a light tone of its own.
 func _paint(m: ShaderMaterial, j: Dictionary) -> void:
@@ -138,7 +152,6 @@ func _paint(m: ShaderMaterial, j: Dictionary) -> void:
 		var c: Vector3 = v.call(P[q])
 		m.set_shader_parameter("w_" + q, Vector4(c.x, c.y, c.z, float(P[q][3])))
 	m.set_shader_parameter("w_spg", float(P.spg))
-	m.set_shader_parameter("w_fx", int(P.fx))
 
 ## Rewrites the kingdom's tiles where the harbours, the lake and the new roads lie, and clears what stood there.
 func patch() -> void:
