@@ -507,6 +507,8 @@ func _threat() -> bool:
 	var mn = get_tree().get_first_node_in_group("main")
 	if mn and mn.blood_moon and npc_name == "" and mn.inside == null:
 		return true
+	if mn and mn.get("wander") and npc_name == "" and mn.wander.feared(global_position):
+		return true
 	# a deeply cursed Kael frightens ordinary folk: they shrink away and bolt for their doors
 	if Game.curse >= 60.0 and npc_name == "" and mn and mn.player and mn.player.global_position.distance_to(global_position) < 70.0:
 		return true

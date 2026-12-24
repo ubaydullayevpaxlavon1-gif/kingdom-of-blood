@@ -106,7 +106,7 @@ func _ready() -> void:
 	mini.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mini.draw.connect(_draw_mini)
 	add_child(mini)
-	for q in [["status", _draw_status], ["quest", _draw_quest], ["frame", _draw_minimap_frame], ["hotbar", _draw_hot], ["log", _draw_log], ["ops", func(): main.ops.draw_panel(self)], ["skull", func(): main.stealth.draw_hud(self)]]:
+	for q in [["status", _draw_status], ["quest", _draw_quest], ["frame", _draw_minimap_frame], ["hotbar", _draw_hot], ["log", _draw_log], ["ops", func(): main.ops.draw_panel(self)], ["skull", func(): main.stealth.draw_hud(self)], ["law", func(): main.wander.draw_law(self)]]:
 		var c := Control.new()
 		c.set_anchors_preset(Control.PRESET_FULL_RECT)
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -172,6 +172,8 @@ func _process(dt: float) -> void:
 			open_inv()
 	if Input.is_action_just_pressed("map") and not paused and not talking and fire == null and not wmap.visible and Engine.get_process_frames() - wmap.closed_f > 2 and not inv_ui.visible:
 		map_open = true
+	if main and main.wander and Input.is_action_just_pressed("book") and not blocking() and not died and not main.player.dead and menu_t >= 0.0:
+		main.wander.open()
 	if map_open and not wmap.visible:
 		wmap.open()
 	elif not map_open and wmap.visible:
@@ -247,6 +249,7 @@ func _layers() -> void:
 	_layer("hotbar", on and not TouchUI.active, [Game.weapon, ceilf(clampf((pl.dodge_cd if pl else 0.0) / 0.5, 0.0, 1.0) * 18.0), Game.fury, Game.potions, Game.quick, Game.count(Game.quick), bag, tick if Game.fury >= 50.0 else 0])
 	_layer("ops", on and main and not main.inside and not main.mine, [int(t * 6.0), quest_end])
 	_layer("skull", on and main and main.stealth != null, [Game.exec_g, tick if Game.exec_g >= 100.0 or (pl and pl.crouch) else 0, pl != null and pl.crouch])
+	_layer("law", on and main and main.wander != null and main.wander.stars > 0, main.wander.law_key() if main and main.wander else [])
 	_layer("log", on, [log_lines.size(), String(log_lines[-1][0]) if not log_lines.is_empty() else "", int(t * 4.0), TouchUI.active and g != null and not g.ann.is_empty()])
 
 func set_paused(v: bool) -> void:
@@ -812,6 +815,11 @@ func death() -> void:
 	boss = null
 	big = "YOU DIED"
 	big_col = Color(0.62, 0.06, 0.06)
+	if main and main.wander:
+		big_sub = "The road goes on"
+		big_t = 0.0; big_dur = 99.0; big_style = "died"
+		Sfx.play("you_died")
+		return
 	var lost := Game.gold
 	big_sub = ("%d souls lie where you fell" % lost) if lost > 0 else ""
 	if not Game.stain.is_empty() and lost > 0:
@@ -1167,6 +1175,9 @@ func _shard_cost() -> int:
 	return 900 + Game.shards_bought * 700
 
 func _menu_input() -> void:
+	if menu == "book":
+		main.wander.input(self)
+		return
 	if menu == "arena":
 		_ar_input()
 		return
@@ -1228,6 +1239,9 @@ func _stat_bar(x: float, y: float, lab: String, v: float, c: Color) -> void:
 	bars.draw_rect(Rect2(x + 44, y - 6, 70 * clampf(v, 0.0, 1.0), 5), c)
 
 func _draw_menu() -> void:
+	if menu == "book":
+		main.wander.draw_book(self)
+		return
 	if menu == "arena":
 		_draw_arena_menu()
 		return

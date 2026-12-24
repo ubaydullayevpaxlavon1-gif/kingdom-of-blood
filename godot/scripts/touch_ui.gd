@@ -35,6 +35,8 @@ const BTN := [
 	["swap", Vector2(282, 11), 9.0, KEY_1, "tap"],
 	["mount", Vector2(306, 11), 9.0, KEY_H, "tap"],
 	["whistle", Vector2(330, 11), 9.0, KEY_G, "tap"]]
+const WBTN := [["book", Vector2(354, 11), 9.0, KEY_B, "tap"]]
+const WMAP := [["travel", Vector2(456, 124), 13.0, KEY_T, "tap"]]
 const MENU_BTN := [
 	["ok", Vector2(440, 232), 17.0, KEY_E, "tap"],
 	["back", Vector2(398, 248), 12.0, KEY_ESCAPE, "tap"]]
@@ -185,14 +187,14 @@ func _pos(b: Array) -> Vector2:
 
 func _buttons() -> Array:
 	if mode == "game":
-		return BTN
+		return BTN + WBTN if Game.wander else BTN
 	var m := _main()
 	if m and m.hud and m.hud.wmap and m.hud.wmap.visible:
-		return MENU_BTN + MAP_BTN
+		return MENU_BTN + MAP_BTN + (WMAP if Game.wander else [])
 	return MENU_BTN
 
 func _btn(id: String) -> Variant:
-	for b in BTN + MENU_BTN + MAP_BTN:
+	for b in BTN + MENU_BTN + MAP_BTN + WBTN + WMAP:
 		if b[0] == id:
 			return b
 	return null
@@ -599,6 +601,14 @@ func _icon(c: Node2D, id: String, p: Vector2, r: float, col: Color) -> void:
 			var q2 := 1.4 * s
 			c.draw_rect(Rect2(p + Vector2(-5, -2) * q2, Vector2(10, 8) * q2), col)
 			c.draw_arc(p + Vector2(0, -2) * q2, 3.0 * q2, PI, TAU, 8, col, 1.0)
+		"book":
+			var pts := PackedVector2Array()
+			for i in 10: pts.append(p + Vector2.from_angle(-PI / 2.0 + i * PI / 5.0) * (6.5 if i % 2 == 0 else 2.8) * s)
+			c.draw_colored_polygon(pts, Color("ffce4a"))
+		"travel":
+			c.draw_rect(Rect2(p + Vector2(-4, -7) * s, Vector2(5, 10) * s), col)
+			c.draw_rect(Rect2(p + Vector2(-4, 2) * s, Vector2(10, 4) * s), col)
+			c.draw_rect(Rect2(p + Vector2(-4, 6) * s, Vector2(10, 1) * s), RED.lightened(0.3))
 		"journal":
 			var q3 := 1.4 * s
 			c.draw_rect(Rect2(p + Vector2(-5, -6) * q3, Vector2(10, 12) * q3), Color("6a2a20"))

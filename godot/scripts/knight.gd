@@ -22,6 +22,9 @@ var block_t := 0.0
 var dmg := 12.0
 var torch: PointLight2D = null
 var post := Vector2.ZERO
+var hunter := false         # sent by the crown after a wanted Wanderer (scripts/wander.gd)
+var champion := false
+var main_: Node = null
 var kills_n := 0
 var best_d := INF          # closing in? if not, something is in the way: go round it
 var stall_t := 0.0
@@ -49,7 +52,19 @@ func _ready() -> void:
 
 func _mk8() -> void:
 	super._mk8()
-	pl_tint = KTINT.get(zone, Color.WHITE)
+	pl_tint = KTINT.get(zone, Color.WHITE) if not champion else Color(1.35, 0.62, 0.55)
+	if champion: body8.scale = Vector2(1.18, 1.18)
+
+## Kael turned his blow aside, or rolled through it: he stands open for a moment.
+func parried() -> void:
+	atk_wind = 0.0
+	atk_cd = 1.9
+	startle_t = 0.3
+	say("Ugh!")
+	bubble_t = 0.8
+func expose() -> void:
+	atk_wind = 0.0
+	atk_cd = 1.2
 
 ## Somebody shouted. Run if it is close enough to matter.
 func answer(p: Vector2) -> bool:
@@ -66,7 +81,9 @@ func _physics_process(dt: float) -> void:
 	t += dt
 	if dead:
 		die_t += dt
-		if die_t > 45.0:
+		if hunter and die_t > 9.0:
+			queue_free()
+		elif die_t > 45.0:
 			_revive()
 		elif die_t < 0.6 and body8:
 			body8.queue_redraw()
@@ -88,10 +105,10 @@ func _physics_process(dt: float) -> void:
 		scan_t = 0.25
 		_scan()
 	var mv := Vector2.ZERO
-	var run := 58.0
+	var run := 58.0 if foe != pl or pl == null else (86.0 if hunter else 72.0)
 	force_work = -1
 	if state == "fight":
-		if foe == null or not is_instance_valid(foe) or foe.dead:
+		if foe == null or not is_instance_valid(foe) or foe.dead or foe == pl and not (main_ and main_.wander and main_.wander.after(self)):
 			if foe != null and is_instance_valid(foe) and foe.dead:
 				kills_n += 1
 				say(["One less.", "Back to the pit with you.", "Anyone hurt?", "The village stands!", "Is that all?"][randi() % 5])
@@ -175,6 +192,16 @@ func _physics_process(dt: float) -> void:
 	_maybe_redraw()
 
 func _scan() -> void:
+	if main_ == null: main_ = get_tree().get_first_node_in_group("main")
+	if main_ and main_.wander and main_.wander.stars > 0 and main_.wander.after(self):
+		if foe != main_.player:
+			best_d = INF
+			stall_t = 0.0
+			say(["In the King's name, halt!", "There! The murderer!", "You'll hang for this, Kael!", "Take him, dead or alive!", "Lay down your sword!"][randi() % 5])
+			bubble_t = 2.0
+			foe = main_.player
+			state = "fight"
+		return
 	if state == "fight" and foe != null and is_instance_valid(foe) and not foe.dead and foe.global_position.distance_to(global_position) < 260.0:
 		return
 	var best := 165.0
@@ -202,6 +229,9 @@ func _strike(d: Vector2) -> void:
 	atk_cd = 0.75 + randf() * 0.45
 	Sfx.play("swing")
 	if foe == null or not is_instance_valid(foe) or foe.dead:
+		return
+	if foe.is_in_group("player"):
+		if d.length() < 31.0: foe.take_hit(dmg * randf_range(0.85, 1.15), global_position, self)
 		return
 	if d.length() < 26.0 + float(foe.rad):
 		foe.npc_kill = true

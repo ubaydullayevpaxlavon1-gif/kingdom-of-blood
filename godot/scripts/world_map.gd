@@ -10,6 +10,7 @@ var zoom := 1.0              # 1 = whole kingdom fits
 var center := Vector2.ZERO   # world position at the middle of the view
 var t := 0.0
 var cursor := Vector2(240, 131)
+var by_mouse := false          # the pointer, not the cross in the middle, says where
 var dragging := false
 var drag_from := Vector2.ZERO
 var kind := 0
@@ -89,6 +90,7 @@ func _place(q: Vector2) -> void:
 func _input(e: InputEvent) -> void:
 	if not visible or main == null:
 		return
+	if e is InputEventMouse: by_mouse = true
 	if e is InputEventMouseButton:
 		var q: Vector2 = get_global_mouse_position()
 		cursor = q
@@ -134,6 +136,11 @@ func _input(e: InputEvent) -> void:
 				Sfx.play("unlock")
 		KEY_Q:
 			kind = (kind + 1) % KINDS.size(); Sfx.play("ui")
+		KEY_T:
+			if main.wander and not e.echo:
+				var w := to_world(cursor if by_mouse and R.has_point(cursor) else R.get_center())
+				close()
+				main.wander.go(w)
 		KEY_C:
 			center = main.world_pos()
 		KEY_F:
@@ -161,6 +168,7 @@ func _process(dt: float) -> void:
 	if Input.is_physical_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP): v.y -= 1
 	if Input.is_physical_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN): v.y += 1
 	if v != Vector2.ZERO:
+		by_mouse = false
 		center += v.normalized() * 220.0 * dt * _scale()
 		_clamp_center()
 	queue_redraw()
@@ -375,4 +383,8 @@ func _draw() -> void:
 	marker_icon(self, Vector2(lx + _w("NEW MARKER") + 12, ly + 1), kind)
 	_txt("[Q]", Vector2(lx + _w("NEW MARKER") + 18, ly), Color(0.55, 0.47, 0.38))
 	var help := "WHEEL zoom · DRAG pan · RMB/E mark · X remove · SPACE track · C me · F mission · M close"
+	if main.wander:
+		help = "WHEEL zoom · DRAG pan · RMB/E mark · T TRAVEL THERE · C me · M close" if not TouchUI.active else "Drag to pan · tap a place, then tap the boot to travel there"
+		var tq := cursor if by_mouse and R.has_point(cursor) else cc
+		draw_arc(tq, 6.0 + sin(t * 5.0), 0, TAU, 18, Color(1.0, 0.82, 0.4, 0.9), 1.0)
 	_txt(help, Vector2(240 - _w(help) / 2.0, 263), Color(0.5, 0.42, 0.34))

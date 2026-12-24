@@ -230,6 +230,7 @@ func _ready() -> void:
 	if staged: await go
 	player = preload("res://scripts/player.gd").new()
 	player.position = villages["town"].c + Vector2(0, 52)
+	if Game.wander and not Game.pending_load: player.position = _free_spot(villages["town"].c + Vector2(0, 60))
 	if Game.pending_load:
 		player.position = _free_spot(Game.save_pos)
 		Game.pending_load = false
@@ -273,7 +274,14 @@ func _ready() -> void:
 	hud = preload("res://scripts/hud.gd").new()
 	add_child(hud)
 	minimap = ImageTexture.create_from_image(mini_img)
+	if Game.wander:
+		wander = preload("res://scripts/wander.gd").new()
+		wander.main = self
+		wander.early()
 	ocean.restore()
+	if wander:
+		add_child(wander)
+		wander.hello(not Game.has_save(true))
 	Game.quest_changed.connect(func():
 		Game.save_game(world_pos())
 		hud.toast("QUEST UPDATED · AUTOSAVED"))
@@ -312,7 +320,7 @@ func _ready() -> void:
 func _inputs() -> void:
 	var keys := {"up": [KEY_W, KEY_UP], "down": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT],
 		"attack": [KEY_J], "dodge": [KEY_SPACE], "interact": [KEY_E], "restart": [KEY_R], "potion": [KEY_Q],
-		"pause": [KEY_ESCAPE], "confirm": [KEY_ENTER], "block": [KEY_K], "map": [KEY_M, KEY_TAB], "lock": [KEY_F], "heavy": [KEY_L], "art": [KEY_C, KEY_U], "blood": [KEY_V, KEY_X], "journal": [KEY_N], "mount": [KEY_H], "whistle": [KEY_G], "crouch": [KEY_Z]}
+		"pause": [KEY_ESCAPE], "confirm": [KEY_ENTER], "block": [KEY_K], "map": [KEY_M, KEY_TAB], "lock": [KEY_F], "heavy": [KEY_L], "art": [KEY_C, KEY_U], "blood": [KEY_V, KEY_X], "journal": [KEY_N], "mount": [KEY_H], "whistle": [KEY_G], "crouch": [KEY_Z], "book": [KEY_B]}
 	for a in keys:
 		if InputMap.has_action(a):
 			continue
@@ -3118,9 +3126,9 @@ func boss_engaged(_b: Node) -> void:
 func boss_killed(kind: String) -> void:
 	if player and player.has_method("victory"):
 		player.victory()
-	if kind == "butcher" and story:
+	if kind == "butcher" and story and wander == null:
 		get_tree().create_timer(5.0).timeout.connect(func(): story.meet_crow())
-	if kind == "regent" and story:
+	if kind == "regent" and story and wander == null:
 		get_tree().create_timer(4.5).timeout.connect(func(): story.ending_choice())
 	fog_boss = null
 	lock = null
@@ -3133,7 +3141,7 @@ func boss_killed(kind: String) -> void:
 		else:
 			Game.set_quest(q + 1)
 	Music.play_theme(zone)
-	if Game.quest >= 7:
+	if Game.quest >= 7 and wander == null:
 		hud.zone_banner("THE CURSE IS BROKEN", "Valdoria is free")
 
 ## Phones: the screen is wider than 480x270, so the world view widens to fill it and the
@@ -3193,7 +3201,7 @@ func _process(dt: float) -> void:
 			Game.chain = 0
 	elif Game.fury > 0.0 and Game.fury < 100.0:
 		Game.fury = maxf(0.0, Game.fury - real_dt * 1.5)
-	Game.tod += dt / Game.DAY_LEN
+	if not Game.w("stop"): Game.tod += dt / Game.DAY_LEN
 	if Game.tod >= 1.0:
 		Game.tod -= 1.0
 		Game.day += 1
@@ -3995,7 +4003,16 @@ func _on_died() -> void:
 func respawn() -> void:
 	# souls are left behind where Kael fell; an older stain is lost forever
 	var lost_old: bool = not Game.stain.is_empty()
-	if Game.gold > 0:
+	if wander:
+		# no stain on the free road: a tenth of the purse, and up again by the nearest fire
+		wander.died()
+		Game.stain = {}
+		Game.gold -= Game.gold / 10
+		var bd := INF
+		for id in fires:
+			var fd: float = fires[id].global_position.distance_to(world_pos())
+			if fd < bd: bd = fd; Game.bonfire = id
+	elif Game.gold > 0:
 		Game.stain = {"x": player.global_position.x, "y": player.global_position.y, "n": Game.gold}
 		Game.gold = 0
 	elif lost_old:
@@ -4005,20 +4022,7 @@ func respawn() -> void:
 		Game.quest_changed.emit()
 	fade_mode = "diamond"
 	_fade(func():
-		if mine:
-			mine.queue_free()
-			mine = null
-			var cm: Camera2D = player.get_node("Cam")
-			if mine_lim.size() == 4:
-				cm.limit_left = mine_lim[0]; cm.limit_top = mine_lim[1]; cm.limit_right = mine_lim[2]; cm.limit_bottom = mine_lim[3]
-		if inside:
-			inside.queue_free()
-			inside = null
-			inside_from = null
-			var cam: Camera2D = player.get_node("Cam")
-			if cam_lim.size() == 4:
-				cam.limit_left = cam_lim[0]; cam.limit_top = cam_lim[1]; cam.limit_right = cam_lim[2]; cam.limit_bottom = cam_lim[3]
-			Music.duck(false)
+		step_out()
 		Game.hp = Game.mhp
 		Game.st = Game.mst
 		Game.potions = Game.estus_max
@@ -4029,6 +4033,23 @@ func respawn() -> void:
 		hud.revived()
 		zone = ""
 		Game.save_game(player.global_position))
+
+## Out of whatever house, mine or cavern he is in, back under the open sky.
+func step_out() -> void:
+	var cm: Camera2D = player.get_node("Cam")
+	if mine:
+		mine.queue_free()
+		mine = null
+		hud.boss = null
+		if mine_lim.size() == 4:
+			cm.limit_left = mine_lim[0]; cm.limit_top = mine_lim[1]; cm.limit_right = mine_lim[2]; cm.limit_bottom = mine_lim[3]
+	if inside:
+		inside.queue_free()
+		inside = null
+		inside_from = null
+		if cam_lim.size() == 4:
+			cm.limit_left = cam_lim[0]; cm.limit_top = cam_lim[1]; cm.limit_right = cam_lim[2]; cm.limit_bottom = cam_lim[3]
+		Music.duck(false)
 
 func _make_stain() -> void:
 	if stain_node and is_instance_valid(stain_node):
@@ -4082,6 +4103,7 @@ func _souls_update(dt: float) -> void:
 		var b = bosses[k]
 		if is_instance_valid(b) and b.aggro and not b.dead and not player.dead:
 			active = b
+	if wander: active = null             # nothing ever holds the Wanderer in
 	if active != fog_boss:
 		if active:
 			Sfx.play("fog")
@@ -4595,6 +4617,7 @@ func _register_static(c: Node) -> void:
 
 var ops: Node2D               # the outposts (scripts/outposts.gd)
 var tgrass: Node2D
+var wander: Node2D = null     # the free life (scripts/wander.gd), only in that mode
 var guide: Node2D            # the marker, the route and the trail to the next objective
 var stealth: Node2D          # who sees Kael, the hidden blade, executions
 var scat_b := {}

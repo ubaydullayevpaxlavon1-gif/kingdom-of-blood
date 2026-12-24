@@ -49,7 +49,7 @@ func goal() -> Vector2:
 			var ob: Array = main.mine.objective()
 			if ob.size() > 1 and ob[1] != null: return ob[1]
 		return Vector2.INF
-	if main.inside: return Vector2.INF
+	if main.inside or Game.wander: return Vector2.INF
 	if Game.quest >= 7 and not int(Game.flags.get("prologue", 0)) in [1, 2] and not int(Game.flags.get("m1", 0)) in [1, 2, 3, 4]:
 		return Vector2.INF
 	return main.quest_target()
@@ -78,6 +78,7 @@ func _process(dt: float) -> void:
 	# ---- a new objective?
 	var q: Array = Game.quest_text()
 	var k: String = str(q[0]) + "|" + _strip(str(q[1]))
+	if Game.wander: key = k
 	if k != key and ann.is_empty():
 		wait = wait - dt if _calm(h) else 0.7
 		if wait <= 0.0:

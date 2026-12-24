@@ -5,6 +5,7 @@ extends CharacterBody2D
 signal died
 
 const SPEED := 80.0
+var rad := 5.0
 var face := Vector2.RIGHT
 var ph := 0.0
 var moving := false
@@ -111,6 +112,11 @@ class Arrow extends Node2D:
 		life -= dt
 		position += dir * 330.0 * dt
 		var mn := get_tree().get_first_node_in_group("main")
+		if mn and mn.wander and mn.wander.hit_folk(global_position + Vector2(0, 8), 5.0, Vector2.ZERO, 0.0, dmg, hit_set) > 0:
+			Sfx.play("arrow_hit")
+			if not pierce:
+				queue_free()
+				return
 		for e in get_tree().get_nodes_in_group("enemy") + get_tree().get_nodes_in_group("breakable"):
 			if e.dead or hit_set.has(e):
 				continue
@@ -287,6 +293,7 @@ func _physics_process(dt: float) -> void:
 		var sp := SPEED * (0.3 if swing > 0.0 else (0.5 if drink > 0.0 or Input.is_action_pressed("block") else (0.78 if locked else 1.0)))
 		if swimming:
 			sp = SPEED * (0.5 if water == 1 else 0.42)
+		if Game.w("swift"): sp *= 1.9
 		# Shift while moving: run (burns stamina)
 		if crouch and Input.is_key_pressed(KEY_SHIFT) and inp.length() > 0.1: crouch = false      # up and running
 		if crouch: sp *= 0.55
@@ -1112,6 +1119,8 @@ func _strike() -> void:
 				e.bleed(2.5)
 			if main:
 				main.sparks(e.global_position + Vector2(0, -10) - d.normalized() * 4.0, 8 if crit else 5)
+	if main and main.wander:
+		if main.wander.hit_folk(global_position, reach, face, (1.6 if heavy else 1.35) * float(Wp.arc), randf_range(12, 17) * (2.4 if heavy else (1.7 if combo == 2 else 1.0)) * Game.dmg_mult() * float(Wp.dmg)) > 0: any = true
 	if rip:
 		riposte_fx = 0.5
 		Sfx.play("riposte")
@@ -1301,6 +1310,7 @@ func _area(c: Vector2, r: float, dir: Vector2, cone: float, mult: float, pz: flo
 			e.bleed(bleed_s)
 		if main: main.sparks(e.global_position + Vector2(0, -10), 5)
 		n += 1
+	if main and main.wander: main.wander.hit_folk(c, r, dir, cone, randf_range(12, 17) * Game.dmg_mult() * float(Wp.dmg) * mult, seen)
 	if n > 0:
 		Game.add_chain(n)
 		if main and art_kind != "greatsword":
@@ -1344,7 +1354,7 @@ func _bark(id: String, chance: float) -> void:
 		hd.subtitle("Kael", txt, 2.6)
 
 func take_hit(d: float, from: Vector2, attacker: Node = null, unblockable := false) -> void:
-	if dead or sailing or not exec.is_empty():
+	if dead or sailing or not exec.is_empty() or Game.w("god"):
 		return
 	if dodge > 0.0 and (0.26 - dodge) < 0.17 and perfect_cd <= 0.0 and attacker != null:
 		# rolled through the blow at the last instant: time slows, the attacker is left open
@@ -1669,7 +1679,7 @@ func _ride(dt: float, inp: Vector2, hud: Node) -> void:
 		dismount()
 		return
 	var sprint: bool = (Input.is_key_pressed(KEY_SHIFT) or Input.is_action_pressed("dodge") or (TouchUI.active and inp.length() > 0.92)) and Game.st > 1.0 and inp.length() > 0.1
-	var sp := 250.0 if sprint else 150.0
+	var sp := (250.0 if sprint else 150.0) * (1.6 if Game.w("swift") else 1.0)
 	if sprint:
 		Game.st = maxf(0.0, Game.st - 14.0 * dt)
 		st_regen_wait = 0.4

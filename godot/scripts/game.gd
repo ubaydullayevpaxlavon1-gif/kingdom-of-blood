@@ -5,6 +5,12 @@ signal leveled(lv: int)
 signal quest_changed
 
 const SAVE := "user://kob_save.json"
+const SAVE_W := "user://kob_wander.json"     # the Wanderer keeps his own; the story is never touched
+var wander := false                          # the free life (scripts/wander.gd) instead of the story
+func save_path(w: bool) -> String:
+	return SAVE_W if w else SAVE
+func w(k: String) -> bool:
+	return wander and bool((flags.get("w", {}) as Dictionary).get(k, false))
 
 const DAY_LEN := 360.0 # seconds per full day
 
@@ -201,6 +207,7 @@ func curse_tier() -> int:
 const CURSE_NAME := ["Untouched", "Stained", "Blood-marked", "Accursed"]
 ## how far the world has bled grey: the curse on Kael and the kingdom's own wounds (story progress)
 func drain() -> float:
+	if wander: return clampf(curse / 100.0 * 0.75, 0.0, 0.75)
 	return clampf(maxf(curse / 100.0 * 0.75, float(quest) / 7.0 * 0.45) + (0.15 if flags.get("ending", "") == "king" else 0.0), 0.0, 0.85)
 
 func wl() -> int:
@@ -285,6 +292,8 @@ func _ready() -> void:
 	# never let a slow frame snowball: at most 3 physics steps catch up per frame
 	Engine.max_physics_steps_per_frame = 3
 	load_cfg.call_deferred()
+	if "--wander" in OS.get_cmdline_user_args(): begin_wander()
+	if "--wcont" in OS.get_cmdline_user_args(): load_game(true)
 	apply_cfg(false)
 	font_s = load("res://assets/fonts/px_s.fnt")
 	font_m = load("res://assets/fonts/px_m.fnt")
@@ -316,7 +325,33 @@ func _ready() -> void:
 	gt.height = 128
 	light_tex = gt
 
+## A new wandering: a seasoned Kael, every weapon at his side, nothing asked of him.
+func begin_wander() -> void:
+	reset()
+	wander = true
+	flags = {"prologue": 3, "m1": 5, "w": {}}
+	quest = 7
+	tod = 0.36
+	gold = 3000
+	weapons = WORDER.duplicate()
+	for k in WORDER: wlv[k] = 2
+	inv = {"herb": 8, "bread": 5, "ember": 3, "stoneskin": 3, "lantern": 1}
+	estus_max = 8
+	potions = 8
+	set_level(20)
+
+func set_level(n: int) -> void:
+	lv = n
+	var k := n - 1
+	vig = 1 + int(k * 0.4)
+	endu = 1 + int(k * 0.3)
+	strn = 1 + k - int(k * 0.4) - int(k * 0.3)
+	recalc()
+	hp = mhp
+	st = mst
+
 func reset() -> void:
+	wander = false
 	exec_g = 0.0
 	lv = 1; xp = 0; gold = 20; potions = 3; mhp = 100.0; hp = 100.0; mst = 100.0; st = 100.0
 	tod = 0.70; day = 1; quest = 0; bosses = {}; kills = 0; pending_load = false
@@ -340,7 +375,7 @@ func recalc() -> void:
 	st = minf(st, mst)
 
 func dmg_mult() -> float:
-	return (1.0 + curse * 0.003) * (1.0 + (strn - 1) * 0.11 + blessings.dmg * 0.05) * (1.0 + 0.1 * wl()) * (1.12 if ring_on("ring_fury") else 1.0) * (1.25 if buff_dmg > 0.0 else 1.0)
+	return (5.0 if w("wrath") else 1.0) * (1.0 + curse * 0.003) * (1.0 + (strn - 1) * 0.11 + blessings.dmg * 0.05) * (1.0 + 0.1 * wl()) * (1.12 if ring_on("ring_fury") else 1.0) * (1.25 if buff_dmg > 0.0 else 1.0)
 
 func estus_heal() -> float:
 	return 40.0 + mhp * 0.25
@@ -367,6 +402,7 @@ func set_quest(q: int) -> void:
 const CHAIN := ["", "butcher", "", "mirewitch", "hollowking", "demon", "regent"]
 
 func quest_text() -> Array:
+	if wander: return ["WANDERER", "Go wherever the road takes you"]
 	match int(flags.get("prologue", 0)):
 		1: return ["THE KING'S SEARCH", "Find the warrior Kael in the tavern of Ölland"]
 		2: return ["THE OATH", "Ride to Stormhold and speak with King Stefan"]
@@ -410,16 +446,17 @@ func save_game(pos: Vector2) -> void:
 		"deaths": deaths, "chests": chests, "home": home_furn, "lore": lore_seen, "hints": hints, "weapons": weapons, "weapon": weapon, "shards": shards_bought, "mine": mine_best,
 		"inv": inv, "rings": rings, "quick": quick, "wlv": wlv, "disc": discovered, "bless": blessings, "shr": shrines_used, "marks": markers, "wp": waypoint, "dung": dungeons_cleared,
 		"curse": curse, "pages": pages, "flags": flags}
-	var f := FileAccess.open(SAVE, FileAccess.WRITE)
+	var f := FileAccess.open(save_path(wander), FileAccess.WRITE)
 	f.store_string(JSON.stringify(d))
 
-func has_save() -> bool:
-	return FileAccess.file_exists(SAVE)
+func has_save(wn := false) -> bool:
+	return FileAccess.file_exists(save_path(wn))
 
-func load_game() -> bool:
-	if not has_save():
+func load_game(wn := false) -> bool:
+	wander = wn
+	if not has_save(wn):
 		return false
-	var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+	var d = JSON.parse_string(FileAccess.get_file_as_string(save_path(wn)))
 	if typeof(d) != TYPE_DICTIONARY:
 		return false
 	lv = int(d.lv); xp = int(d.xp); gold = int(d.gold); potions = int(d.potions); hp = float(d.hp); mhp = float(d.mhp); mst = float(d.mst); st = mst
@@ -435,6 +472,7 @@ func load_game() -> bool:
 	inv = {}
 	for k in d.get("inv", {"herb": 3, "bread": 2, "lantern": 1}):
 		inv[k] = int(d.inv[k]) if d.has("inv") else {"herb": 3, "bread": 2, "lantern": 1}[k]
+	if wn: lit = {}          # the Wanderer finds every fire already burning
 	rings = d.get("rings", ["", ""]); quick = str(d.get("quick", "herb"))
 	wlv = {}
 	for k in d.get("wlv", {}):

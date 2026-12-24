@@ -110,9 +110,16 @@ func _particles() -> void:
 func _main_items() -> void:
 	mode = "main"
 	var has := Game.has_save()
-	items = [["New Game", "new"], ["Continue", "cont", not has], ["Load Game", "load", not has], ["Settings", "opt"], ["Credits", "cred"], ["Quit", "quit"]]
+	items = [["New Game", "new"], ["Continue", "cont", not has], ["Wanderer", "wan"], ["Load Game", "load", not has], ["Settings", "opt"], ["Credits", "cred"], ["Quit", "quit"]]
 	if items[sel].size() >= 3 and items[sel][2]:
 		sel = 0
+
+## The free life: no quest, the whole world open, a save of its own.
+func _wan_items() -> void:
+	mode = "wan"
+	var has := Game.has_save(true)
+	items = [["Continue the Road", "wcont", not has], ["New Wandering", "wnew"], ["Back", "back"]]
+	sel = 0 if has else 1
 
 func _opt_items() -> void:
 	mode = "opt"
@@ -169,12 +176,14 @@ func _fire() -> void:
 	match k:
 		"opt":
 			Sfx.play("ui"); _opt_items(); sel = 0; return
+		"wan":
+			Sfx.play("ui"); _wan_items(); return
 		"load":
 			Sfx.play("ui"); _load_items(); sel = 0; return
 		"cred":
 			Sfx.play("ui"); _cred_items(); return
 		"back":
-			var back_to := {"opt": 3, "load": 2, "cred": 4}.get(mode, 0) as int
+			var back_to := {"opt": 4, "load": 3, "cred": 5, "wan": 2}.get(mode, 0) as int
 			Sfx.play("ui"); _main_items(); sel = back_to; return
 		"full":
 			Game.cfg.full = not Game.cfg.full; Game.apply_cfg(); Sfx.play("ui"); _opt_items(); return
@@ -196,6 +205,12 @@ func _go() -> void:
 			get_tree().change_scene_to_file("res://intro.tscn")
 		"cont":
 			Game.load_game()
+			get_tree().change_scene_to_file("res://loading.tscn")
+		"wnew":
+			Game.begin_wander()
+			get_tree().change_scene_to_file("res://loading.tscn")
+		"wcont":
+			Game.load_game(true)
 			get_tree().change_scene_to_file("res://loading.tscn")
 		"quit":
 			get_tree().quit()
@@ -223,7 +238,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_E: _fire()
 			KEY_ESCAPE:
 				if mode != "main":
-					var back_to := {"opt": 3, "load": 2, "cred": 4}.get(mode, 0) as int
+					var back_to := {"opt": 4, "load": 3, "cred": 5, "wan": 2}.get(mode, 0) as int
 					_main_items(); sel = back_to; Sfx.play("ui")
 	elif ev is InputEventMouseMotion:
 		var p: Vector2 = get_global_mouse_position()
@@ -295,7 +310,7 @@ func _draw_ui() -> void:
 	var a := 1.0 - fade
 	# section header for sub-menus
 	if mode != "main":
-		var hdr: String = {"opt": "SETTINGS", "load": "LOAD GAME", "cred": "CREDITS"}[mode]
+		var hdr: String = {"opt": "SETTINGS", "load": "LOAD GAME", "cred": "CREDITS", "wan": "WANDERER"}[mode]
 		var hp := _item_pos(0) + Vector2(0, -46)
 		_txt(f_mono, hdr, hp, 15, Color(0.85, 0.62, 0.32, 0.9 * a))
 		ui.draw_line(hp + Vector2(0, 8), hp + Vector2(220, 8), Color(0.8, 0.55, 0.25, 0.5 * a), 1.0)
@@ -335,13 +350,17 @@ func _draw_ui() -> void:
 				var k := minf(1.0, fmod(t, 1000.0) * 3.0)
 				ui.draw_colored_polygon(_diamond(p + Vector2(-23, -9)), Color(0.85, 0.62, 0.3, a))
 				ui.draw_line(p + Vector2(slide, 10), p + Vector2(slide + w * k, 10), Color(0.85, 0.62, 0.3, a), 2.0)
+	if mode == "wan":
+		var wl := ["No quest. No king. The whole world is yours.", "Travel anywhere, sail, fight, summon what you will -", "and mind the knights of the crown.", "Your story is saved apart and stays as it is."]
+		for i in wl.size():
+			_txt(f_reg, wl[i], _item_pos(3) + Vector2(0, 20 + i * 27), 19, Color(0.86, 0.8, 0.68, 0.9 * a))
 	# controls
 	var hp2 := BASE + Vector2(151, 791) * SC
 	var hint := "W/S  select  ·  Enter  confirm" + ("  ·  A/D  adjust" if mode == "opt" else "  ·  Esc  back" if mode != "main" else "")
 	_txt(f_mono, hint, hp2, 13, Color(0.85, 0.66, 0.35, 0.85 * a), false)
 	_txt(f_mono, "LMB attack  ·  Shift+LMB heavy  ·  RMB block / tap to parry  ·  Space roll", hp2 + Vector2(0, 22), 13, Color(0.6, 0.55, 0.48, 0.75 * a), false)
 	_txt(f_mono, "F lock-on  ·  Q estus  ·  E interact / rest  ·  Tab map  ·  Esc pause", hp2 + Vector2(0, 44), 13, Color(0.6, 0.55, 0.48, 0.75 * a), false)
-	_txt(f_mono, "v3.9.3  ·  THE TWELVE WOUNDS", Vector2(1640, 1050), 12, Color(0.6, 0.55, 0.48, 0.55 * a), false)
+	_txt(f_mono, "v4.0  ·  THE TWELVE WOUNDS", Vector2(1640, 1050), 12, Color(0.6, 0.55, 0.48, 0.55 * a), false)
 	if fade > 0.0:
 		ui.draw_rect(Rect2(0, 0, 1920, 1080), Color(0, 0, 0, fade))
 		if leaving != "" and not Game.have(1):

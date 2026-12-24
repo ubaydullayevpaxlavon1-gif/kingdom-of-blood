@@ -95,8 +95,6 @@ func _ready() -> void:
 func _apply() -> void:
 	embers.emitting = lit
 	smoke.emitting = lit
-	if lit and not crackle.playing:
-		crackle.play(randf() * 4.0)
 
 func kindle() -> void:
 	lit = true
@@ -109,6 +107,8 @@ func burst() -> void:
 
 func _process(dt: float) -> void:
 	t += dt
+	# heard only where somebody is near: a sound for every lit fire of the realm at once ate all the memory
+	if lit and not crackle.playing: crackle.play(randf() * 4.0)
 	flare = maxf(0.0, flare - dt * 0.8)
 	var flick := 0.86 + 0.08 * sin(t * 11.0) + 0.06 * sin(t * 23.7 + 1.3)
 	var target := (1.05 + Game.night() * 0.55) * flick + flare * 1.6 if lit else 0.0
