@@ -299,6 +299,7 @@ func _draw() -> void:
 		if world != null:
 			goal = lerpf(0.6 if web else 0.15, 0.96, world.built_k) + 0.04 * warm_i / WARM.size()
 			what = "Ready" if world.built else "Raising the kingdom"
+	if leaving >= 0.0: what = "Entering the realm - one moment, the first time takes a little longer"
 	shown_k = maxf(shown_k, goal)
 	draw_rect(Rect2(178, H - 62, 500, 8), Color(1, 1, 1, 0.14))
 	draw_rect(Rect2(178, H - 62, 500.0 * shown_k, 8), Color(0.9, 0.68, 0.36, 0.95))

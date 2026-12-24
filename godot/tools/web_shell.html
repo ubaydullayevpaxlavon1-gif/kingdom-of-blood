@@ -47,7 +47,8 @@ window.KOB = {
     for (let i = 0; i < this.parts.length; i++) {
       for (let wait = 800; ; wait = Math.min(wait * 2, 8000)) {
         try {
-          const r = await fetch(this.parts[i].u); if (!r.ok) throw new Error(r.status);
+          let r = null; try { if (window.caches) r = await caches.match(this.parts[i].u); } catch (e) {}      // kept on this device?
+          if (!r) r = await fetch(this.parts[i].u); if (!r.ok) throw new Error(r.status);
           const rd = r.body.getReader(), out = new Uint8Array(this.parts[i].n); let n = 0;
           for (;;) { const x = await rd.read(); if (x.done) break; out.set(x.value, n); n += x.value.length; this.got[i] = n; }
           if (n !== this.parts[i].n) throw new Error('short');
@@ -100,7 +101,8 @@ window.KOB = {
 
   // Stores whatever of the current version is missing, then throws the old version away.
   async function save(tell) {
-    await navigator.serviceWorker.register('/sw.js');
+    // some browsers (inside other apps) refuse the worker: the parts are kept all the same, only offline play is lost
+    try { await navigator.serviceWorker.register('/sw.js'); } catch (e) { console.warn('KOB no worker', e); }
     const box = await caches.open(BOX); let n = 0;
     for (const f of FILES) {
       const fixed = f.startsWith('/g/');
@@ -130,7 +132,7 @@ window.KOB = {
       await save(k => { u.style.width = 70 + k * 30 + '%'; });
       console.log('KOB persistent ' + safe);
       card.style.pointerEvents = '';
-      show('<b>Saved on this device ✓</b><p>Next time it opens fast, even without internet.</p>' + (install ? '<button class="yes">Add game icon</button><button>Close</button>' : ''));
+      show('<b>Saved on this device ✓</b><p>Next time it opens fast' + (await navigator.serviceWorker.getRegistration().catch(() => null) ? ', even without internet' : '') + '.</p>' + (install ? '<button class="yes">Add game icon</button><button>Close</button>' : ''));
       const b = card.querySelectorAll('button');
       if (b.length) { b[0].onclick = () => { const e = install; install = null; back(); if (e) e.prompt(); }; b[1].onclick = back; }
       setTimeout(back, install ? 15000 : 5000);
