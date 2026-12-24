@@ -17,7 +17,12 @@ var salt_near := false
 
 
 func _ready() -> void:
+	if not Game.have(3): Game.packs.arrived.connect(func(n: int): if n == 3: _layers())
+	_layers()
+
+func _layers() -> void:
 	for k in LAYERS:
+		if p.has(k): continue
 		var path := "res://assets/audio/sfx/amb_%s.ogg" % k
 		if not ResourceLoader.exists(path):
 			continue

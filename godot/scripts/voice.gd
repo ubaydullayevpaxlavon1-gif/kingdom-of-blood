@@ -34,7 +34,7 @@ func _stream(path: String) -> AudioStream:
 	if cache.has(path):
 		return cache[path]
 	var s: AudioStream = load(path) if ResourceLoader.exists(path) else null
-	cache[path] = s
+	if s != null or Game.have(4): cache[path] = s
 	return s
 
 func ready_for(key: String, secs: float) -> bool:

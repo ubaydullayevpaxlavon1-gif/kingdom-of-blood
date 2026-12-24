@@ -96,6 +96,10 @@ func play_theme(kind: String) -> void:
 	if kind == cur:
 		return
 	cur = kind
+	if not Game.have(3) and not cache.has(kind) and not ResourceLoader.exists("res://assets/audio/music/%s.ogg" % kind) and not (TRACKS.has(kind) and ResourceLoader.exists("res://assets/audio/music/%s.mp3" % TRACKS[kind])):
+		# web: the tune is not here yet - it starts as soon as it is
+		if not Game.packs.arrived.is_connected(_again): Game.packs.arrived.connect(_again)
+		return
 	if not cache.has(kind):
 		if ResourceLoader.exists("res://assets/audio/music/%s.ogg" % kind):
 			var so: AudioStreamOggVorbis = load("res://assets/audio/music/%s.ogg" % kind)
@@ -119,6 +123,12 @@ func play_theme(kind: String) -> void:
 	elif not TRACKS.has(kind): vol = -14.0
 	tw.tween_property(nw, "volume_db", vol, 0.6 if kind in ["boss", "death"] else 2.0)
 	tw.tween_property(old, "volume_db", -80.0, 2.0)
+
+func _again(_n: int) -> void:
+	var k := cur
+	if k != "" and not cache.has(k):
+		cur = ""
+		play_theme(k)
 
 ## Muffle the music (indoors).
 func duck(on: bool) -> void:

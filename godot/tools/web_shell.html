@@ -6,8 +6,8 @@
 <title>Kingdom of Blood</title>
 <link rel="icon" type="image/png" href="index.icon.png">
 <link rel="apple-touch-icon" href="index.apple-touch-icon.png">
-<link rel="preload" as="fetch" crossorigin="anonymous" href="g/e-d85698ef7ee6/index.wasm" type="application/wasm">
-<link rel="preload" as="fetch" crossorigin="anonymous" href="g/p0-0b16f8cbe2b8.pck">
+<link rel="preload" as="fetch" crossorigin="anonymous" href="$ENGINE/index.wasm" type="application/wasm">
+<link rel="preload" as="fetch" crossorigin="anonymous" href="$P0">
 <style>
 html,body,#canvas{margin:0;padding:0;border:0}
 body{color:#fff;background:#0a0607;overflow:hidden;touch-action:none}
@@ -30,7 +30,7 @@ h1 b{color:#c81e1e}
 <script>
 // The rest of the game, part after part, while the menu and the opening are on the screen.
 window.KOB = {
-  parts: [{"u": "g/p1-c7574a44938c.pck", "n": 5334024}, {"u": "g/p2-061995d9096d.pck", "n": 24533656}, {"u": "g/p3-4998bd9c915f.pck", "n": 12457648}, {"u": "g/p4-22c6e73ebf90.pck", "n": 27872608}], buf: [], got: [], ready: 0, on: false,
+  parts: $PARTS, buf: [], got: [], ready: 0, on: false,
   start() { if (this.on) return; this.on = true; this.run(); },
   async run() {
     for (let i = 0; i < this.parts.length; i++) {
@@ -51,7 +51,7 @@ window.KOB = {
   progress(k) { let a = 0, b = 0; for (let i = 0; i < k; i++) { b += this.parts[i].n; a += Math.min(this.got[i] || 0, this.parts[i].n); } return a / b; }
 };
 </script>
-<script src="g/e-d85698ef7ee6/index.js"></script>
+<script src="$ENGINE/index.js"></script>
 <script>
 (function () {
   const $ = i => document.getElementById(i), st = $('status'), fill = $('fill'), txt = $('txt');
@@ -59,7 +59,11 @@ window.KOB = {
   const miss = Engine.getMissingFeatures({ threads: false });
   if (miss.length) { fail('This browser cannot run the game. Missing:\n' + miss.join('\n')); return; }
   let last = 0;
-  new Engine({"args": [], "canvasResizePolicy": 2, "emscriptenPoolSize": 8, "ensureCrossOriginIsolationHeaders": true, "executable": "g/e-d85698ef7ee6/index", "experimentalVK": false, "fileSizes": {"g/p0-0b16f8cbe2b8.pck": 1963484, "g/e-d85698ef7ee6/index.wasm": 39514754}, "focusCanvas": true, "gdextensionLibs": [], "godotPoolSize": 4, "mainPack": "g/p0-0b16f8cbe2b8.pck"}).startGame({
+  // as soon as the first screen is down the line is free for the rest (does not wait for a frame to be drawn)
+  const need = ['$ENGINE/index.wasm', '$P0'], tm = setInterval(() => {
+    if (need.every(u => performance.getEntriesByName(new URL(u, location.href).href).some(e => e.responseEnd > 0))) { clearInterval(tm); KOB.start(); }
+  }, 200);
+  new Engine($CONFIG).startGame({
     onProgress(cur, total) {
       if (!(cur > 0 && total > 0)) return;
       const k = Math.max(last, Math.min(1, cur / total)); last = k;

@@ -12,6 +12,7 @@ const GUT := 24.0
 
 var t := 0.0
 var loaded: PackedScene = null
+var asked := false
 var leaving := -1.0
 var tex := {}
 var sprites: Node2D
@@ -79,12 +80,14 @@ func _ready() -> void:
 	grade.shader = preload("res://shaders/loading_grade.gdshader")
 	cr.material = grade
 	cl.add_child(cr)
-	ResourceLoader.load_threaded_request("res://main.tscn")
 	Music.play_theme("title")
 
 func _process(dt: float) -> void:
 	t += dt
-	if loaded == null:
+	if loaded == null and Game.have(2) and not asked:
+		asked = true
+		ResourceLoader.load_threaded_request("res://main.tscn")
+	elif loaded == null and asked:
 		var st := ResourceLoader.load_threaded_get_status("res://main.tscn")
 		if st == ResourceLoader.THREAD_LOAD_LOADED:
 			loaded = ResourceLoader.load_threaded_get("res://main.tscn")
@@ -224,6 +227,12 @@ func _draw() -> void:
 	draw_colored_polygon(PackedVector2Array([sc + Vector2(0, -12) * pulse, sc + Vector2(7, 2) * pulse, sc + Vector2(0, 9) * pulse, sc + Vector2(-7, 2) * pulse]), Color(0.72, 0.06, 0.06))
 	draw_circle(sc + Vector2(0, 3) * pulse, 7.0 * pulse, Color(0.72, 0.06, 0.06))
 	draw_circle(sc + Vector2(-2, 1), 1.8, Color(1, 0.6, 0.55, 0.8))
+	if not Game.have(2):
+		# the world is still coming down the line
+		var pk: float = Game.packs.progress(2)
+		draw_rect(Rect2(178, H - 60, 500, 5), Color(1, 1, 1, 0.12))
+		draw_rect(Rect2(178, H - 60, 500.0 * pk, 5), Color(0.9, 0.68, 0.36, 0.95))
+		draw_string(fsr, Vector2(694, H - 51), "%d%%" % int(pk * 100.0), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(0.9, 0.82, 0.68, 0.9))
 	if loaded != null and t > 3.0 and leaving < 0.0:
 		var hint := "Press any key"
 		var ha := 0.45 + 0.35 * sin(t * 3.0)

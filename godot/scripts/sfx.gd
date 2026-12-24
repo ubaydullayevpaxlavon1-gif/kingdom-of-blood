@@ -104,6 +104,7 @@ func _stream(kind: String) -> AudioStream:
 					break
 		if takes.is_empty():
 			var path := "res://assets/audio/sfx/%s.wav" % kind
+			if not Game.have(3) and not ResourceLoader.exists(path): return null      # still on its way
 			takes.append(load(path) if ResourceLoader.exists(path) else _make(kind))
 		cache[kind] = takes
 	var arr: Array = cache[kind]
@@ -123,6 +124,7 @@ func play(kind: String, db := 0.0) -> void:
 	last_kind = kind
 	count[kind] = count.get(kind, 0) + 1
 	var st := _stream(kind)
+	if st == null: return
 	var best: AudioStreamPlayer = null
 	for p in players:
 		if not p.playing:

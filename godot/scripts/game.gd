@@ -272,7 +272,14 @@ func apply_cfg(save := true) -> void:
 		f.store_string(JSON.stringify(cfg))
 var save_pos := Vector2.ZERO
 
+var packs: Node = null          # web edition: the parts still on their way (scripts/packs.gd)
+func have(k: int) -> bool:
+	return packs == null or packs.n >= k
+
 func _ready() -> void:
+	if OS.has_feature("web"):
+		packs = preload("res://scripts/packs.gd").new()
+		add_child(packs)
 	# the mobile edition's on-screen controls (they stay hidden on PC)
 	get_tree().root.add_child.call_deferred(preload("res://scripts/touch_ui.gd").new())
 	# never let a slow frame snowball: at most 3 physics steps catch up per frame
