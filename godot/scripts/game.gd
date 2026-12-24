@@ -244,7 +244,7 @@ var intro_pending := false
 var lore_seen := {}
 var chests := {}
 var home_furn: Array = []     # Kael's house: where each piece stands ([name, x, y]); empty = the default layout
-var cfg := {"full": false, "music": 0.8, "voice": 1.0, "sfx": 0.8}
+var cfg := {"full": false, "music": 0.8, "voice": 1.0, "sfx": 0.8, "trail": true}
 const CFG := "user://settings.json"
 
 func load_cfg() -> void:

@@ -13,6 +13,7 @@ var t := 0.0
 
 func _ready() -> void:
 	z_index = 50
+	add_to_group("title_card")
 	var bell := AudioStreamPlayer.new()
 	bell.stream = load("res://assets/audio/sfx/bell_far_1.ogg")
 	bell.volume_db = -6.0

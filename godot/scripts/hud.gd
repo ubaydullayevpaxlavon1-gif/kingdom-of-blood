@@ -291,21 +291,7 @@ func _draw_hud() -> void:
 					bars.draw_colored_polygon(PackedVector2Array([ap + dn * 6.0, ap + dn.orthogonal() * 4.0, ap - dn.orthogonal() * 4.0]), Color(1.0, 0.82, 0.35, pul))
 					bars.draw_colored_polygon(PackedVector2Array([ap + dn * 4.0, ap + dn.orthogonal() * 2.0, ap - dn.orthogonal() * 2.0]), Color(1.0, 0.95, 0.7, pul))
 					_txt("%dm" % int(d.length() / 8.0), ap + dn * 10.0 + Vector2(-6, 3), Color(1.0, 0.9, 0.6, pul))
-	# ---- mission compass underground (Mission I): an arrow toward what has to be done next
-	if main and main.mine and main.mine.has_method("objective") and ui_on:
-		var ob: Array = main.mine.objective()
-		if ob.size() > 1 and ob[1] != null:
-			var d: Vector2 = (ob[1] as Vector2) - pl.global_position
-			if d.length() > 70.0:
-				var sp: Vector2 = pl.get_global_transform_with_canvas().origin + Vector2(0, -14)
-				var dn := d.normalized()
-				var ap := sp + dn * 34.0
-				var pul := 0.6 + 0.4 * sin(t * 5.0)
-				var esc: bool = main.mine.get("stage") == 3
-				var c1 := Color(1.0, 0.35, 0.25, pul) if esc else Color(1.0, 0.82, 0.35, pul)
-				bars.draw_colored_polygon(PackedVector2Array([ap + dn * 6.0, ap + dn.orthogonal() * 4.0, ap - dn.orthogonal() * 4.0]), c1)
-				bars.draw_colored_polygon(PackedVector2Array([ap + dn * 4.0, ap + dn.orthogonal() * 2.0, ap - dn.orthogonal() * 2.0]), Color(1.0, 0.95, 0.7, pul))
-				_txt("%dm" % int(d.length() / 8.0), ap + dn * 10.0 + Vector2(-6, 3), Color(1.0, 0.9, 0.6, pul))
+	if ui_on and main and main.guide: main.guide.draw_hud(self)
 	if ui_on:
 		_draw_quest()
 		if main and not main.inside and not main.mine: main.ops.draw_panel(self)
@@ -645,10 +631,7 @@ func _draw_mini() -> void:
 			var ep: Vector2 = to.call(e.global_position)
 			if Rect2(Vector2.ZERO, MM.size).has_point(ep):
 				mini.draw_rect(Rect2(ep - Vector2(1, 1), Vector2(2 if not e.is_boss else 3, 2 if not e.is_boss else 3)), Color("e03030"))
-	if Game.quest < 3:
-		var tgt: Vector2 = to.call(main.quest_target())
-		tgt = Vector2(clampf(tgt.x, 3, MM.size.x - 3), clampf(tgt.y, 3, MM.size.y - 3))
-		mini.draw_rect(Rect2(tgt - Vector2(2, 2), Vector2(4, 4)), Color("e6c14a"), false, 1.0)
+	if main.guide: main.guide.draw_mini(mini, to, MM.size)
 	# the player: a blinking arrow
 	var pp: Vector2 = to.call(me)
 	var fdir: Vector2 = main.player.face if main.player else Vector2.DOWN
@@ -1456,17 +1439,23 @@ func _draw_status() -> void:
 	if fready:
 		_txt("C", Vector2(117, 44), fcol)
 
+var quest_end := 82.0        # where the panel ends: the outposts panel hangs below it
 func _draw_quest() -> void:
 	var q := Game.quest_text()
 	var obj: String = q[1]
-	if main and Game.quest < 3:
-		var tgt: Vector2 = main.quest_target()
-		obj += "  (%dm)" % int(main.world_pos().distance_to(tgt) / 8.0)
+	if main and main.guide and main.mine == null and main.inside == null:
+		var tgt: Vector2 = main.guide.goal()
+		if tgt != Vector2.INF and _wrap("- " + obj + "  (00.0km)", 98).size() <= 3: obj += "  (%s)" % main.guide.dist_txt(main.world_pos().distance_to(tgt))
 	var ls := _wrap("- " + obj, 98)
-	if ls.size() > 2:
-		ls = ls.slice(0, 2)
+	if ls.size() > 3:
+		ls = ls.slice(0, 3)
 	var r := Rect2(4, 48, 114, 16 + ls.size() * 9)
+	quest_end = r.end.y
 	_orn(r, 0.92)
+	if main and main.guide and main.guide.flash > 0.0:
+		var fl: float = minf(1.0, main.guide.flash) * (0.55 + 0.45 * sin(t * 7.0))
+		bars.draw_rect(r.grow(2), Color(1.0, 0.8, 0.35, fl * 0.8), false, 1.0)
+		bars.draw_rect(r, Color(1.0, 0.75, 0.3, fl * 0.14))
 	_diamond_at(Vector2(11, 55), 3.5, GOLD)
 	_diamond_at(Vector2(11, 55), 1.5, Color(0.1, 0.06, 0.03))
 	var title: String = q[0]
@@ -1601,6 +1590,8 @@ func _keycap(s: String, cx: float, y: float, hot := false) -> void:
 	_ctxt(s, cx, y + 8, Color("ffd890") if not hot else Color("ffb090"))
 
 func _draw_log() -> void:
+	if TouchUI.active and main and main.guide and not main.guide.ann.is_empty():
+		return          # on phones the log sits where a mission is announced
 	var r := Rect2(4, 222, 122, 44)
 	if TouchUI.active:
 		# phones: the thumbstick lives bottom-left, so the log sits under the top buttons and fades away

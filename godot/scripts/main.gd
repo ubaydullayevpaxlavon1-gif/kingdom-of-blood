@@ -225,6 +225,9 @@ func _ready() -> void:
 	stealth = preload("res://scripts/stealth.gd").new()
 	stealth.main = self
 	add_child(stealth)
+	guide = preload("res://scripts/quest_guide.gd").new()
+	guide.main = self
+	add_child(guide)
 	_make_stain()
 	var cam: Camera2D = player.get_node("Cam")
 	cam.limit_left = int(ocean.OPEN.position.x)
@@ -4511,6 +4514,7 @@ func _register_static(c: Node) -> void:
 
 var ops: Node2D               # the outposts (scripts/outposts.gd)
 var tgrass: Node2D
+var guide: Node2D            # the marker, the route and the trail to the next objective
 var stealth: Node2D          # who sees Kael, the hidden blade, executions
 var scat_b := {}
 func _scatter_near(p: Vector2, r: float) -> Array:

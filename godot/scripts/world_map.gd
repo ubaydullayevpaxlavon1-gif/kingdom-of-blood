@@ -136,6 +136,12 @@ func _input(e: InputEvent) -> void:
 			kind = (kind + 1) % KINDS.size(); Sfx.play("ui")
 		KEY_C:
 			center = main.world_pos()
+		KEY_F:
+			var g: Vector2 = main.guide.goal()
+			if g != Vector2.INF:
+				center = g
+				_clamp_center()
+				Sfx.play("lock")
 		KEY_SPACE:
 			var hit := _marker_at(R.get_center())
 			if hit >= 0:
@@ -337,10 +343,7 @@ func _draw() -> void:
 			if i == Game.waypoint:
 				draw_arc(q + Vector2(0, -5), 7.0 + sin(t * 4.0), 0, TAU, 16, Color(1, 1, 1, 0.6), 1.0)
 	# quest & player
-	if Game.quest < 7:
-		var qt := to_screen(main.quest_target())
-		if R.has_point(qt) and fmod(t, 0.8) < 0.5:
-			draw_rect(Rect2(qt - Vector2(3, 3), Vector2(6, 6)), Color("e6c14a"), false, 1.0)
+	if main.guide: main.guide.draw_map(self)
 	var pp := to_screen(main.world_pos())
 	if R.has_point(pp):
 		var f: Vector2 = main.player.face
@@ -371,5 +374,5 @@ func _draw() -> void:
 	_txt("NEW MARKER", Vector2(lx + 4, ly), Color(0.7, 0.62, 0.5))
 	marker_icon(self, Vector2(lx + _w("NEW MARKER") + 12, ly + 1), kind)
 	_txt("[Q]", Vector2(lx + _w("NEW MARKER") + 18, ly), Color(0.55, 0.47, 0.38))
-	var help := "WHEEL/+/- zoom · DRAG/WASD pan · RMB/E mark · X remove · SPACE track · C centre · M close"
+	var help := "WHEEL zoom · DRAG pan · RMB/E mark · X remove · SPACE track · C me · F mission · M close"
 	_txt(help, Vector2(240 - _w(help) / 2.0, 263), Color(0.5, 0.42, 0.34))

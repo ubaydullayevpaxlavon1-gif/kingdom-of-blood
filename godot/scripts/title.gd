@@ -116,7 +116,7 @@ func _main_items() -> void:
 
 func _opt_items() -> void:
 	mode = "opt"
-	items = [["Fullscreen", "full"], ["Music", "music"], ["Voices", "voice"], ["Effects", "sfx"], ["Back", "back"]]
+	items = [["Fullscreen", "full"], ["Music", "music"], ["Voices", "voice"], ["Effects", "sfx"], ["Quest Trail", "trail"], ["Back", "back"]]
 
 func _load_items() -> void:
 	mode = "load"
@@ -159,7 +159,7 @@ func _adjust(d: int) -> void:
 		Game.apply_cfg()
 		Sfx.play("ui")
 		_opt_items()
-	elif k == "full":
+	elif k in ["full", "trail"]:
 		_fire()
 
 func _fire() -> void:
@@ -178,6 +178,8 @@ func _fire() -> void:
 			Sfx.play("ui"); _main_items(); sel = back_to; return
 		"full":
 			Game.cfg.full = not Game.cfg.full; Game.apply_cfg(); Sfx.play("ui"); _opt_items(); return
+		"trail":
+			Game.cfg.trail = not Game.cfg.trail; Game.apply_cfg(); Sfx.play("ui"); _opt_items(); return
 		"music", "voice", "sfx":
 			_adjust(1); return
 	Sfx.play("confirm")
@@ -317,10 +319,10 @@ func _draw_ui() -> void:
 			col.a = a
 			var slide := 6.0 if on else 0.0
 			_txt(f, it[0], p + Vector2(slide, 0), sz, col)
-			if mode == "opt" and it[1] in ["music", "voice", "sfx", "full"]:
+			if mode == "opt" and it[1] in ["music", "voice", "sfx", "full", "trail"]:
 				var vx := p.x + 230.0
-				if it[1] == "full":
-					_txt(f_reg, "On" if Game.cfg.full else "Off", Vector2(vx, p.y), 24, col)
+				if it[1] in ["full", "trail"]:
+					_txt(f_reg, "On" if Game.cfg[it[1]] else "Off", Vector2(vx, p.y), 24, col)
 				else:
 					var v: float = Game.cfg[it[1]]
 					for b in 10:
@@ -337,7 +339,7 @@ func _draw_ui() -> void:
 	_txt(f_mono, hint, hp2, 13, Color(0.85, 0.66, 0.35, 0.85 * a), false)
 	_txt(f_mono, "LMB attack  ·  Shift+LMB heavy  ·  RMB block / tap to parry  ·  Space roll", hp2 + Vector2(0, 22), 13, Color(0.6, 0.55, 0.48, 0.75 * a), false)
 	_txt(f_mono, "F lock-on  ·  Q estus  ·  E interact / rest  ·  Tab map  ·  Esc pause", hp2 + Vector2(0, 44), 13, Color(0.6, 0.55, 0.48, 0.75 * a), false)
-	_txt(f_mono, "v3.8.1  ·  THE TWELVE WOUNDS", Vector2(1640, 1050), 12, Color(0.6, 0.55, 0.48, 0.55 * a), false)
+	_txt(f_mono, "v3.9  ·  THE TWELVE WOUNDS", Vector2(1640, 1050), 12, Color(0.6, 0.55, 0.48, 0.55 * a), false)
 	if fade > 0.0:
 		ui.draw_rect(Rect2(0, 0, 1920, 1080), Color(0, 0, 0, fade))
 

@@ -667,7 +667,7 @@ func draw_panel(h: Node) -> void:
 	if not mine_:
 		for i in o.live:
 			if is_instance_valid(o.live[i]) and o.men[i].role == "cap": cap = o.live[i]
-	var y := 86.0
+	var y := maxf(86.0, h.quest_end + 4.0)
 	var r := Rect2(4, y, 114, 27 + (12 if cap else 0))
 	h._orn(r, 0.92)
 	var nm: String = o.n
