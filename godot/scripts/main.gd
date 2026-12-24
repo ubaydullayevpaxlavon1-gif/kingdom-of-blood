@@ -160,7 +160,7 @@ class FX extends Node2D:
 			elif l.k == "item":
 				var rc: Color = Game.RAR_COL[Game.ITEMS[l.id].rar]
 				var gl := 0.5 + 0.5 * sin(tt * 4.0 + l.p.y)
-				draw_circle(q + Vector2(0, -5 + b), 5.0, Color(rc.r, rc.g, rc.b, 0.18 + 0.15 * gl))
+				Px.disc(self, q + Vector2(0, -5 + b), 5.0, Color(rc.r, rc.g, rc.b, 0.18 + 0.15 * gl))
 				ItemArt.draw(self, l.id, q + Vector2(-5, -11 + b), 10.0)
 			else:
 				draw_rect(Rect2(q + Vector2(-2, -6 + b), Vector2(5, 5)), Color("c0202a"))
@@ -3369,7 +3369,7 @@ func _process(dt: float) -> void:
 	_souls_update(dt)
 	var near_door: Node = null
 	if not inside and not hud.talking:
-		for h in live_houses:
+		for h in _by("house", live_houses):
 			if is_instance_valid(h) and absf(h.global_position.x - player.global_position.x) < 60.0 and player.global_position.distance_to(h.door_pos() + Vector2(0, 6)) < 16.0:
 				near_door = h
 				hud.prompt("Enter your house" if _is_home(h) else "Enter", h.door_pos() + Vector2(0, -22))
@@ -3407,7 +3407,7 @@ func _process(dt: float) -> void:
 	var near_shrine: Node = null
 	var near_door2: Node = null
 	if not inside and not mine and not hud.talking and not player.dead:
-		for d in doors:
+		for d in _by("door", doors):
 			if absf(d.global_position.x - player.global_position.x) < 60.0 and player.global_position.distance_to(d.global_position + Vector2(0, 10)) < 26.0:
 				near_door2 = d
 				hud.prompt("Enter " + d.spec[1], d.global_position + Vector2(0, -74))
@@ -3436,16 +3436,16 @@ func _process(dt: float) -> void:
 		if not dg_prompt.is_empty():
 			hud.prompt(dg_prompt[0], dg_prompt[1])
 	if not inside and not mine and not hud.talking and not player.dead:
-		for sh in shrines:
+		for sh in _by("shrine", shrines):
 			if not sh.used and absf(sh.global_position.x - player.global_position.x) < 40.0 and player.global_position.distance_to(sh.global_position + Vector2(0, 8)) < 24.0:
 				near_shrine = sh
 				hud.prompt("Pray", sh.global_position + Vector2(0, -42))
 	if not inside and not mine and not hud.talking and not player.dead:
-		for c in wchests:
-			if not c.opened and absf(c.global_position.x - player.global_position.x) < 40.0 and player.global_position.distance_to(c.global_position + Vector2(0, 6)) < 20.0:
+		for c in _by("chest", wchests):
+			if is_instance_valid(c) and not c.opened and absf(c.global_position.x - player.global_position.x) < 40.0 and player.global_position.distance_to(c.global_position + Vector2(0, 6)) < 20.0:
 				near_wc = c
 				hud.prompt("Open chest", c.global_position + Vector2(0, -26))
-		for m in merchants:
+		for m in _by("shop", merchants):
 			if player.global_position.distance_to(m.global_position + Vector2(0, 12)) < 26.0:
 				near_shop = m
 				hud.prompt("Trade" if m.is_open() else "Closed until dawn", m.global_position + Vector2(0, -46))
@@ -3503,7 +3503,7 @@ func _process(dt: float) -> void:
 			return
 	var near_fire: Node = null
 	if not inside and not hud.talking and not player.dead:
-		for b in fires.values():
+		for b in _by("fire", fires.values() if by_new("fire") else []):
 			var bd: float = player.global_position.distance_to(b.global_position)
 			if bd < 90.0 and not hud.talking:
 				hud.hint("fire", "BONFIRES", "Kindle a bonfire to make it your resting place. Resting refills Estus and saves - but every slain foe rises again.")
@@ -3532,6 +3532,17 @@ func _process(dt: float) -> void:
 
 # ---------------------------------------------------------------- the morning after
 var intro_walk := false
+
+## The few of a long list that are near Kael, looked up again only a few times a second or when he has moved on.
+var by_l := {}
+func by_new(k: String) -> bool:
+	return not by_l.has(k) or by_l[k][1] < Time.get_ticks_msec() or by_l[k][2].distance_squared_to(player.global_position) > 3600.0
+
+func _by(k: String, l: Array) -> Array:
+	if by_new(k):
+		var p := player.global_position
+		by_l[k] = [l.filter(func(o): return is_instance_valid(o) and o.global_position.distance_squared_to(p) < 62500.0), Time.get_ticks_msec() + 300, p]
+	return by_l[k][0]
 
 func _world_intro() -> void:
 	if int(Game.flags.get("prologue", 0)) == 1:
@@ -5163,9 +5174,9 @@ func _cull(dt: float) -> void:
 		return
 	var cp: Vector2 = player.get_node("Cam").get_screen_center_position()
 	cull_t -= dt
-	if cull_t > 0.0 and cp.distance_to(cull_cp) < 60.0:
+	if cull_t > 0.0 and cp.distance_to(cull_cp) < 40.0:
 		return
-	cull_t = 0.1
+	cull_t = 0.2
 	cull_cp = cp
 	# stream buckets in a window around the camera, drop the ones left far behind
 	var cb := Vector2i(floori(cp.x / BK), floori(cp.y / BK))

@@ -180,18 +180,18 @@ static func marker_icon(ci: CanvasItem, q: Vector2, k: int, big := false) -> voi
 	var s := 1.4 if big else 1.0
 	match k:
 		0:
-			ci.draw_colored_polygon(PackedVector2Array([q, q + Vector2(-3, -5) * s, q + Vector2(0, -8) * s, q + Vector2(3, -5) * s]), Color(0, 0, 0, 0.6))
-			ci.draw_circle(q + Vector2(0, -6) * s, 2.6 * s, c)
-			ci.draw_colored_polygon(PackedVector2Array([q, q + Vector2(-2, -5) * s, q + Vector2(2, -5) * s]), c)
-			ci.draw_circle(q + Vector2(0, -6) * s, 1.0 * s, Color.WHITE)
+			Px.poly(ci, PackedVector2Array([q, q + Vector2(-3, -5) * s, q + Vector2(0, -8) * s, q + Vector2(3, -5) * s]), Color(0, 0, 0, 0.6))
+			Px.disc(ci, q + Vector2(0, -6) * s, 2.6 * s, c)
+			Px.poly(ci, PackedVector2Array([q, q + Vector2(-2, -5) * s, q + Vector2(2, -5) * s]), c)
+			Px.disc(ci, q + Vector2(0, -6) * s, 1.0 * s, Color.WHITE)
 		1:
 			var pts := PackedVector2Array()
 			for i in 10:
 				var a := -PI / 2.0 + TAU * i / 10.0
 				pts.append(q + Vector2(0, -5) * s + Vector2.from_angle(a) * (4.0 if i % 2 == 0 else 1.8) * s)
-			ci.draw_colored_polygon(pts, c)
+			Px.poly(ci, pts, c)
 		2:
-			ci.draw_circle(q + Vector2(0, -5) * s, 3.0 * s, c)
+			Px.disc(ci, q + Vector2(0, -5) * s, 3.0 * s, c)
 			ci.draw_rect(Rect2(q + Vector2(-2, -3) * s, Vector2(4, 2) * s), c)
 			ci.draw_rect(Rect2(q + Vector2(-1.5, -6) * s, Vector2(1, 1.2) * s), Color.BLACK)
 			ci.draw_rect(Rect2(q + Vector2(0.5, -6) * s, Vector2(1, 1.2) * s), Color.BLACK)
@@ -208,8 +208,8 @@ func _draw_sea() -> void:
 	for s in S.ships:
 		var q := to_screen(s.global_position)
 		if R.grow(-4).has_point(q) and (zoom >= 3.0 or s.kind == "carrack"):
-			draw_colored_polygon(PackedVector2Array([q + Vector2(-4, 0), q + Vector2(4, 0), q + Vector2(2, 2.5), q + Vector2(-2, 2.5)]), Color("e8d8b0"))
-			draw_colored_polygon(PackedVector2Array([q + Vector2(0, -5), q + Vector2(3, -1), q + Vector2(0, -1)]), Color("d84040"))
+			Px.poly(self, PackedVector2Array([q + Vector2(-4, 0), q + Vector2(4, 0), q + Vector2(2, 2.5), q + Vector2(-2, 2.5)]), Color("e8d8b0"))
+			Px.poly(self, PackedVector2Array([q + Vector2(0, -5), q + Vector2(3, -1), q + Vector2(0, -1)]), Color("d84040"))
 
 func _draw_isle(S: Node2D, I) -> void:
 	var a := to_screen(I.rect.position)
@@ -228,7 +228,7 @@ func _draw_isle(S: Node2D, I) -> void:
 			var q := c + Vector2(cos(i * 2.4 + t * 0.07) * box.size.x * 0.36, sin(i * 1.7 + t * 0.05) * box.size.y * 0.3)
 			var rr := minf(box.size.x * 0.17, 60.0)
 			if R.grow(-rr).has_point(q):
-				draw_circle(q, rr, Color(0.62, 0.74, 0.82, 0.10))
+				Px.disc(self, q, rr, Color(0.62, 0.74, 0.82, 0.10))
 	if R.grow(-20).has_point(c) and (zoom < 9.0 or not known):
 		var nm: String = main.ZTITLE[I.k] if known else "UNCHARTED WATERS"
 		if known or zoom > 0.9:
@@ -243,8 +243,8 @@ func _draw() -> void:
 	draw_rect(Rect2(-Game.PX, -Game.PY, Game.VW, Game.VH), Color(0.02, 0.015, 0.02, 0.92))
 	# parchment frame
 	draw_rect(R.grow(4), Color("2a2018"))
-	draw_rect(R.grow(3), Color("8a6a3a"), false, 1.0)
-	draw_rect(R.grow(1), Color("4a3622"), false, 1.0)
+	Px.box(self, R.grow(3), Color("8a6a3a"))
+	Px.box(self, R.grow(1), Color("4a3622"))
 	draw_rect(R, Color("1e4a6a"))
 	# the land, cut to the visible window
 	var tl := to_world(R.position)
@@ -288,27 +288,27 @@ func _draw() -> void:
 			continue
 		var col: Color = kc.get(p[2], Color.WHITE)
 		match p[2]:
-			"town", "village": draw_rect(Rect2(q - Vector2(2, 2), Vector2(4, 4)), col); draw_rect(Rect2(q - Vector2(2, 2), Vector2(4, 4)), Color.BLACK, false, 1.0)
-			"shrine": draw_circle(q, 2.0, col)
+			"town", "village": draw_rect(Rect2(q - Vector2(2, 2), Vector2(4, 4)), col); Px.box(self, Rect2(q - Vector2(2, 2), Vector2(4, 4)), Color.BLACK)
+			"shrine": Px.disc(self, q, 2.0, col)
 			"mine": draw_rect(Rect2(q - Vector2(2, 1), Vector2(4, 2)), col)
 			"dungeon", "city":
-				draw_colored_polygon(PackedVector2Array([q + Vector2(0, -3), q + Vector2(3, 0), q + Vector2(0, 3), q + Vector2(-3, 0)]), col)
+				Px.poly(self, PackedVector2Array([q + Vector2(0, -3), q + Vector2(3, 0), q + Vector2(0, 3), q + Vector2(-3, 0)]), col)
 				draw_rect(Rect2(q - Vector2(0.5, 0.5), Vector2(1, 1)), Color.BLACK)
 			"port":
 				# an anchor
-				draw_circle(q, 5.0, Color(0, 0, 0, 0.6))
+				Px.disc(self, q, 5.0, Color(0, 0, 0, 0.6))
 				draw_line(q + Vector2(0, -3), q + Vector2(0, 3), col, 1.0)
 				draw_line(q + Vector2(-2, -1), q + Vector2(2, -1), col, 1.0)
 				draw_arc(q + Vector2(0, 0.5), 3.0, 0.2, PI - 0.2, 8, col, 1.0)
 			"arena":
 				# crossed swords
-				draw_circle(q, 4.0, Color(0, 0, 0, 0.7))
+				Px.disc(self, q, 4.0, Color(0, 0, 0, 0.7))
 				draw_line(q + Vector2(-3, -3), q + Vector2(3, 3), col, 1.0)
 				draw_line(q + Vector2(3, -3), q + Vector2(-3, 3), col, 1.0)
 			"mission":
 				var pu := 0.6 + 0.4 * sin(Time.get_ticks_msec() / 250.0)
-				draw_circle(q, 4.0, Color(col.r, col.g, col.b, 0.35 * pu))
-				draw_circle(q, 2.5, col)
+				Px.disc(self, q, 4.0, Color(col.r, col.g, col.b, 0.35 * pu))
+				Px.disc(self, q, 2.5, col)
 				draw_arc(q, 4.0, 0, TAU, 12, Color(0, 0, 0, 0.8), 1.0)
 			"outpost": continue
 			_: draw_rect(Rect2(q - Vector2(1, 1), Vector2(2, 2)), col)
@@ -326,12 +326,12 @@ func _draw() -> void:
 		if Game.lit.has(id):
 			var q := to_screen(main.fires[id].global_position)
 			if R.has_point(q):
-				draw_colored_polygon(PackedVector2Array([q + Vector2(0, -4), q + Vector2(2, 0), q + Vector2(-2, 0)]), Color("ff9a3a"))
+				Px.poly(self, PackedVector2Array([q + Vector2(0, -4), q + Vector2(2, 0), q + Vector2(-2, 0)]), Color("ff9a3a"))
 	for z in main.lairs:
 		var q := to_screen(main.lairs[z])
 		if R.has_point(q):
 			var dead: bool = Game.bosses.get(main.LAIRS[z], false)
-			draw_circle(q, 3, Color("3a3a3a") if dead else Color("c0202a"))
+			Px.disc(self, q, 3, Color("3a3a3a") if dead else Color("c0202a"))
 			draw_line(q - Vector2(2, 2), q + Vector2(2, 2), Color.BLACK, 1.0)
 			draw_line(q + Vector2(-2, 2), q + Vector2(2, -2), Color.BLACK, 1.0)
 	# markers
@@ -347,7 +347,7 @@ func _draw() -> void:
 	var pp := to_screen(main.world_pos())
 	if R.has_point(pp):
 		var f: Vector2 = main.player.face
-		draw_colored_polygon(PackedVector2Array([pp + f * 5.0, pp + f.rotated(2.4) * 4.0, pp + f.rotated(-2.4) * 4.0]), Color.WHITE)
+		Px.poly(self, PackedVector2Array([pp + f * 5.0, pp + f.rotated(2.4) * 4.0, pp + f.rotated(-2.4) * 4.0]), Color.WHITE)
 		draw_arc(pp, 6.0 + sin(t * 5.0), 0, TAU, 16, Color(1, 1, 1, 0.4), 1.0)
 	# crosshair at the centre
 	var cc := R.get_center()

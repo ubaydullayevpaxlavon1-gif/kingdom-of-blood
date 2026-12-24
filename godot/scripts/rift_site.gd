@@ -39,8 +39,8 @@ func _draw() -> void:
 	var k := 0.75 + 0.25 * sin(t * 2.5)
 	# scorched ground
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.55))
-	draw_circle(Vector2.ZERO, 95.0, Color(0.06, 0.03, 0.08, 0.45))
-	draw_circle(Vector2.ZERO, 60.0, Color(0.1, 0.04, 0.14, 0.35))
+	Px.disc(self, Vector2.ZERO, 95.0, Color(0.06, 0.03, 0.08, 0.45))
+	Px.disc(self, Vector2.ZERO, 60.0, Color(0.1, 0.04, 0.14, 0.35))
 	draw_set_transform(Vector2.ZERO)
 	var cc := Color(0.75, 0.4, 1.0, 0.9 * k) if alive else Color(0.35, 0.2, 0.45, 0.6)
 	for pts in cracks:
@@ -52,5 +52,5 @@ func _draw() -> void:
 		var h: float = c[1]
 		var sk: float = c[2]
 		var tip := p + Vector2(sk * h, -h)
-		draw_colored_polygon(PackedVector2Array([p + Vector2(-3, 0), tip, p + Vector2(3, 0)]), Color(0.35, 0.15, 0.55))
+		Px.poly(self, PackedVector2Array([p + Vector2(-3, 0), tip, p + Vector2(3, 0)]), Color(0.35, 0.15, 0.55))
 		draw_line(p + Vector2(-1, -1), tip, Color(0.85, 0.6, 1.0, 0.9 if alive else 0.4), 1.0)

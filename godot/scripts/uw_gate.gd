@@ -33,7 +33,7 @@ func _rock(c: Vector2, r: float, col: Color) -> void:
 	for i in 7:
 		var a := TAU * i / 7.0
 		pts.append(c + Vector2(cos(a) * r * (0.85 + 0.25 * fmod(sin(c.x * 3.1 + i * 1.7) * 43.0, 1.0)), sin(a) * r * 0.7))
-	draw_colored_polygon(pts, col)
+	Px.poly(self, pts, col)
 	draw_polyline(pts + PackedVector2Array([pts[0]]), col.darkened(0.55), 1.0)
 	draw_line(c + Vector2(-r * 0.5, -r * 0.35), c + Vector2(r * 0.2, -r * 0.5), col.lightened(0.25), 1.0)
 
@@ -41,11 +41,11 @@ func _draw() -> void:
 	var glow := 0.5 + 0.5 * sin(t * 1.6)
 	# trampled mud around the hole
 	draw_set_transform(Vector2(0, -16), 0.0, Vector2(1, 0.55))
-	draw_circle(Vector2.ZERO, 62.0, Color(0.16, 0.14, 0.1, 0.55))
-	draw_circle(Vector2.ZERO, 44.0, Color(0.08, 0.06, 0.05, 0.9))
-	draw_circle(Vector2.ZERO, 36.0, Color(0.03, 0.02, 0.02, 1.0))
-	draw_circle(Vector2(0, 6), 22.0, Color(0.5, 0.12, 0.04, 0.25 + 0.15 * glow))
-	draw_circle(Vector2(0, 8), 12.0, Color(0.9, 0.3, 0.06, 0.25 + 0.2 * glow))
+	Px.disc(self, Vector2.ZERO, 62.0, Color(0.16, 0.14, 0.1, 0.55))
+	Px.disc(self, Vector2.ZERO, 44.0, Color(0.08, 0.06, 0.05, 0.9))
+	Px.disc(self, Vector2.ZERO, 36.0, Color(0.03, 0.02, 0.02, 1.0))
+	Px.disc(self, Vector2(0, 6), 22.0, Color(0.5, 0.12, 0.04, 0.25 + 0.15 * glow))
+	Px.disc(self, Vector2(0, 8), 12.0, Color(0.9, 0.3, 0.06, 0.25 + 0.2 * glow))
 	draw_set_transform(Vector2.ZERO)
 	# goblin-cut steps going down into the glow
 	for i in 6:

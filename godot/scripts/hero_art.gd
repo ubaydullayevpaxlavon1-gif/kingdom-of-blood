@@ -285,7 +285,7 @@ static func _poly(ci: CanvasItem, c: Color, a: Array) -> void:
 	var pts := PackedVector2Array()
 	for i in range(0, a.size(), 2):
 		pts.append(Vector2(a[i], a[i + 1]))
-	ci.draw_colored_polygon(pts, c)
+	Px.poly(ci, pts, c)
 
 ## o: face (Vector2), flash (bool), zone (String), armor (String), walk (bool), ph (float), speed (float), t (float), x (float), alpha
 static func draw(ci: CanvasItem, origin: Vector2, scale: float, o: Dictionary) -> void:

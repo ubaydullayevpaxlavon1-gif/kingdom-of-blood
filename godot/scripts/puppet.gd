@@ -2,6 +2,8 @@ class_name Puppet
 ## Cutout puppet for front-facing pixel sprites: the legs swing row by row from the hip,
 ## the upper body bobs, leans (shear) and the head can nod / look around. Feet at (0,0).
 
+static var KEEP := {}
+
 static func draw(ci: CanvasItem, tex: Texture2D, o: Dictionary) -> void:
 	## o: ph, mv, stride, lift, hip, bob, br, lean, mod, head, hx, hy  (classic cutout walk)
 	##    sq    squash/stretch about the feet (rows repeated / dropped, never resampled)
@@ -15,6 +17,21 @@ static func draw(ci: CanvasItem, tex: Texture2D, o: Dictionary) -> void:
 		return
 	var w: int = tex.get_width()
 	var h: int = tex.get_height()
+	# the same pose of the same figure comes round again and again: it is worked out once and kept
+	var whole: bool = float(o.get("melt", 0.0)) <= 0.0
+	var key: Array = []
+	if whole:
+		var mv0: bool = bool(o.get("mv", false))
+		key = [w, h, mv0, int(roundf(fposmod(float(o.get("ph", 0.0)), TAU) * 6.0)) if mv0 else 0, o.get("stride", 2.0), o.get("lift", 1.5), o.get("hip", 0.6), o.get("bob", 1.0),
+			o.get("br", 0.0), int(roundf(float(o.get("lean", 0.0)) * 100.0)), o.get("head", 0.0), o.get("hx", 0), o.get("hy", 0), int(roundf(float(o.get("sq", 1.0)) * 100.0)),
+			int(roundf(float(o.get("kneel", 0.0)) * 25.0)), int(roundf(float(o.get("sxk", 0.0)) * 25.0)), o.get("shake", 0), o.get("sink", 0), int(roundf(float(o.get("arms", 0.0)) * 12.0))]
+		var hit = KEEP.get(key)
+		if hit != null:
+			var m: Color = o.get("mod", Color.WHITE)
+			for i in range(0, hit.size(), 2):
+				ci.draw_texture_rect_region(tex, hit[i], hit[i + 1], m)
+			return
+	var made: Array = []
 	var hip: int = int(round(h * float(o.get("hip", 0.6))))
 	var x0: int = -int(round(w / 2.0))
 	var mid: int = int(round(w / 2.0))
@@ -50,6 +67,8 @@ static func draw(ci: CanvasItem, tex: Texture2D, o: Dictionary) -> void:
 	var ww: int = maxi(1, int(round(w * (1.0 - sxk))))
 	var xw0: int = -int(round(ww / 2.0)) + shake
 	var a_rows: int = int(round(h * 0.12))
+	# rows that lie together both on the sheet and on the figure are drawn as one piece: [x, y, w, src x, src y, src w, rows, colour]
+	var run: Array = [[], [], []]
 	for d in hd_total:
 		var r: int = src_rows[clampi(int(floor(float(d) / sq)), 0, n - 1)]
 		var y: int = -hd_total + d + sink
@@ -75,9 +94,9 @@ static func draw(ci: CanvasItem, tex: Texture2D, o: Dictionary) -> void:
 				var sx0: int = mid if s == 1 else 0
 				var sw: int = (w - mid) if s == 1 else mid
 				if sxk > 0.0:
-					ci.draw_texture_rect_region(tex, Rect2(xw0 + int(round(sx0 * (1.0 - sxk))) + lx + jx, y + ly + by, maxi(1, int(round(sw * (1.0 - sxk)))), 1), Rect2(sx0, r, sw, 1), c)
+					_row(ci, tex, made, run, 1 + s, xw0 + int(round(sx0 * (1.0 - sxk))) + lx + jx, y + ly + by, maxi(1, int(round(sw * (1.0 - sxk)))), sx0, r, sw, c)
 				else:
-					ci.draw_texture_rect_region(tex, Rect2(x0 + sx0 + lx + shake + jx, y + ly + by, sw, 1), Rect2(sx0, r, sw, 1), c)
+					_row(ci, tex, made, run, 1 + s, x0 + sx0 + lx + shake + jx, y + ly + by, sw, sx0, r, sw, c)
 		else:
 			# upper body: lean is a shear around the hip; head rows can be offset; shoulders lift with "arms"
 			var off: int = int(round(lean * (hip - r)))
@@ -85,7 +104,29 @@ static func draw(ci: CanvasItem, tex: Texture2D, o: Dictionary) -> void:
 			var oy: int = hy if r < hd else 0
 			if arms != 0.0 and r >= hd and r < hd + a_rows:
 				oy = int(round(-arms * 2.0 * (1.0 - float(r - hd) / a_rows)))
-			ci.draw_texture_rect_region(tex, Rect2(xw0 + ox + jx if sxk > 0.0 else x0 + ox + shake + jx, y + bob + oy, ww if sxk > 0.0 else w, 1), Rect2(0, r, w, 1), c)
+			_row(ci, tex, made, run, 0, xw0 + ox + jx if sxk > 0.0 else x0 + ox + shake + jx, y + bob + oy, ww if sxk > 0.0 else w, 0, r, w, c)
+	for q in run:
+		if not q.is_empty():
+			_put(ci, tex, made, q)
+	if whole:
+		if KEEP.size() > 6000: KEEP.clear()
+		KEEP[key] = made
+
+static func _put(ci: CanvasItem, tex: Texture2D, made: Array, q: Array) -> void:
+	var a := Rect2(q[0], q[1], q[2], q[6])
+	var b := Rect2(q[3], q[4], q[5], q[6])
+	made.append(a)
+	made.append(b)
+	ci.draw_texture_rect_region(tex, a, b, q[7])
+
+static func _row(ci: CanvasItem, tex: Texture2D, made: Array, run: Array, k: int, x: int, y: int, w: int, sx: int, sy: int, sw: int, c: Color) -> void:
+	var q: Array = run[k]
+	if not q.is_empty():
+		if q[0] == x and q[2] == w and q[3] == sx and q[1] + q[6] == y and q[4] + q[6] == sy and q[7] == c:
+			q[6] += 1
+			return
+		_put(ci, tex, made, q)
+	run[k] = [x, y, w, sx, sy, sw, 1, c]
 
 
 ## Recolour a townsfolk sprite through its material map (1 skin, 2 hair, 3 top/dress/robe, 4 trousers, 5 apron, 6 shawl).

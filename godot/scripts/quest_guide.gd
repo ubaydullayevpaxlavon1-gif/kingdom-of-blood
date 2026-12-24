@@ -288,7 +288,7 @@ func _rings(g: Vector2, c: Color) -> void:
 static func badge(ci: CanvasItem, p: Vector2, k: float, hunt: bool, a := 1.0) -> void:
 	for q in [[8.0, Color(0.05, 0.02, 0.0, 0.9 * a)], [6.6, Color(1.0, 0.83, 0.35, a)], [5.0, Color(0.16, 0.07, 0.03, a)]]:
 		var r: float = q[0] * k
-		ci.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0)]), q[1])
+		Px.poly(ci, PackedVector2Array([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0)]), q[1])
 	var c := Color(1.0, 0.9, 0.55, a)
 	if hunt:
 		# a skull: somebody has to die there
@@ -332,7 +332,7 @@ func draw_hud(h: Node) -> void:
 				var from := Vector2(240, 52)
 				for j in 6:
 					var e2 := maxf(0.0, e - j * 0.045)
-					ci.draw_circle(_arc(from, at, e2), 3.0 - j * 0.45, Color(GOLD, 0.5 - j * 0.08))
+					Px.disc(ci, _arc(from, at, e2), 3.0 - j * 0.45, Color(GOLD, 0.5 - j * 0.08))
 				at = _arc(from, at, e)
 				k = lerpf(1.9, 1.0, e)
 				a = 1.0
@@ -348,13 +348,13 @@ func draw_hud(h: Node) -> void:
 				# a shaft of light over the place itself
 				var bh := 74.0
 				for w in [[9.0, 0.10], [5.0, 0.16], [2.0, 0.30]]:
-					ci.draw_polygon(PackedVector2Array([foot + Vector2(-w[0], 0), foot + Vector2(w[0], 0), foot + Vector2(w[0] * 0.6, -bh), foot + Vector2(-w[0] * 0.6, -bh)]),
-						PackedColorArray([Color(GOLD, w[1] * a), Color(GOLD, w[1] * a), Color(GOLD, 0.0), Color(GOLD, 0.0)]))
+					ci.draw_primitive(PackedVector2Array([foot + Vector2(-w[0], 0), foot + Vector2(w[0], 0), foot + Vector2(w[0] * 0.6, -bh), foot + Vector2(-w[0] * 0.6, -bh)]),
+						PackedColorArray([Color(GOLD, w[1] * a), Color(GOLD, w[1] * a), Color(GOLD, 0.0), Color(GOLD, 0.0)]), PackedVector2Array())
 				at.y += bob
 			elif dir != Vector2.ZERO:
 				var tip := at + dir * 15.0
-				ci.draw_colored_polygon(PackedVector2Array([tip + dir * 2.0, at + dir * 8.0 + dir.orthogonal() * 6.0, at + dir * 8.0 - dir.orthogonal() * 6.0]), Color(0.05, 0.02, 0.0, 0.9 * a))
-				ci.draw_colored_polygon(PackedVector2Array([tip, at + dir * 9.0 + dir.orthogonal() * 4.0, at + dir * 9.0 - dir.orthogonal() * 4.0]), Color(GOLD, a))
+				Px.poly(ci, PackedVector2Array([tip + dir * 2.0, at + dir * 8.0 + dir.orthogonal() * 6.0, at + dir * 8.0 - dir.orthogonal() * 6.0]), Color(0.05, 0.02, 0.0, 0.9 * a))
+				Px.poly(ci, PackedVector2Array([tip, at + dir * 9.0 + dir.orthogonal() * 4.0, at + dir * 9.0 - dir.orthogonal() * 4.0]), Color(GOLD, a))
 			badge(ci, at.round(), k, is_hunt() and main.mine == null, a)
 			if ann.is_empty() or ann.t > 2.6:
 				var ds := dist_txt(dist)
@@ -441,7 +441,7 @@ func draw_map(wm: Control) -> void:
 			run += pts[i].distance_to(pts[i + 1])
 			if run > 0.0:
 				run -= 34.0
-				if wm.R.has_point(pts[i + 1]): wm.draw_circle(pts[i + 1], 1.7, Color(1, 1, 0.9))
+				if wm.R.has_point(pts[i + 1]): Px.disc(wm, pts[i + 1], 1.7, Color(1, 1, 0.9))
 	var g := goal()
 	if g == Vector2.INF or main.mine: return
 	var gp: Vector2 = wm.to_screen(g)
@@ -457,5 +457,5 @@ func draw_map(wm: Control) -> void:
 	var tx := clampf(gp.x - w / 2.0, wm.R.position.x + 3, wm.R.end.x - w - 3)
 	var ty := gp.y - 13.0 if gp.y > wm.R.position.y + 24 else gp.y + 20.0
 	wm.draw_rect(Rect2(tx - 3, ty - 8, w + 6, 11), Color(0.04, 0.02, 0.02, 0.85))
-	wm.draw_rect(Rect2(tx - 3, ty - 8, w + 6, 11), Color(GOLD, 0.7), false, 1.0)
+	Px.box(wm, Rect2(tx - 3, ty - 8, w + 6, 11), Color(GOLD, 0.7))
 	wm._txt(s, Vector2(tx, ty), Color("ffe9b0"))

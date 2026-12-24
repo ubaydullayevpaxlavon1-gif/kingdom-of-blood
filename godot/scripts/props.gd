@@ -608,8 +608,14 @@ func _trade_sign() -> void:
 func door_pos() -> Vector2:
 	return global_position + Vector2(door_x, 4)
 
+var odd := randi() & 1
+var owed := 0.0
 func _process(dt: float) -> void:
-	_upd(dt)
+	# lamps flicker and trees fade every other frame, half of them on each: nobody can tell
+	owed += dt
+	if (Engine.get_process_frames() + odd) & 1: return
+	_upd(owed)
+	owed = 0.0
 
 var canopy := false        # a tall tree: goes see-through while Kael walks behind it
 var fade_a := 1.0

@@ -34,6 +34,6 @@ func _draw_trader() -> void:
 	trader.draw_set_transform(Vector2.ZERO)
 
 func _draw() -> void:
-	draw_colored_polygon(PackedVector2Array([Vector2(-28, 2), Vector2(28, 2), Vector2(24, 6), Vector2(-24, 6)]), Color(0, 0, 0, 0.3))
+	Px.poly(self, PackedVector2Array([Vector2(-28, 2), Vector2(28, 2), Vector2(24, 6), Vector2(-24, 6)]), Color(0, 0, 0, 0.3))
 	draw_texture(stall_tex, Vector2(-roundf(stall_tex.get_width() / 2.0), -stall_tex.get_height() + 2))
 	trader.queue_redraw()

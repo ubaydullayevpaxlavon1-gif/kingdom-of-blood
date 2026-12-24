@@ -108,7 +108,7 @@ func _land() -> void:
 func _draw() -> void:
 	# shadow on the ground under it
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.4))
-	draw_circle(Vector2.ZERO, 3.0 if style != "rock" else 6.0, Color(0, 0, 0, 0.3))
+	Px.disc(self, Vector2.ZERO, 3.0 if style != "rock" else 6.0, Color(0, 0, 0, 0.3))
 	draw_set_transform(Vector2.ZERO)
 	var c := Vector2(0, -hgt).round()
 	var a := dir.angle() if not arc else (p1 - p0).angle()
@@ -119,12 +119,12 @@ func _draw() -> void:
 			draw_line(c - v * 3.0, c + v * 3.0, Color("d8dde2"), 1.0)
 			draw_line(c - v * 4.0, c - v * 2.0, Color("4a2a18"), 2.0)
 		"rock":
-			draw_circle(c, 5.5, Color("5a5048"))
-			draw_circle(c + Vector2(-1, -1), 4.0, Color("7a6e62"))
+			Px.disc(self, c, 5.5, Color("5a5048"))
+			Px.disc(self, c + Vector2(-1, -1), 4.0, Color("7a6e62"))
 			draw_rect(Rect2(c + Vector2(-2, -3), Vector2(2, 1)), Color("9a8e80"))
 			draw_rect(Rect2(c + Vector2(1, 1), Vector2(2, 2)), Color("3a3430"))
 		"bomb":
-			draw_circle(c, 3.5, Color("1a1614"))
+			Px.disc(self, c, 3.5, Color("1a1614"))
 			draw_rect(Rect2(c + Vector2(-1, -2), Vector2(1, 1)), Color("5a5048"))
 			draw_line(c + Vector2(1, -3), c + Vector2(3, -5), Color("8a6a3a"), 1.0)
 			if int(t * 20.0) % 2 == 0:
@@ -133,7 +133,7 @@ func _draw() -> void:
 			for i in 6:
 				var ang := i * TAU / 6.0 + t * 3.0
 				draw_line(c, c + Vector2.from_angle(ang) * 4.0, Color(0.92, 0.92, 0.88, 0.85), 1.0)
-			draw_circle(c, 1.5, Color(0.95, 0.95, 0.9))
+			Px.disc(self, c, 1.5, Color(0.95, 0.95, 0.9))
 		"harpoon", "hook":
 			# chain back to whoever threw it
 			if is_instance_valid(src):
@@ -146,13 +146,13 @@ func _draw() -> void:
 			draw_line(c + v * 2.0, c + v * 2.0 - v.rotated(0.7) * 3.0, Color("c8c8c8"), 1.0)
 			draw_line(c + v * 2.0, c + v * 2.0 - v.rotated(-0.7) * 3.0, Color("c8c8c8"), 1.0)
 		"orb":
-			for i in 4: draw_circle(c - dir * i * 3.5, 3.8 - i * 0.8, Color(tintc, 0.5 - i * 0.11))
-			draw_circle(c, 2.4 + sin(t * 25.0) * 0.4, tintc.lightened(0.45)); draw_circle(c, 1.1, Color.WHITE)
+			for i in 4: Px.disc(self, c - dir * i * 3.5, 3.8 - i * 0.8, Color(tintc, 0.5 - i * 0.11))
+			Px.disc(self, c, 2.4 + sin(t * 25.0) * 0.4, tintc.lightened(0.45)); Px.disc(self, c, 1.1, Color.WHITE)
 		"shard", "bone", "sting":
 			var v := Vector2.from_angle(a + (t * 16.0 if style == "bone" else 0.0))
 			draw_line(c - v * 6.0, c + v * 5.0, tintc.darkened(0.45), 3.0); draw_line(c - v * 5.0, c + v * 5.0, tintc, 1.5)
 			if style == "bone":
-				for q in [-5.0, 5.0]: draw_circle(c + v * q, 1.7, tintc)
+				for q in [-5.0, 5.0]: Px.disc(self, c + v * q, 1.7, tintc)
 			else: draw_line(c, c + v * 6.0, Color.WHITE, 1.0)
 		"feather":
 			var v := Vector2.from_angle(a + sin(t * 12.0) * 0.25)
@@ -167,20 +167,20 @@ func _draw() -> void:
 		"puff":
 			var g := 3.0 + t * 13.0
 			var k := clampf(life / 0.55, 0.0, 1.0)
-			draw_circle(c, g, Color(tintc.r, tintc.g * (0.55 + 0.45 * k), tintc.b, 0.42 * k)); draw_circle(c, g * 0.55, Color(tintc.lightened(0.5), 0.7 * k))
+			Px.disc(self, c, g, Color(tintc.r, tintc.g * (0.55 + 0.45 * k), tintc.b, 0.42 * k)); Px.disc(self, c, g * 0.55, Color(tintc.lightened(0.5), 0.7 * k))
 		"snow":
-			draw_circle(c, 9.0, Color("7f9cc0")); draw_circle(c + Vector2(-1.5, -1.5), 7.4, Color("d4e4f4")); draw_circle(c + Vector2(-3, -3), 3.4, Color.WHITE)
+			Px.disc(self, c, 9.0, Color("7f9cc0")); Px.disc(self, c + Vector2(-1.5, -1.5), 7.4, Color("d4e4f4")); Px.disc(self, c + Vector2(-3, -3), 3.4, Color.WHITE)
 		"ball":
-			draw_circle(c, 4.6, Color("16141a")); draw_circle(c + Vector2(-1, -1), 2.0, Color("5a5864"))
-			for i in 4: draw_circle(c - Vector2(p1 - p0).normalized() * (4.0 + i * 4.0), 3.0 - i * 0.5, Color(0.6, 0.6, 0.62, 0.35 - i * 0.07))
+			Px.disc(self, c, 4.6, Color("16141a")); Px.disc(self, c + Vector2(-1, -1), 2.0, Color("5a5864"))
+			for i in 4: Px.disc(self, c - Vector2(p1 - p0).normalized() * (4.0 + i * 4.0), 3.0 - i * 0.5, Color(0.6, 0.6, 0.62, 0.35 - i * 0.07))
 		"lava":
-			for i in 4: draw_circle(c + Vector2(0, -i * 3.0 if t > dur * 0.5 else i * 3.0), 4.0 - i * 0.8, Color(1.0, 0.45, 0.1, 0.55 - i * 0.12))
-			draw_circle(c, 3.8, Color("5a2018")); draw_circle(c, 2.6, Color(1.0, 0.75, 0.3))
+			for i in 4: Px.disc(self, c + Vector2(0, -i * 3.0 if t > dur * 0.5 else i * 3.0), 4.0 - i * 0.8, Color(1.0, 0.45, 0.1, 0.55 - i * 0.12))
+			Px.disc(self, c, 3.8, Color("5a2018")); Px.disc(self, c, 2.6, Color(1.0, 0.75, 0.3))
 		"acid":
-			draw_circle(c, 4.4, tintc.darkened(0.5)); draw_circle(c, 3.4, tintc); draw_circle(c + Vector2(-1, -1), 1.2, Color.WHITE)
-			draw_circle(c - Vector2(p1 - p0).normalized() * 6.0, 1.8, Color(tintc, 0.7))
+			Px.disc(self, c, 4.4, tintc.darkened(0.5)); Px.disc(self, c, 3.4, tintc); Px.disc(self, c + Vector2(-1, -1), 1.2, Color.WHITE)
+			Px.disc(self, c - Vector2(p1 - p0).normalized() * 6.0, 1.8, Color(tintc, 0.7))
 		"tomb":
-			draw_set_transform(c, t * 7.0); draw_rect(Rect2(-6, -6, 12, 14), Color("3c3a48")); draw_circle(Vector2(0, -6), 6.0, Color("3c3a48")); draw_rect(Rect2(-5, -5, 10, 12), Color("8a8896")); draw_circle(Vector2(0, -5), 5.0, Color("8a8896")); draw_rect(Rect2(-1, -8, 2, 9), Color(0.45, 1.0, 0.6)); draw_rect(Rect2(-3, -6, 6, 2), Color(0.45, 1.0, 0.6)); draw_set_transform(Vector2.ZERO)
+			draw_set_transform(c, t * 7.0); draw_rect(Rect2(-6, -6, 12, 14), Color("3c3a48")); Px.disc(self, Vector2(0, -6), 6.0, Color("3c3a48")); draw_rect(Rect2(-5, -5, 10, 12), Color("8a8896")); Px.disc(self, Vector2(0, -5), 5.0, Color("8a8896")); draw_rect(Rect2(-1, -8, 2, 9), Color(0.45, 1.0, 0.6)); draw_rect(Rect2(-3, -6, 6, 2), Color(0.45, 1.0, 0.6)); draw_set_transform(Vector2.ZERO)
 		"vine", "tongue":
 			if is_instance_valid(src):
 				var hand: Vector2 = src.global_position + Vector2(0, -16) - global_position
@@ -188,11 +188,11 @@ func _draw() -> void:
 				for i in range(1, 11):
 					var q := (c.lerp(hand, i / 10.0) + dir.orthogonal() * sin(i * 1.3 + t * 30.0) * 2.4).round()
 					draw_line(pr, q, tintc.darkened(0.45), 4.0); draw_line(pr, q, tintc, 2.0)
-					if style == "vine" and i % 3 == 0: draw_circle(q + Vector2(0, -2), 1.8, tintc.lightened(0.2))
+					if style == "vine" and i % 3 == 0: Px.disc(self, q + Vector2(0, -2), 1.8, tintc.lightened(0.2))
 					pr = q
-			draw_circle(c, 3.6 if style == "tongue" else 2.4, tintc.darkened(0.2)); draw_circle(c, 2.0, tintc.lightened(0.3))
+			Px.disc(self, c, 3.6 if style == "tongue" else 2.4, tintc.darkened(0.2)); Px.disc(self, c, 2.0, tintc.lightened(0.3))
 		"fire":
 			for i in 4:
-				draw_circle(c - dir * i * 3.0, 3.5 - i * 0.7, Color(1.0, 0.45 - i * 0.08, 0.1, 0.55 - i * 0.12))
-			draw_circle(c, 2.2 + sin(t * 25.0) * 0.4, Color(1.0, 0.85, 0.4))
-			draw_circle(c, 1.0, Color.WHITE)
+				Px.disc(self, c - dir * i * 3.0, 3.5 - i * 0.7, Color(1.0, 0.45 - i * 0.08, 0.1, 0.55 - i * 0.12))
+			Px.disc(self, c, 2.2 + sin(t * 25.0) * 0.4, Color(1.0, 0.85, 0.4))
+			Px.disc(self, c, 1.0, Color.WHITE)

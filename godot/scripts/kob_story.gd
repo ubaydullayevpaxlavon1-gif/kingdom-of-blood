@@ -383,7 +383,7 @@ func _ui_draw() -> void:
 		if Game.curse > 0.5:
 			var cx := 128.0
 			var cy := 41.0
-			uic.draw_colored_polygon(PackedVector2Array([Vector2(cx - 6, cy - 3), Vector2(cx - 4, cy - 5), Vector2(cx - 2, cy - 3), Vector2(cx - 4, cy + 1)]), Color(0.8, 0.08, 0.12))
+			Px.poly(uic, PackedVector2Array([Vector2(cx - 6, cy - 3), Vector2(cx - 4, cy - 5), Vector2(cx - 2, cy - 3), Vector2(cx - 4, cy + 1)]), Color(0.8, 0.08, 0.12))
 			uic.draw_rect(Rect2(cx - 1, cy - 2, 46, 4), Color(0, 0, 0, 0.7))
 			uic.draw_rect(Rect2(cx, cy - 1, 44.0 * Game.curse / 100.0, 2), Color(0.72, 0.06, 0.1) if Game.curse < 75.0 else Color(0.9 + 0.1 * sin(t * 4.0), 0.1, 0.12))
 		if hz_kind != "":
@@ -391,7 +391,7 @@ func _ui_draw() -> void:
 			var y := 41.0
 			var col := Color(0.35, 0.65, 0.95) if hz_kind == "thirst" else Color(0.8, 0.92, 1.0)
 			if hz_kind == "thirst":
-				uic.draw_colored_polygon(PackedVector2Array([Vector2(x - 4, y - 5), Vector2(x - 2, y - 1), Vector2(x - 4, y + 1), Vector2(x - 6, y - 1)]), col)
+				Px.poly(uic, PackedVector2Array([Vector2(x - 4, y - 5), Vector2(x - 2, y - 1), Vector2(x - 4, y + 1), Vector2(x - 6, y - 1)]), col)
 			else:
 				uic.draw_line(Vector2(x - 7, y - 2), Vector2(x - 1, y - 2), col, 1.0); uic.draw_line(Vector2(x - 4, y - 5), Vector2(x - 4, y + 1), col, 1.0)
 			uic.draw_rect(Rect2(x + 1, y - 2, 46, 4), Color(0, 0, 0, 0.7))
@@ -479,16 +479,16 @@ class Page extends Node2D:
 			return
 		var bob := 0.0 if read else roundf(sin(t * 2.0))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.4))
-		draw_circle(Vector2.ZERO, 6.0, Color(0, 0, 0, 0.3))
+		Px.disc(self, Vector2.ZERO, 6.0, Color(0, 0, 0, 0.3))
 		draw_set_transform(Vector2.ZERO)
 		var p := Vector2(0, -3 + bob)
-		draw_colored_polygon(PackedVector2Array([p + Vector2(-5, -3), p + Vector2(4, -4), p + Vector2(5, 3), p + Vector2(-1, 2), p + Vector2(-4, 4)]), Color("d8c8a0"))
+		Px.poly(self, PackedVector2Array([p + Vector2(-5, -3), p + Vector2(4, -4), p + Vector2(5, 3), p + Vector2(-1, 2), p + Vector2(-4, 4)]), Color("d8c8a0"))
 		draw_line(p + Vector2(-3, -1), p + Vector2(3, -2), Color("6a5a4a"), 1.0)
 		draw_line(p + Vector2(-3, 1), p + Vector2(2, 0), Color("6a5a4a"), 1.0)
 		draw_rect(Rect2(p + Vector2(2, 1), Vector2(2, 2)), Color("a8101c"))
 		if not read:
 			var g := 0.4 + 0.3 * sin(t * 3.0)
-			draw_circle(p, 8.0, Color(1.0, 0.85, 0.5, 0.08 * g))
+			Px.disc(self, p, 8.0, Color(1.0, 0.85, 0.5, 0.08 * g))
 
 ## Mora: a crow with red eyes, born of the Blood Moon. She follows Kael, dives at his foes,
 ## and at night tugs him toward pages he has not found (and, at the last, toward the river).
@@ -593,22 +593,22 @@ class Crow extends Node2D:
 		if not perched:
 			# shadow on the ground far below
 			draw_set_transform(Vector2(0, 30), 0.0, Vector2(1, 0.35))
-			draw_circle(Vector2.ZERO, 4.0, Color(0, 0, 0, 0.25))
+			Px.disc(self, Vector2.ZERO, 4.0, Color(0, 0, 0, 0.25))
 			draw_set_transform(Vector2.ZERO)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2(face, 1))
-		draw_colored_polygon(PackedVector2Array([Vector2(-6, -3 + gy), Vector2(3, -5 + gy), Vector2(6, -3 + gy), Vector2(2, 1 + gy), Vector2(-5, 0 + gy)]), ink)
-		draw_colored_polygon(PackedVector2Array([Vector2(-6, -3), Vector2(-10, -4), Vector2(-9, -1), Vector2(-5, 0)]), ink)
-		draw_colored_polygon(PackedVector2Array([Vector2(4, -6), Vector2(7, -6), Vector2(8, -4), Vector2(5, -3)]), ink)
+		Px.poly(self, PackedVector2Array([Vector2(-6, -3 + gy), Vector2(3, -5 + gy), Vector2(6, -3 + gy), Vector2(2, 1 + gy), Vector2(-5, 0 + gy)]), ink)
+		Px.poly(self, PackedVector2Array([Vector2(-6, -3), Vector2(-10, -4), Vector2(-9, -1), Vector2(-5, 0)]), ink)
+		Px.poly(self, PackedVector2Array([Vector2(4, -6), Vector2(7, -6), Vector2(8, -4), Vector2(5, -3)]), ink)
 		draw_line(Vector2(8, -4), Vector2(10, -4), Color("3a3238"), 1.0)
 		draw_rect(Rect2(6, -6, 1, 1), Color(1.0, 0.12, 0.12))
 		if perched:
-			draw_colored_polygon(PackedVector2Array([Vector2(-4, -4), Vector2(2, -5), Vector2(1, -1), Vector2(-4, -1)]), hi)
+			Px.poly(self, PackedVector2Array([Vector2(-4, -4), Vector2(2, -5), Vector2(1, -1), Vector2(-4, -1)]), hi)
 			draw_line(Vector2(0, 1), Vector2(-1, 4), Color("3a3238"), 1.0)
 			draw_line(Vector2(2, 1), Vector2(2, 4), Color("3a3238"), 1.0)
 		else:
 			var w := sin(flap) * 7.0
 			if absf(w) > 1.2:
-				draw_colored_polygon(PackedVector2Array([Vector2(-2, -4), Vector2(2, -4), Vector2(-1, -4 - w), Vector2(-6, -3 - w * 0.8)]), hi)
+				Px.poly(self, PackedVector2Array([Vector2(-2, -4), Vector2(2, -4), Vector2(-1, -4 - w), Vector2(-6, -3 - w * 0.8)]), hi)
 			else:
 				draw_line(Vector2(-6, -4), Vector2(2, -4), hi, 1.0)
 		draw_set_transform(Vector2.ZERO)

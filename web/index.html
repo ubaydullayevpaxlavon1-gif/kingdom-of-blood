@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0a0607">
 <link rel="preload" as="fetch" crossorigin="anonymous" href="g/e-d85698ef7ee6/index.wasm" type="application/wasm">
-<link rel="preload" as="fetch" crossorigin="anonymous" href="g/p0-c71e2679607b.pck">
+<link rel="preload" as="fetch" crossorigin="anonymous" href="g/p0-77d147d0238f.pck">
 <style>
 html,body,#canvas{margin:0;padding:0;border:0}
 body{color:#fff;background:#0a0607;overflow:hidden;touch-action:none}
@@ -63,6 +63,19 @@ window.KOB = {
   progress(k) { let a = 0, b = 0; for (let i = 0; i < k; i++) { b += this.parts[i].n; a += Math.min(this.got[i] || 0, this.parts[i].n); } return a / b; }
 };
 </script>
+<script>
+// Every frame the engine asks the video card whether scissoring is on. The answer comes only after the card has finished
+// everything before it, so the game stood waiting for a third of each frame. We remember it here instead.
+(function () {
+  for (const C of [window.WebGL2RenderingContext]) {
+    if (!C) continue;
+    const P = C.prototype, T = 0x0C11, on = P.enable, off = P.disable, ask = P.getParameter, S = new WeakMap();
+    P.enable = function (k) { if (k === T) S.set(this, true); return on.call(this, k); };
+    P.disable = function (k) { if (k === T) S.set(this, false); return off.call(this, k); };
+    P.getParameter = function (k) { return k === T ? S.get(this) === true : ask.call(this, k); };
+  }
+}());
+</script>
 <script src="g/e-d85698ef7ee6/index.js"></script>
 <script>
 (function () {
@@ -72,10 +85,10 @@ window.KOB = {
   if (miss.length) { fail('This browser cannot run the game. Missing:\n' + miss.join('\n')); return; }
   let last = 0;
   // as soon as the first screen is down the line is free for the rest (does not wait for a frame to be drawn)
-  const need = ['g/e-d85698ef7ee6/index.wasm', 'g/p0-c71e2679607b.pck'], tm = setInterval(() => {
+  const need = ['g/e-d85698ef7ee6/index.wasm', 'g/p0-77d147d0238f.pck'], tm = setInterval(() => {
     if (need.every(u => performance.getEntriesByName(new URL(u, location.href).href).some(e => e.responseEnd > 0))) { clearInterval(tm); KOB.start(); }
   }, 200);
-  new Engine({"args": [], "canvasResizePolicy": 2, "emscriptenPoolSize": 8, "ensureCrossOriginIsolationHeaders": true, "executable": "g/e-d85698ef7ee6/index", "experimentalVK": false, "fileSizes": {"g/p0-c71e2679607b.pck": 1970356, "g/e-d85698ef7ee6/index.wasm": 39514754}, "focusCanvas": true, "gdextensionLibs": [], "godotPoolSize": 4, "mainPack": "g/p0-c71e2679607b.pck"}).startGame({
+  new Engine({"args": [], "canvasResizePolicy": 2, "emscriptenPoolSize": 8, "ensureCrossOriginIsolationHeaders": true, "executable": "g/e-d85698ef7ee6/index", "experimentalVK": false, "fileSizes": {"g/p0-77d147d0238f.pck": 1973672, "g/e-d85698ef7ee6/index.wasm": 39514754}, "focusCanvas": true, "gdextensionLibs": [], "godotPoolSize": 4, "mainPack": "g/p0-77d147d0238f.pck"}).startGame({
     onProgress(cur, total) {
       if (!(cur > 0 && total > 0)) return;
       const k = Math.max(last, Math.min(1, cur / total)); last = k;
@@ -89,7 +102,7 @@ window.KOB = {
 <script>
 // ---- the game kept on this device: only with the player's leave
 (function () {
-  const FILES = ["/", "/manifest.webmanifest", "/poster.jpg", "/index.icon.png", "/index.apple-touch-icon.png", "/icon-512.png", "/g/e-d85698ef7ee6/index.js", "/g/e-d85698ef7ee6/index.audio.worklet.js", "/g/e-d85698ef7ee6/index.audio.position.worklet.js", "/g/e-d85698ef7ee6/index.wasm", "/g/p0-c71e2679607b.pck", "/g/p1-c7574a44938c.pck", "/g/p2-30a686a9da6c.pck", "/g/p3-4998bd9c915f.pck", "/g/p4-22c6e73ebf90.pck"], MB = 112, BOX = 'kob', card = document.getElementById('keep');
+  const FILES = ["/", "/manifest.webmanifest", "/poster.jpg", "/index.icon.png", "/index.apple-touch-icon.png", "/icon-512.png", "/g/e-d85698ef7ee6/index.js", "/g/e-d85698ef7ee6/index.audio.worklet.js", "/g/e-d85698ef7ee6/index.audio.position.worklet.js", "/g/e-d85698ef7ee6/index.wasm", "/g/p0-77d147d0238f.pck", "/g/p1-c7574a44938c.pck", "/g/p2-30a686a9da6c.pck", "/g/p3-4998bd9c915f.pck", "/g/p4-22c6e73ebf90.pck"], MB = 112, BOX = 'kob', card = document.getElementById('keep');
   if (!('serviceWorker' in navigator) || !window.caches || !window.isSecureContext) return;
   const get = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const set = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };

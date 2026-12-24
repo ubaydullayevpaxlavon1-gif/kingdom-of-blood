@@ -130,7 +130,7 @@ class Arrow extends Node2D:
 		var a := dir.angle()
 		draw_set_transform(Vector2.ZERO, a, Vector2.ONE)
 		draw_rect(Rect2(-9, -0.5, 12, 1), Color("8a6a3a"))
-		draw_colored_polygon(PackedVector2Array([Vector2(3, -2), Vector2(7, 0), Vector2(3, 2)]), Color("d8dcd4"))
+		Px.poly(self, PackedVector2Array([Vector2(3, -2), Vector2(7, 0), Vector2(3, 2)]), Color("d8dcd4"))
 		draw_rect(Rect2(-10, -2, 3, 1), Color("c84a3a"))
 		draw_rect(Rect2(-10, 1, 3, 1), Color("c84a3a"))
 		if pierce:
@@ -573,7 +573,7 @@ func _draw_extra(anim: String, pr: float) -> void:
 		draw_rect(Rect2(-1, -3, 2, 4), Color(0.95, 0.42, 0.12))
 		draw_rect(Rect2(-1, -6, 2, 2), Color(0.25, 0.2, 0.16))
 		draw_set_transform(Vector2.ZERO)
-		draw_circle(hp, 5.0, Color(1.0, 0.45, 0.15, 0.12 + 0.05 * sin(t * 18.0)))
+		Px.disc(self, hp, 5.0, Color(1.0, 0.45, 0.15, 0.12 + 0.05 * sin(t * 18.0)))
 	elif anim == "wind" and heavy:
 		# charging a heavy blow: crimson embers drawn up along the blade
 		var k2 := clampf(pr / 0.55, 0.0, 1.0)
@@ -581,11 +581,11 @@ func _draw_extra(anim: String, pr: float) -> void:
 			var ph2 := fmod(t * 2.5 + i / 6.0, 1.0)
 			var p2 := Vector2(fs * (6.0 + sin(i * 2.1 + t * 3.0) * 5.0), -6.0 - ph2 * 22.0)
 			draw_rect(Rect2(p2.round(), Vector2(1, 1 + int(k2 * 2.0))), Color(0.9, 0.18, 0.12, (1.0 - ph2) * k2))
-		draw_circle(Vector2(fs * 8.0, -12.0), 3.0 + 3.0 * k2, Color(0.8, 0.1, 0.08, 0.15 * k2))
+		Px.disc(self, Vector2(fs * 8.0, -12.0), 3.0 + 3.0 * k2, Color(0.8, 0.1, 0.08, 0.15 * k2))
 	elif anim == "" and Game.hp < Game.mhp * 0.3 and fmod(t, 2.4) < 0.5:
 		# hurt badly: a cold breath at the mouth and a drop of blood falling now and then
 		var bk := fmod(t, 2.4) / 0.5
-		draw_circle(Vector2(fs * (4.0 + bk * 4.0), -22.0 - bk * 2.0), 1.0 + bk * 2.0, Color(0.8, 0.82, 0.86, 0.25 * (1.0 - bk)))
+		Px.disc(self, Vector2(fs * (4.0 + bk * 4.0), -22.0 - bk * 2.0), 1.0 + bk * 2.0, Color(0.8, 0.82, 0.86, 0.25 * (1.0 - bk)))
 		draw_rect(Rect2(Vector2(fs * -2.0, -10.0 + bk * 10.0).round(), Vector2(1, 1)), Color(0.55, 0.05, 0.05, 1.0 - bk))
 
 ## Every action gets its own body language. Returns a pose override for HeroArt: which body frame and view,
@@ -916,7 +916,7 @@ func _draw_swim() -> void:
 				draw_rect(Rect2(p.round(), Vector2(2, 1)), Color(0.9, 0.97, 1.0, a))
 	# darker water where the body sits, and the far half of the foam collar
 	draw_set_transform(Vector2(0, wl), 0.0, Vector2(1, 0.32))
-	draw_circle(Vector2.ZERO, rx + 1.0, Color(0.04, 0.14, 0.22, 0.42))
+	Px.disc(self, Vector2.ZERO, rx + 1.0, Color(0.04, 0.14, 0.22, 0.42))
 	draw_set_transform(Vector2.ZERO)
 	_foam_arc(wl, rx, PI, TAU)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(sx, 1.0))
@@ -942,8 +942,8 @@ func _draw_swim() -> void:
 				var q: Vector2 = h + Vector2((k2 - 1.5) * 2.0, -1.0 - absf(sin(k2 * 1.7 + ph * 3.0)) * 3.0 * (1.0 - ph))
 				draw_rect(Rect2(q.round(), Vector2(1, 1)), Color(1, 1, 1, 0.85))
 	if Game.st <= 0.0 and fmod(t, 0.4) < 0.2:
-		draw_circle(Vector2(sx * 3.0, wl - 16), 1.5, Color(0.8, 0.9, 1.0, 0.8))
-		draw_circle(Vector2(-sx * 2.0, wl - 2), 1.0, Color(0.8, 0.9, 1.0, 0.7))
+		Px.disc(self, Vector2(sx * 3.0, wl - 16), 1.5, Color(0.8, 0.9, 1.0, 0.8))
+		Px.disc(self, Vector2(-sx * 2.0, wl - 2), 1.0, Color(0.8, 0.9, 1.0, 0.7))
 
 func _foam_arc(wl: float, rx: float, a0: float, a1: float) -> void:
 	var n := 14
@@ -973,7 +973,7 @@ func _draw_swim_old() -> void:
 	draw_texture_rect_region(swim_vp.get_texture(), Rect2(-20, -6 + bob - cut, 40, cut), Rect2(0, 0, 40, cut))
 	# darker water just around the body, where it sits in the swell
 	draw_set_transform(Vector2(0, -6 + bob), 0.0, Vector2(1, 0.4))
-	draw_circle(Vector2.ZERO, 8.0, Color(0.08, 0.2, 0.3, 0.35))
+	Px.disc(self, Vector2.ZERO, 8.0, Color(0.08, 0.2, 0.3, 0.35))
 	draw_set_transform(Vector2.ZERO)
 	# foam line at the waterline
 	for x in range(-8, 9, 2):
@@ -993,7 +993,7 @@ func _draw_swim_old() -> void:
 		draw_rect(Rect2(a1 + Vector2(0, -2), Vector2(1, 1)), Color(1, 1, 1, 0.8))
 		draw_rect(Rect2(a1 + Vector2(fs * 2.0, -3), Vector2(1, 1)), Color(1, 1, 1, 0.6))
 	if Game.st <= 0.0 and fmod(t, 0.4) < 0.2:
-		draw_circle(Vector2(fs * 3.0, -16 + bob), 1.5, Color(0.8, 0.9, 1.0, 0.8))
+		Px.disc(self, Vector2(fs * 3.0, -16 + bob), 1.5, Color(0.8, 0.9, 1.0, 0.8))
 
 func _shoot() -> void:
 	var ar := Arrow.new()
@@ -1333,7 +1333,7 @@ func _draw_art(hand: Vector2, a: float) -> void:
 		"dagger":
 			for i in 6:
 				var p := Vector2(sin(i * 2.1 + k * 9.0), cos(i * 1.7 + k * 7.0)) * 10.0 + Vector2(0, -10)
-				draw_circle(p, 3.0 * (1.0 - k), Color(0.45, 0.25, 0.7, 0.5))
+				Px.disc(self, p, 3.0 * (1.0 - k), Color(0.45, 0.25, 0.7, 0.5))
 		"bow":
 			draw_arc(hand, 14.0, a - 0.5, a + 0.5, 10, Color(1.0, 0.85, 0.4, 0.7 * (1.0 - k)), 2.0)
 
@@ -1496,7 +1496,7 @@ func _draw_status() -> void:
 	if poison_t > 0.0:
 		for i in 4:
 			var k := fmod(t * 1.2 + i * 0.31, 1.0)
-			c.draw_circle(Vector2(-5 + i * 3.5, -8 - k * 16.0), 0.6 + k * 1.2, Color(0.55, 1.0, 0.3, (1.0 - k) * 0.8))
+			Px.disc(c, Vector2(-5 + i * 3.5, -8 - k * 16.0), 0.6 + k * 1.2, Color(0.55, 1.0, 0.3, (1.0 - k) * 0.8))
 
 func revive(pos: Vector2) -> void:
 	slow_t = 0.0; root_t = 0.0; burn_t = 0.0; poison_t = 0.0; pull_t = 0.0
@@ -1713,7 +1713,7 @@ func _hop_update(dt: float) -> void:
 func _draw_ride() -> void:
 	var f := int(ride_ph) % (4 if ride_anim == "idle" else 6)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.28))
-	draw_circle(Vector2.ZERO, 20.0, Color(0, 0, 0, 0.32))
+	Px.disc(self, Vector2.ZERO, 20.0, Color(0, 0, 0, 0.32))
 	draw_set_transform(Vector2.ZERO)
 	var HorseS = preload("res://scripts/horse.gd")
 	# the instant a rider's weight lands she dips a pixel
@@ -1798,7 +1798,7 @@ func _draw() -> void:
 		if Game.hero8: break      # the dash draws its own trail of afterimages
 		HeroArt.draw(self, g.p - global_position + Vector2(0, -10), 1.0, {"face": face, "alpha": g.l * 1.6, "zone": _zone()})
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.35))
-	draw_circle(Vector2.ZERO, 7.0, Color(0, 0, 0, 0.35))
+	Px.disc(self, Vector2.ZERO, 7.0, Color(0, 0, 0, 0.35))
 	# level-up pillar
 	if lvl_fx > 0.0:
 		var k := minf(1.0, lvl_fx / 0.4) * minf(1.0, (1.6 - lvl_fx) * 5.0)
@@ -1900,7 +1900,7 @@ func _draw() -> void:
 	if (mouse_aim or touch_aim != Vector2.ZERO) and not swimming:
 		var cp := Vector2(0, -10) + face * 19.0
 		var ca := 0.35 + 0.15 * sin(t * 6.0)
-		draw_colored_polygon(PackedVector2Array([cp + face * 3.0, cp + face.rotated(2.2) * 2.5, cp + face.rotated(-2.2) * 2.5]), Color(1.0, 0.9, 0.7, ca))
+		Px.poly(self, PackedVector2Array([cp + face * 3.0, cp + face.rotated(2.2) * 2.5, cp + face.rotated(-2.2) * 2.5]), Color(1.0, 0.9, 0.7, ca))
 	# potion in hand while drinking
 	if drink > 0.0:
 		draw_rect(Rect2(5 * fs - 1, -15, 3, 4), Color("c0202a"))
@@ -1989,8 +1989,8 @@ func _draw() -> void:
 	if (Input.is_action_pressed("block") or parry_anim > 0.0) and swing <= 0.0 and not (Game.hero8 and HeroArt.texbody != null and Game.weapon == "sword"):
 		var push := 3.0 * (parry_anim / 0.3) if parry_anim > 0.0 else 0.0
 		draw_set_transform(Vector2(0, -10) + face * (8.0 + push), a + PI / 2.0, Vector2.ONE)
-		draw_colored_polygon(PackedVector2Array([Vector2(-5, -6), Vector2(5, -6), Vector2(6, 2), Vector2(0, 8), Vector2(-6, 2)]), Color("1b2025"))
-		draw_colored_polygon(PackedVector2Array([Vector2(-3, -4), Vector2(3, -4), Vector2(4, 1), Vector2(0, 5), Vector2(-4, 1)]), Color("667581"))
+		Px.poly(self, PackedVector2Array([Vector2(-5, -6), Vector2(5, -6), Vector2(6, 2), Vector2(0, 8), Vector2(-6, 2)]), Color("1b2025"))
+		Px.poly(self, PackedVector2Array([Vector2(-3, -4), Vector2(3, -4), Vector2(4, 1), Vector2(0, 5), Vector2(-4, 1)]), Color("667581"))
 		draw_rect(Rect2(-1, -4, 2, 9), Color("c6a452"))
 		draw_rect(Rect2(-4, -1, 8, 2), Color("c6a452"))
 		draw_set_transform(Vector2.ZERO)
@@ -2008,7 +2008,7 @@ func _crescent(c: Vector2, a0: float, a1: float, R: float, w: float, col: Color)
 		var k := float(i) / n
 		var th := w * sin(k * PI) * (0.4 + 0.6 * k)   # the leading edge is the heaviest
 		pts.append(c + Vector2.from_angle(lerpf(a0, a1, k)) * (R - th))
-	draw_colored_polygon(pts, col)
+	Px.poly(self, pts, col)
 
 func _zone() -> String:
 	return "forest" if main and (main.zone == "forest" or main.zone == "clearing") else "town"
@@ -2030,7 +2030,7 @@ func _draw_king() -> void:
 		v = "n"
 	var tex: Texture2D = king_tex[v]
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.35))
-	draw_circle(Vector2.ZERO, 8.0, Color(0, 0, 0, 0.35))
+	Px.disc(self, Vector2.ZERO, 8.0, Color(0, 0, 0, 0.35))
 	var bob := 0.0
 	var sq := 1.0
 	if moving:
@@ -2275,7 +2275,7 @@ func _draw_exec() -> void:
 	if x.v == "pounce" and tt < h: lift = sin(clampf(tt / h, 0.0, 1.0) * PI) * 15.0
 	if x.v == "sky" and tt > 0.1 and tt < h: lift = sin(pow(clampf((tt - 0.1) / (h - 0.1), 0.0, 1.0), 1.4) * PI) * 32.0
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.35))
-	draw_circle(Vector2.ZERO, 7.0 - lift * 0.08, Color(0, 0, 0, 0.35))
+	Px.disc(self, Vector2.ZERO, 7.0 - lift * 0.08, Color(0, 0, 0, 0.35))
 	draw_set_transform(Vector2.ZERO)
 	var at := Vector2(0, -10 - roundf(lift))
 	for g in ghosts:

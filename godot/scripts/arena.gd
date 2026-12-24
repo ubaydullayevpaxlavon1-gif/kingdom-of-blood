@@ -271,4 +271,4 @@ class Crowd extends Node2D:
 			for i in 9:
 				var k := fmod(t * 1.1 + i * 0.111, 1.0)
 				var x := sin(i * 2.1 + t * 3.0) * 7.0 * (1.0 - k)
-				draw_circle(f + Vector2(x, -k * 24.0), 4.5 * (1.0 - k) + 0.5, Color(1.0, 0.75 - 0.5 * k, 0.2, 0.55 * (1.0 - k)))
+				Px.disc(self, f + Vector2(x, -k * 24.0), 4.5 * (1.0 - k) + 0.5, Color(1.0, 0.75 - 0.5 * k, 0.2, 0.55 * (1.0 - k)))

@@ -40,14 +40,14 @@ func _draw() -> void:
 		return
 	# dried blood pool
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.45))
-	draw_circle(Vector2.ZERO, 9.0, Color(0.35, 0.02, 0.04, 0.75))
-	draw_circle(Vector2(3, 1), 5.0, Color(0.45, 0.03, 0.05, 0.8))
-	draw_circle(Vector2(-4, -1), 3.0, Color(0.3, 0.01, 0.03, 0.8))
+	Px.disc(self, Vector2.ZERO, 9.0, Color(0.35, 0.02, 0.04, 0.75))
+	Px.disc(self, Vector2(3, 1), 5.0, Color(0.45, 0.03, 0.05, 0.8))
+	Px.disc(self, Vector2(-4, -1), 3.0, Color(0.3, 0.01, 0.03, 0.8))
 	# the glowing soul at its heart
 	var pk := 0.5 + 0.5 * sin(t * 3.0)
-	draw_circle(Vector2.ZERO, 6.0 + pk * 2.0, Color(0.4, 0.85, 1.0, 0.18))
+	Px.disc(self, Vector2.ZERO, 6.0 + pk * 2.0, Color(0.4, 0.85, 1.0, 0.18))
 	draw_set_transform(Vector2.ZERO)
-	draw_circle(Vector2(0, -2), 2.5, Color(0.7, 0.95, 1.0, 0.55 + 0.3 * pk))
+	Px.disc(self, Vector2(0, -2), 2.5, Color(0.7, 0.95, 1.0, 0.55 + 0.3 * pk))
 	draw_rect(Rect2(-1, -3, 2, 2), Color(1, 1, 1, 0.9))
 	# rising motes
 	for i in 4:

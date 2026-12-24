@@ -761,11 +761,11 @@ func _draw() -> void:
 	var sw := rad * 1.35 * (1.0 - 0.45 * clampf(zoff / 90.0, 0.0, 1.0))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.42))
 	if not (act == "under" and hide_k > 0.5):
-		draw_circle(Vector2.ZERO, sw + 2.0, Color(0, 0, 0, 0.30 * (1.0 - 0.5 * float(air)) * (_alpha() if dead else 1.0)))
+		Px.disc(self, Vector2.ZERO, sw + 2.0, Color(0, 0, 0, 0.30 * (1.0 - 0.5 * float(air)) * (_alpha() if dead else 1.0)))
 	if act == "sky" and hide_k > 0.5:
 		draw_arc(Vector2.ZERO, 30.0, 0, TAU, 28, Color(1.0, 0.35, 0.2, 0.4 + 0.3 * sin(t * 16.0)), 2.0)
 	if act == "under" and hide_k > 0.5:
-		for i in 7: draw_circle(Vector2.from_angle(i * 0.9 + t * 3.0) * 9.0 - aim * i * 2.0, 5.0 + sin(t * 20.0 + i) * 1.5, Color(0.50, 0.42, 0.36) if i % 2 else Color(0.24, 0.19, 0.18))
+		for i in 7: Px.disc(self, Vector2.from_angle(i * 0.9 + t * 3.0) * 9.0 - aim * i * 2.0, 5.0 + sin(t * 20.0 + i) * 1.5, Color(0.50, 0.42, 0.36) if i % 2 else Color(0.24, 0.19, 0.18))
 		draw_arc(Vector2.ZERO, 24.0, 0, TAU, 24, Color(1.0, 0.35, 0.2, 0.35 + 0.25 * sin(t * 16.0)), 1.5)
 	if elite != "" and not dead and hide_k < 0.5:
 		var ek := 0.5 + 0.5 * sin(t * 4.0)
@@ -803,21 +803,21 @@ func _telegraph() -> void:
 	match sh:
 		"line":
 			var o := aim.orthogonal() * (rad * 0.75 if move not in ["vinelash", "tongue", "onetwo", "pecks"] else 4.0)
-			draw_colored_polygon(PackedVector2Array([o, aim * R * tk + o, aim * R * tk - o, -o]), tc)
+			Px.poly(self, PackedVector2Array([o, aim * R * tk + o, aim * R * tk - o, -o]), tc)
 			draw_line(aim * 8.0, aim * R, Color(1.0, 0.3, 0.2, 0.25 + 0.35 * tk), 1.0)
 		"cone", "fan":
 			var h := 0.62 if sh == "cone" else 0.45
 			var pts := PackedVector2Array([Vector2.ZERO])
 			for i in 11: pts.append(Vector2.from_angle(aim.angle() - h + 2.0 * h * i / 10.0) * R * (0.3 + 0.7 * tk) * Vector2(1, 0.72))
-			draw_colored_polygon(pts, Color(tc, tc.a * (1.0 if sh == "cone" else 0.6)))
+			Px.poly(self, pts, Color(tc, tc.a * (1.0 if sh == "cone" else 0.6)))
 		"ring":
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.55))
-			draw_circle(Vector2.ZERO, R * tk, Color(tc, tc.a * 0.6))
+			Px.disc(self, Vector2.ZERO, R * tk, Color(tc, tc.a * 0.6))
 			draw_arc(Vector2.ZERO, R, 0, TAU, 40, Color(1.0, 0.25, 0.15, 0.35 + 0.4 * tk), 1.5)
 			draw_set_transform(Vector2.ZERO)
 		"spot":
 			draw_set_transform(act_p - global_position, 0.0, Vector2(1, 0.55))
-			draw_circle(Vector2.ZERO, R * tk, Color(tc, tc.a * 0.7))
+			Px.disc(self, Vector2.ZERO, R * tk, Color(tc, tc.a * 0.7))
 			draw_arc(Vector2.ZERO, R, 0, TAU, 28, Color(1.0, 0.25, 0.15, 0.4 + 0.4 * tk), 1.5)
 			draw_set_transform(Vector2.ZERO)
 

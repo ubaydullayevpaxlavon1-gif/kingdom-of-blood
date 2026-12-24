@@ -28,7 +28,7 @@ func _process(dt: float) -> void:
 
 func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.35))
-	draw_circle(Vector2.ZERO, 14.0, Color(0, 0, 0, 0.3))
+	Px.disc(self, Vector2.ZERO, 14.0, Color(0, 0, 0, 0.3))
 	draw_set_transform(Vector2.ZERO)
 	# ring of small stones
 	for i in 6:
@@ -37,8 +37,8 @@ func _draw() -> void:
 		draw_rect(Rect2(p - Vector2(2, 3), Vector2(4, 3)), Color("5a564e"))
 		draw_rect(Rect2(p - Vector2(2, 3), Vector2(4, 1)), Color("7a766c"))
 	# the monolith
-	draw_colored_polygon(PackedVector2Array([Vector2(-7, 0), Vector2(-8, -26), Vector2(-4, -34), Vector2(5, -33), Vector2(8, -24), Vector2(7, 0)]), Color("3e3c3a"))
-	draw_colored_polygon(PackedVector2Array([Vector2(-6, -1), Vector2(-7, -25), Vector2(-4, -32), Vector2(1, -32), Vector2(0, -1)]), Color("56524c"))
+	Px.poly(self, PackedVector2Array([Vector2(-7, 0), Vector2(-8, -26), Vector2(-4, -34), Vector2(5, -33), Vector2(8, -24), Vector2(7, 0)]), Color("3e3c3a"))
+	Px.poly(self, PackedVector2Array([Vector2(-6, -1), Vector2(-7, -25), Vector2(-4, -32), Vector2(1, -32), Vector2(0, -1)]), Color("56524c"))
 	draw_line(Vector2(-7, -25), Vector2(-4, -32), Color("7a766c"), 1.0)
 	# moss
 	draw_rect(Rect2(-7, -4, 6, 3), Color("4a6a3a"))
@@ -48,7 +48,7 @@ func _draw() -> void:
 	if not used:
 		var g := 0.6 + 0.4 * sin(t * 2.0)
 		rc.a = g
-		draw_circle(Vector2(0, -18), 7.0, Color(0.5, 0.75, 1.0, 0.12 * g))
+		Px.disc(self, Vector2(0, -18), 7.0, Color(0.5, 0.75, 1.0, 0.12 * g))
 	match gift:
 		"hp":
 			draw_line(Vector2(0, -24), Vector2(0, -12), rc, 1.0); draw_line(Vector2(-3, -20), Vector2(3, -20), rc, 1.0)

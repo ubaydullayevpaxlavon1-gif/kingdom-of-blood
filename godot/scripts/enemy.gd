@@ -165,9 +165,9 @@ class Bolt extends Node2D:
 		queue_free()
 	func _draw() -> void:
 		for i in 4:
-			draw_circle(-dir * i * 3.0, 3.5 - i * 0.7, Color(col.r, col.g, col.b, 0.5 - i * 0.1))
-		draw_circle(Vector2.ZERO, 2.5 + sin(t * 20.0) * 0.5, col.lightened(0.4))
-		draw_circle(Vector2.ZERO, 1.2, Color.WHITE)
+			Px.disc(self, -dir * i * 3.0, 3.5 - i * 0.7, Color(col.r, col.g, col.b, 0.5 - i * 0.1))
+		Px.disc(self, Vector2.ZERO, 2.5 + sin(t * 20.0) * 0.5, col.lightened(0.4))
+		Px.disc(self, Vector2.ZERO, 1.2, Color.WHITE)
 
 func _sigs() -> Array:
 	return SIG.get(kind, [])
@@ -1332,7 +1332,7 @@ func take_hit(d: float, dir: Vector2, crit := false, pz := 1.0, dot := false) ->
 func _draw() -> void:
 	var w := float(tex.get_width()) if tex else 14.0
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.32))
-	draw_circle(Vector2.ZERO, w * 0.32 + 2.0, Color(0, 0, 0, 0.35))
+	Px.disc(self, Vector2.ZERO, w * 0.32 + 2.0, Color(0, 0, 0, 0.35))
 	if elite != "" and not dead:
 		var ek := 0.5 + 0.5 * sin(t * 4.0)
 		draw_arc(Vector2.ZERO, w * 0.32 + 7.0, 0, TAU, 28, Color(1.0, 0.75, 0.25, 0.35 + 0.3 * ek), 2.0)
@@ -1355,14 +1355,14 @@ func _draw() -> void:
 				var ln := 95.0 if move == "lunge" else (84.0 if move == "bash" else 150.0)
 				var wdt := 7.0 if move == "lunge" else (9.0 if move == "bash" else 14.0)
 				var o := aim.orthogonal() * wdt
-				draw_colored_polygon(PackedVector2Array([o, aim * ln * tk + o, aim * ln * tk - o, -o]), Color(tc.r, tc.g, tc.b, tc.a * 0.6))
+				Px.poly(self, PackedVector2Array([o, aim * ln * tk + o, aim * ln * tk - o, -o]), Color(tc.r, tc.g, tc.b, tc.a * 0.6))
 				draw_line(Vector2.ZERO, aim * ln, Color(1.0, 0.3, 0.2, 0.25 + 0.35 * tk), 1.0)
 			"bolt", "fan", "fireball", "smite", "sigil", "hexpool", "bogpools", "spores", "meteors", "brood":
 				var hp2 := Vector2(fs * 6.0, -height() * 0.6)
 				var gc: Color = {"fireball": Color(1.0, 0.55, 0.2), "meteors": Color(1.0, 0.45, 0.15), "hexpool": Color(0.6, 1.0, 0.4), "bogpools": Color(0.6, 1.0, 0.4),
 					"spores": Color(1.0, 0.6, 0.8), "sigil": Color(1.0, 0.25, 0.25), "smite": Color(1.0, 0.85, 0.5)}.get(move, Color(1.0, 0.8, 0.5))
-				draw_circle(hp2, 2.0 + tk * 4.0, Color(gc.r, gc.g, gc.b, 0.3 + 0.5 * tk))
-				draw_circle(hp2, 1.0 + tk * 2.0, Color(1, 1, 1, 0.8 * tk))
+				Px.disc(self, hp2, 2.0 + tk * 4.0, Color(gc.r, gc.g, gc.b, 0.3 + 0.5 * tk))
+				Px.disc(self, hp2, 1.0 + tk * 2.0, Color(1, 1, 1, 0.8 * tk))
 				if is_boss:
 					draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.45))
 					draw_arc(Vector2.ZERO, 18.0 + 8.0 * tk, t * 2.0, t * 2.0 + TAU * tk, 24, Color(gc.r, gc.g, gc.b, 0.6), 1.5)
@@ -1372,7 +1372,7 @@ func _draw() -> void:
 					draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.55))
 					var R: float = RINGS[move]
 					if move != "vortex":
-						draw_circle(Vector2.ZERO, R * tk, Color(tc.r, tc.g, tc.b, tc.a * 0.6))
+						Px.disc(self, Vector2.ZERO, R * tk, Color(tc.r, tc.g, tc.b, tc.a * 0.6))
 					draw_arc(Vector2.ZERO, R, 0, TAU, 40, Color(1.0, 0.25, 0.15, 0.35 + 0.4 * tk), 1.5)
 					draw_set_transform(Vector2.ZERO)
 				elif CONES.has(move):
@@ -1380,12 +1380,12 @@ func _draw() -> void:
 					var pts2 := PackedVector2Array([Vector2.ZERO])
 					for i in 11:
 						pts2.append(Vector2.from_angle(aim.angle() - 0.55 + 1.1 * i / 10.0) * R2 * (0.3 + 0.7 * tk) * Vector2(1, 0.65))
-					draw_colored_polygon(pts2, Color(tc.r, tc.g, tc.b, tc.a * 0.7))
+					Px.poly(self, pts2, Color(tc.r, tc.g, tc.b, tc.a * 0.7))
 				elif SPOTS.has(move):
 					var lp := act_p - global_position
 					draw_set_transform(lp, 0.0, Vector2(1, 0.55))
 					var R3: float = SPOTS[move] * (1.4 if is_boss and move == "leap" else 1.0)
-					draw_circle(Vector2.ZERO, R3 * tk, Color(tc.r, tc.g, tc.b, tc.a * 0.6))
+					Px.disc(self, Vector2.ZERO, R3 * tk, Color(tc.r, tc.g, tc.b, tc.a * 0.6))
 					draw_arc(Vector2.ZERO, R3, 0, TAU, 28, Color(1.0, 0.25, 0.15, 0.4 + 0.4 * tk), 1.5)
 					draw_set_transform(Vector2.ZERO)
 				elif LINES.has(move):
@@ -1396,11 +1396,11 @@ func _draw() -> void:
 						draw_line(dl * 12.0, dl * (12.0 + ll), Color(1.0, 0.3, 0.2, 0.25 + 0.4 * tk), 2.0 if is_boss else 1.0)
 				else:
 					var hp3 := Vector2(fs * 6.0, -height() * 0.6)
-					draw_circle(hp3, 1.0 + tk * 2.5, Color(1, 0.9, 0.7, 0.6 * tk))
+					Px.disc(self, hp3, 1.0 + tk * 2.5, Color(1, 0.9, 0.7, 0.6 * tk))
 			_:
 				if slam:
 					draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.4))
-					draw_circle(Vector2.ZERO, 40.0 * tk, Color(1.0, 0.1, 0.05, 0.18 + 0.2 * tk))
+					Px.disc(self, Vector2.ZERO, 40.0 * tk, Color(1.0, 0.1, 0.05, 0.18 + 0.2 * tk))
 					draw_arc(Vector2.ZERO, 40.0, 0, TAU, 32, Color(1.0, 0.2, 0.1, 0.5), 1.5)
 					draw_set_transform(Vector2.ZERO)
 				else:
@@ -1408,9 +1408,9 @@ func _draw() -> void:
 					var pts := PackedVector2Array([Vector2.ZERO])
 					for i in 9:
 						pts.append(Vector2.from_angle(aim.angle() - 0.7 + 1.4 * i / 8.0) * rr * (0.4 + 0.6 * tk) * Vector2(1, 0.6))
-					draw_colored_polygon(pts, tc)
+					Px.poly(self, pts, tc)
 		if tk > 0.8 and int(t * 30.0) % 2 == 0:
-			draw_circle(Vector2(fs * 4.0, -height() - 2.0), 2.0, Color(1, 0.95, 0.8, 0.9))
+			Px.disc(self, Vector2(fs * 4.0, -height() - 2.0), 2.0, Color(1, 0.95, 0.8, 0.9))
 	_draw_act()
 	if bleed_t > 0.0 and not dead and int(t * 6.0) % 3 == 0:
 		draw_rect(Rect2(randf_range(-4, 4), -height() * 0.5 + randf_range(-4, 4), 1, 2), Color("a01018"))

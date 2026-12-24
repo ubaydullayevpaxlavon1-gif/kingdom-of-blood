@@ -11,6 +11,7 @@ var worm := {}
 var watchers: Array = []  # [house, x offset, phase]
 var watch_t := 0.0
 var rng := RandomNumberGenerator.new()
+var had := false
 
 func _ready() -> void:
 	z_index = 26
@@ -66,7 +67,9 @@ func _process(dt: float) -> void:
 			watchers.clear()
 	for w in watchers:
 		w[3] = minf(1.0, w[3] + dt * 0.4)
-	queue_redraw()
+	var some := not (spirit.is_empty() and worm.is_empty() and watchers.is_empty())
+	if some or had: queue_redraw()
+	had = some
 
 func _draw() -> void:
 	var t := Time.get_ticks_msec() / 1000.0

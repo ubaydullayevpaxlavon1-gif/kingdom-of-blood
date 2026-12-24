@@ -138,18 +138,18 @@ class DObj extends Node2D:
 			queue_redraw()
 	func _flame(p: Vector2, sc := 1.0) -> void:
 		var f := sin(tt * 12.0 + s) * 0.8
-		draw_colored_polygon(PackedVector2Array([p + Vector2(-3, 0) * sc, p + Vector2(f, -8) * sc, p + Vector2(3, 0) * sc]), Color(1.0, 0.45, 0.1, 0.9))
-		draw_colored_polygon(PackedVector2Array([p + Vector2(-1.5, 0) * sc, p + Vector2(f * 0.5, -5) * sc, p + Vector2(1.5, 0) * sc]), Color(1.0, 0.9, 0.45))
+		Px.poly(self, PackedVector2Array([p + Vector2(-3, 0) * sc, p + Vector2(f, -8) * sc, p + Vector2(3, 0) * sc]), Color(1.0, 0.45, 0.1, 0.9))
+		Px.poly(self, PackedVector2Array([p + Vector2(-1.5, 0) * sc, p + Vector2(f * 0.5, -5) * sc, p + Vector2(1.5, 0) * sc]), Color(1.0, 0.9, 0.45))
 	func _draw() -> void:
 		var stone: Color = [Color("b89a64"), Color("54525c"), Color("5a4a78"), Color("6a6866"), Color("4a6a66")][dt_]
 		var dark: Color = stone.darkened(0.45)
 		match k:
 			"torch":
 				# iron sconce on the wall face, a soot stain above it
-				draw_colored_polygon(PackedVector2Array([Vector2(-4, -18), Vector2(4, -18), Vector2(2, -30), Vector2(-2, -30)]), Color(0, 0, 0, 0.22))
+				Px.poly(self, PackedVector2Array([Vector2(-4, -18), Vector2(4, -18), Vector2(2, -30), Vector2(-2, -30)]), Color(0, 0, 0, 0.22))
 				draw_rect(Rect2(-1, -12, 2, 4), Color("2a2a2a"))
 				draw_rect(Rect2(-2, -9, 4, 1), Color("1e1e1e"))
-				draw_colored_polygon(PackedVector2Array([Vector2(-3, -16), Vector2(3, -16), Vector2(2, -12), Vector2(-2, -12)]), Color("4a3a2a"))
+				Px.poly(self, PackedVector2Array([Vector2(-3, -16), Vector2(3, -16), Vector2(2, -12), Vector2(-2, -12)]), Color("4a3a2a"))
 				draw_rect(Rect2(-3, -16, 6, 1), Color("6a5a42"))
 				_flame(Vector2(0, -15), 1.25)
 				if int(tt * 7.0 + s) % 5 == 0:
@@ -180,24 +180,24 @@ class DObj extends Node2D:
 				for i in 5:
 					var q := Vector2((i * 7 + s * 3) % 13 - 6, -((i * 5 + s) % 4))
 					var rr := 1.5 + (i + s) % 3
-					draw_circle(q + Vector2(0, 1), rr, Color(0, 0, 0, 0.3))
-					draw_circle(q, rr, stone.darkened(0.1 + 0.1 * (i % 2)))
+					Px.disc(self, q + Vector2(0, 1), rr, Color(0, 0, 0, 0.3))
+					Px.disc(self, q, rr, stone.darkened(0.1 + 0.1 * (i % 2)))
 					draw_rect(Rect2(q - Vector2(rr * 0.5, rr * 0.7), Vector2(1, 1)), stone.lightened(0.2))
 			"skulls":
 				for i in 4:
 					var q := Vector2([-4, 3, -1, 6][i], [0, 0, -4, -1][i])
-					draw_circle(q, 2.6, Color("cfc6b0"))
+					Px.disc(self, q, 2.6, Color("cfc6b0"))
 					draw_rect(Rect2(q + Vector2(-1.5, -0.5), Vector2(1, 1)), Color("1a1612"))
 					draw_rect(Rect2(q + Vector2(0.5, -0.5), Vector2(1, 1)), Color("1a1612"))
 					draw_rect(Rect2(q + Vector2(-1, 1.5), Vector2(2, 1)), Color("8a8270"))
 			"stalag":
 				var h := 10 + s % 9
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.35))
-				draw_circle(Vector2.ZERO, 6.0, Color(0, 0, 0, 0.3))
+				Px.disc(self, Vector2.ZERO, 6.0, Color(0, 0, 0, 0.3))
 				draw_set_transform(Vector2.ZERO)
-				draw_colored_polygon(PackedVector2Array([Vector2(-5, 0), Vector2(-1, -h), Vector2(1, -h), Vector2(5, 0)]), stone)
-				draw_colored_polygon(PackedVector2Array([Vector2(-5, 0), Vector2(-1, -h), Vector2(0, -h), Vector2(-2, 0)]), stone.lightened(0.18))
-				draw_colored_polygon(PackedVector2Array([Vector2(4, 0), Vector2(7, -h * 0.5), Vector2(9, 0)]), stone.darkened(0.15))
+				Px.poly(self, PackedVector2Array([Vector2(-5, 0), Vector2(-1, -h), Vector2(1, -h), Vector2(5, 0)]), stone)
+				Px.poly(self, PackedVector2Array([Vector2(-5, 0), Vector2(-1, -h), Vector2(0, -h), Vector2(-2, 0)]), stone.lightened(0.18))
+				Px.poly(self, PackedVector2Array([Vector2(4, 0), Vector2(7, -h * 0.5), Vector2(9, 0)]), stone.darkened(0.15))
 			"roots":
 				for i in 4:
 					var x := -6 + i * 4
@@ -217,13 +217,13 @@ class DObj extends Node2D:
 			"statue":
 				draw_rect(Rect2(-8, -6, 16, 6), dark)
 				draw_rect(Rect2(-7, -8, 14, 2), stone)
-				draw_colored_polygon(PackedVector2Array([Vector2(-5, -8), Vector2(5, -8), Vector2(4, -26), Vector2(-4, -26)]), stone)
-				draw_circle(Vector2(0, -30), 4.0, stone.lightened(0.1))
+				Px.poly(self, PackedVector2Array([Vector2(-5, -8), Vector2(5, -8), Vector2(4, -26), Vector2(-4, -26)]), stone)
+				Px.disc(self, Vector2(0, -30), 4.0, stone.lightened(0.1))
 				draw_line(Vector2(5, -24), Vector2(9, -34), stone.darkened(0.1), 2.0)
 				draw_rect(Rect2(-4, -26, 2, 18), Color(1, 1, 1, 0.12))
 			"bones":
 				draw_line(Vector2(-5, -2), Vector2(4, -4), Color("d8d0bc"), 2.0)
-				draw_circle(Vector2(5, -5), 2.5, Color("e0d8c4"))
+				Px.disc(self, Vector2(5, -5), 2.5, Color("e0d8c4"))
 				draw_rect(Rect2(4, -6, 1, 1), Color.BLACK)
 			"sarcophagus":
 				draw_rect(Rect2(-15, -12, 30, 12), dark)
@@ -233,16 +233,16 @@ class DObj extends Node2D:
 				draw_rect(Rect2(-5, -11, 10, 2), Color("c8a050"))
 			"crystal":
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.35))
-				draw_circle(Vector2.ZERO, 7.0, Color(0, 0, 0, 0.3))
+				Px.disc(self, Vector2.ZERO, 7.0, Color(0, 0, 0, 0.3))
 				draw_set_transform(Vector2.ZERO)
 				var cc: Color = [Color("6ad0ff"), Color("c88aff"), Color("7affc0")][s % 3]
-				draw_colored_polygon(PackedVector2Array([Vector2(-4, 0), Vector2(-2, -14), Vector2(1, -18), Vector2(3, -10), Vector2(4, 0)]), cc.darkened(0.3))
-				draw_colored_polygon(PackedVector2Array([Vector2(-2, 0), Vector2(0, -14), Vector2(2, -8), Vector2(2, 0)]), cc)
-				draw_colored_polygon(PackedVector2Array([Vector2(4, 0), Vector2(7, -9), Vector2(8, 0)]), cc.darkened(0.15))
+				Px.poly(self, PackedVector2Array([Vector2(-4, 0), Vector2(-2, -14), Vector2(1, -18), Vector2(3, -10), Vector2(4, 0)]), cc.darkened(0.3))
+				Px.poly(self, PackedVector2Array([Vector2(-2, 0), Vector2(0, -14), Vector2(2, -8), Vector2(2, 0)]), cc)
+				Px.poly(self, PackedVector2Array([Vector2(4, 0), Vector2(7, -9), Vector2(8, 0)]), cc.darkened(0.15))
 			"banner":
 				var bc: Color = [Color("c8a050"), Color("5a2a6a"), Color("3a5a8a"), Color("8a1a1a"), Color("2a6a6a")][dt_]
 				draw_rect(Rect2(-6, -30, 12, 1), Color("3a2a1a"))
-				draw_colored_polygon(PackedVector2Array([Vector2(-5, -29), Vector2(5, -29), Vector2(5, -14), Vector2(0, -17), Vector2(-5, -14)]), bc)
+				Px.poly(self, PackedVector2Array([Vector2(-5, -29), Vector2(5, -29), Vector2(5, -14), Vector2(0, -17), Vector2(-5, -14)]), bc)
 				draw_rect(Rect2(-1, -26, 2, 6), Color(1, 0.9, 0.6, 0.7))
 			"candles":
 				for i in 3:
@@ -251,22 +251,22 @@ class DObj extends Node2D:
 					_flame(Vector2(x, -5 - i % 2 * 2), 0.5)
 			"pool":
 				draw_set_transform(Vector2(0, -4), 0.0, Vector2(1, 0.45))
-				draw_circle(Vector2.ZERO, 20.0, Color("3a3a40"))
-				draw_circle(Vector2.ZERO, 17.0, Color(0.15, 0.4, 0.5, 0.95))
+				Px.disc(self, Vector2.ZERO, 20.0, Color("3a3a40"))
+				Px.disc(self, Vector2.ZERO, 17.0, Color(0.15, 0.4, 0.5, 0.95))
 				draw_arc(Vector2.ZERO, 8.0 + sin(tt * 2.0) * 3.0, 0, TAU, 20, Color(0.7, 0.95, 1.0, 0.4), 1.0)
 				draw_set_transform(Vector2.ZERO)
 			"altar":
 				draw_rect(Rect2(-13, -10, 26, 10), dark)
 				draw_rect(Rect2(-12, -12, 24, 4), stone.lightened(0.15))
 				draw_rect(Rect2(-3, -18, 6, 6), Color("c8a050"))
-				draw_circle(Vector2(0, -20), 2.0 + sin(tt * 3.0) * 0.5, Color(1.0, 0.85, 0.4, 0.8))
+				Px.disc(self, Vector2(0, -20), 2.0 + sin(tt * 3.0) * 0.5, Color(1.0, 0.85, 0.4, 0.8))
 			"lever":
 				draw_rect(Rect2(-5, -4, 10, 4), Color("3a3a40"))
 				var ang := -0.7 if not on else 0.7
 				draw_line(Vector2(0, -3), Vector2(0, -3) + Vector2.from_angle(-PI / 2.0 + ang) * 12.0, Color("8a6a3a"), 2.0)
-				draw_circle(Vector2(0, -3) + Vector2.from_angle(-PI / 2.0 + ang) * 12.0, 2.0, Color("c83a2a") if not on else Color("4ac86a"))
+				Px.disc(self, Vector2(0, -3) + Vector2.from_angle(-PI / 2.0 + ang) * 12.0, 2.0, Color("c83a2a") if not on else Color("4ac86a"))
 			"brazier":
-				draw_colored_polygon(PackedVector2Array([Vector2(-6, -10), Vector2(6, -10), Vector2(3, -4), Vector2(-3, -4)]), Color("6a5a3a"))
+				Px.poly(self, PackedVector2Array([Vector2(-6, -10), Vector2(6, -10), Vector2(3, -4), Vector2(-3, -4)]), Color("6a5a3a"))
 				draw_rect(Rect2(-1, -4, 2, 4), Color("4a3a2a"))
 				draw_rect(Rect2(-4, -1, 8, 1), Color("4a3a2a"))
 				if on:
@@ -274,7 +274,7 @@ class DObj extends Node2D:
 				else:
 					draw_rect(Rect2(-4, -11, 8, 1), Color("2a2a2a"))
 			"rune":
-				draw_colored_polygon(PackedVector2Array([Vector2(-6, 0), Vector2(-7, -20), Vector2(0, -24), Vector2(7, -20), Vector2(6, 0)]), stone.darkened(0.2))
+				Px.poly(self, PackedVector2Array([Vector2(-6, 0), Vector2(-7, -20), Vector2(0, -24), Vector2(7, -20), Vector2(6, 0)]), stone.darkened(0.2))
 				var rc := Color(0.5, 0.9, 1.0, 0.7 + 0.3 * sin(tt * 3.0)) if on else Color(0.25, 0.25, 0.3)
 				draw_line(Vector2(0, -19), Vector2(0, -6), rc, 1.0)
 				draw_line(Vector2(-3, -15), Vector2(3, -10), rc, 1.0)
@@ -294,7 +294,7 @@ class DObj extends Node2D:
 				for i in 7:
 					var x := -15 + i * 5
 					if 30 - up > 0:
-						draw_colored_polygon(PackedVector2Array([Vector2(x - 1, -2 - up), Vector2(x + 3, -2 - up), Vector2(x + 1, 1 - up)]), Color("6a6a72"))
+						Px.poly(self, PackedVector2Array([Vector2(x - 1, -2 - up), Vector2(x + 3, -2 - up), Vector2(x + 1, 1 - up)]), Color("6a6a72"))
 			"stairs":
 				for i in 4:
 					draw_rect(Rect2(-12 + i, -20 + i * 5, 24 - i * 2, 5), stone.lightened(0.1 - i * 0.08))
@@ -342,7 +342,7 @@ class Glow extends Node2D:
 		var f := 1.0 + flick * 0.12 * sin(tt * 9.0 + s) * sin(tt * 5.7 + s * 2.0)
 		for i in 5:
 			var k := 1.0 - i / 5.0
-			draw_circle(Vector2.ZERO, rad * f * (0.25 + 0.75 * (i + 1) / 5.0), Color(col.r, col.g, col.b, amp * 0.22 * k))
+			Px.disc(self, Vector2.ZERO, rad * f * (0.25 + 0.75 * (i + 1) / 5.0), Color(col.r, col.g, col.b, amp * 0.22 * k))
 
 ## Ambient life of a dungeon: dust or spores drifting through the air, shafts of light from cracks
 ## in the ceiling, water dripping from the vaults, smoke curling off the torches.
@@ -425,8 +425,8 @@ class DFx extends Node2D:
 			draw_polygon(PackedVector2Array([top + Vector2(-w * 0.15, 0), top + Vector2(w * 0.15, 0), bot + sk + Vector2(w * 0.25, 0), bot + sk + Vector2(-w * 0.25, 0)]),
 				PackedColorArray([Color(mcol, a), Color(mcol, a), Color(mcol, a * 0.3), Color(mcol, a * 0.3)]))
 			draw_set_transform(bot + sk, 0.0, Vector2(1, 0.4))
-			draw_circle(Vector2.ZERO, w * 0.75, Color(mcol, a * 0.55))
-			draw_circle(Vector2.ZERO, w * 0.45, Color(mcol, a * 0.6))
+			Px.disc(self, Vector2.ZERO, w * 0.75, Color(mcol, a * 0.55))
+			Px.disc(self, Vector2.ZERO, w * 0.45, Color(mcol, a * 0.6))
 			draw_set_transform(Vector2.ZERO)
 			# dust turning in the beam
 			for i in 7:
@@ -450,7 +450,7 @@ class DFx extends Node2D:
 				draw_set_transform(Vector2.ZERO)
 		for s in smoke:
 			var k: float = s.t / 1.6
-			draw_circle(s.p, 1.5 + k * 4.0, Color(0.5, 0.45, 0.4, 0.07 * (1.0 - k)))
+			Px.disc(self, s.p, 1.5 + k * 4.0, Color(0.5, 0.45, 0.4, 0.07 * (1.0 - k)))
 
 class Urn extends StaticBody2D:
 	var hp := 1.0
@@ -500,9 +500,9 @@ class Urn extends StaticBody2D:
 		if wall:
 			return
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.35))
-		draw_circle(Vector2.ZERO, 6.0, Color(0, 0, 0, 0.35))
+		Px.disc(self, Vector2.ZERO, 6.0, Color(0, 0, 0, 0.35))
 		draw_set_transform(Vector2.ZERO)
-		draw_colored_polygon(PackedVector2Array([Vector2(-3, 0), Vector2(-5, -5), Vector2(-3, -10), Vector2(3, -10), Vector2(5, -5), Vector2(3, 0)]), col)
+		Px.poly(self, PackedVector2Array([Vector2(-3, 0), Vector2(-5, -5), Vector2(-3, -10), Vector2(3, -10), Vector2(5, -5), Vector2(3, 0)]), col)
 		draw_rect(Rect2(-2, -12, 4, 2), col.darkened(0.3))
 		draw_rect(Rect2(-4, -7, 8, 1), col.lightened(0.2))
 

@@ -528,4 +528,4 @@ class UFx extends Node2D:
 			for i in 5:
 				var w := 22.0 + i * 6.0
 				var a := 0.035 + 0.012 * sin(tt * 0.8 + i)
-				draw_colored_polygon(PackedVector2Array([top + Vector2(-w * 0.4, 0), top + Vector2(w * 0.4, 0), bot + Vector2(w * 0.7, 0), bot + Vector2(-w * 0.7, 0)]), Color(1.0, 0.95, 0.8, a))
+				Px.poly(self, PackedVector2Array([top + Vector2(-w * 0.4, 0), top + Vector2(w * 0.4, 0), bot + Vector2(w * 0.7, 0), bot + Vector2(-w * 0.7, 0)]), Color(1.0, 0.95, 0.8, a))

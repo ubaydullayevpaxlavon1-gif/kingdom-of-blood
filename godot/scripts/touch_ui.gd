@@ -408,8 +408,8 @@ func _draw_ui() -> void:
 func _draw_stick(c: Node2D) -> void:
 	var cc := stick_c if stick_id >= 0 else stick_home + Vector2(0, Game.VH - 270.0)
 	var a := 0.85 if stick_id >= 0 else 0.4
-	c.draw_circle(cc, STICK_R + 3.0, Color(0, 0, 0, 0.25 * a))
-	c.draw_circle(cc, STICK_R, Color(0.06, 0.04, 0.05, 0.45 * a))
+	Px.disc(c, cc, STICK_R + 3.0, Color(0, 0, 0, 0.25 * a))
+	Px.disc(c, cc, STICK_R, Color(0.06, 0.04, 0.05, 0.45 * a))
 	c.draw_arc(cc, STICK_R, 0, TAU, 40, Color(GOLD.r, GOLD.g, GOLD.b, 0.7 * a), 1.0)
 	c.draw_arc(cc, STICK_R - 3.0, 0, TAU, 40, Color(GOLD_D.r, GOLD_D.g, GOLD_D.b, 0.6 * a), 1.0)
 	# four little rune ticks for the directions
@@ -418,10 +418,10 @@ func _draw_stick(c: Node2D) -> void:
 		var lit := stick_id >= 0 and stick_v.dot(d) > 0.5
 		c.draw_line(cc + d * (STICK_R - 7.0), cc + d * (STICK_R - 2.0), (RED.lightened(0.3) if lit else GOLD) * Color(1, 1, 1, a), 2.0)
 	var kp := cc + stick_v * STICK_R
-	c.draw_circle(kp, 11.0, Color(0.1, 0.06, 0.07, 0.85 * a))
-	c.draw_circle(kp, 9.0, Color(0.22, 0.12, 0.1, 0.9 * a))
+	Px.disc(c, kp, 11.0, Color(0.1, 0.06, 0.07, 0.85 * a))
+	Px.disc(c, kp, 9.0, Color(0.22, 0.12, 0.1, 0.9 * a))
 	c.draw_arc(kp, 11.0, 0, TAU, 24, Color(GOLD.r, GOLD.g, GOLD.b, a), 1.0)
-	c.draw_circle(kp + Vector2(-2, -3), 3.0, Color(1, 0.9, 0.7, 0.12 * a))
+	Px.disc(c, kp + Vector2(-2, -3), 3.0, Color(1, 0.9, 0.7, 0.12 * a))
 
 ## The look stick: a crimson ring with an eye; the arrow shows where Kael is looking.
 func _draw_look(c: Node2D) -> void:
@@ -430,8 +430,8 @@ func _draw_look(c: Node2D) -> void:
 	var a := 0.9 if look_id >= 0 else 0.45
 	var R := STICK_R if look_id >= 0 else 20.0
 	var crim := Color(0.85, 0.2, 0.2)
-	c.draw_circle(cc, R + 3.0, Color(0, 0, 0, 0.22 * a))
-	c.draw_circle(cc, R, Color(0.08, 0.03, 0.04, 0.45 * a))
+	Px.disc(c, cc, R + 3.0, Color(0, 0, 0, 0.22 * a))
+	Px.disc(c, cc, R, Color(0.08, 0.03, 0.04, 0.45 * a))
 	c.draw_arc(cc, R, 0, TAU, 40, Color(crim.r, crim.g, crim.b, 0.75 * a), 1.0)
 	c.draw_arc(cc, R - 3.0, 0, TAU, 40, Color(GOLD_D.r, GOLD_D.g, GOLD_D.b, 0.6 * a), 1.0)
 	var m := _main()
@@ -439,15 +439,15 @@ func _draw_look(c: Node2D) -> void:
 	var dir := look_v.normalized() if look_v.length() > 0.2 else ta
 	if dir != Vector2.ZERO:
 		var tip := cc + dir * (R + 6.0)
-		c.draw_colored_polygon(PackedVector2Array([tip, cc + dir * (R - 1.0) + dir.orthogonal() * 4.0, cc + dir * (R - 1.0) - dir.orthogonal() * 4.0]), Color(1.0, 0.35, 0.25, 0.9 * a + 0.1))
+		Px.poly(c, PackedVector2Array([tip, cc + dir * (R - 1.0) + dir.orthogonal() * 4.0, cc + dir * (R - 1.0) - dir.orthogonal() * 4.0]), Color(1.0, 0.35, 0.25, 0.9 * a + 0.1))
 	var kp := cc + look_v * R
-	c.draw_circle(kp, 9.0 if look_id >= 0 else 7.0, Color(0.14, 0.05, 0.06, 0.9 * a))
+	Px.disc(c, kp, 9.0 if look_id >= 0 else 7.0, Color(0.14, 0.05, 0.06, 0.9 * a))
 	c.draw_arc(kp, 9.0 if look_id >= 0 else 7.0, 0, TAU, 20, Color(crim.r, crim.g, crim.b, a), 1.0)
 	# the eye
 	var e := kp
 	c.draw_arc(e + Vector2(0, 2), 4.5, PI + 0.5, TAU - 0.5, 8, Color(0.95, 0.88, 0.72, a), 1.0)
 	c.draw_arc(e - Vector2(0, 2), 4.5, 0.5, PI - 0.5, 8, Color(0.95, 0.88, 0.72, a), 1.0)
-	c.draw_circle(e + dir * 1.2, 1.5, Color(0.9, 0.25, 0.2, a))
+	Px.disc(c, e + dir * 1.2, 1.5, Color(0.9, 0.25, 0.2, a))
 
 func _draw_btn(c: Node2D, b: Array) -> void:
 	var id: String = b[0]
@@ -475,18 +475,18 @@ func _draw_btn(c: Node2D, b: Array) -> void:
 	if steel:
 		rim = Color(1.0, 0.3, 0.2)
 		r += 3.0 + sin(t * 8.0)
-		c.draw_circle(p, r + 4.0, Color(1.0, 0.2, 0.1, 0.25))
+		Px.disc(c, p, r + 4.0, Color(1.0, 0.2, 0.1, 0.25))
 	if id == "sneak" and pl and pl.crouch: rim = Color("8fd0a0")
 	if id == "interact":
 		rim = Color(1.0, 0.85, 0.45)
 		r += sin(t * 5.0) * 1.0
 	var pr := r * (0.92 if pressed else 1.0)
-	c.draw_circle(p + Vector2(0, 2), pr + 1.0, Color(0, 0, 0, 0.3))
-	c.draw_circle(p, pr, IRON if not pressed else Color(0.25, 0.08, 0.08, 0.8))
+	Px.disc(c, p + Vector2(0, 2), pr + 1.0, Color(0, 0, 0, 0.3))
+	Px.disc(c, p, pr, IRON if not pressed else Color(0.25, 0.08, 0.08, 0.8))
 	c.draw_arc(p, pr, 0, TAU, 32, Color(rim.r, rim.g, rim.b, 0.9 if ready else 0.4), 1.5 if r > 12.0 else 1.0)
 	c.draw_arc(p, pr - 2.5, 0, TAU, 32, Color(GOLD_D.r, GOLD_D.g, GOLD_D.b, 0.55), 1.0)
 	if glow > 0.0:
-		c.draw_circle(p, pr + 4.0 * (1.0 - glow), Color(1.0, 0.7, 0.4, 0.25 * glow))
+		Px.disc(c, p, pr + 4.0 * (1.0 - glow), Color(1.0, 0.7, 0.4, 0.25 * glow))
 	if cd > 0.0:
 		c.draw_arc(p, pr - 1.0, -PI / 2.0, -PI / 2.0 + TAU * (1.0 - cd), 24, Color(0.6, 0.8, 1.0, 0.8), 2.0)
 	var ic := Color(0.95, 0.88, 0.72) if ready else Color(0.5, 0.45, 0.4)
@@ -495,7 +495,7 @@ func _draw_btn(c: Node2D, b: Array) -> void:
 		# the aim: a red arrow around the button pointing where Kael will strike (it stays put)
 		var av := aim_v.normalized() if (aim_id >= 0 and aim_v.length() > 0.3) else ta
 		var tip := p + av * (r + 9.0)
-		c.draw_colored_polygon(PackedVector2Array([tip, p + av * (r + 2.0) + av.orthogonal() * 4.0, p + av * (r + 2.0) - av.orthogonal() * 4.0]), Color(1.0, 0.35, 0.25, 0.9))
+		Px.poly(c, PackedVector2Array([tip, p + av * (r + 2.0) + av.orthogonal() * 4.0, p + av * (r + 2.0) - av.orthogonal() * 4.0]), Color(1.0, 0.35, 0.25, 0.9))
 		c.draw_arc(p, r + 3.0, av.angle() - 0.5, av.angle() + 0.5, 8, Color(1.0, 0.5, 0.3, 0.8), 2.0)
 		p += av * 3.0
 	if steel and m.stealth.prey != null: m.stealth.skull(c, p, 1.0, Color("ffd0b0"))
@@ -519,13 +519,13 @@ func _icon(c: Node2D, id: String, p: Vector2, r: float, col: Color) -> void:
 		"blade":
 			c.draw_line(p + Vector2(0, 7) * s, p + Vector2(0, 3) * s, Color("8a5a38"), 3.0)
 			c.draw_line(p + Vector2(-4, 2) * s, p + Vector2(4, 2) * s, GOLD, 2.0)
-			c.draw_colored_polygon(PackedVector2Array([p + Vector2(-2, 1) * s, p + Vector2(2, 1) * s, p + Vector2(0, -10) * s]), Color("f4ece0"))
+			Px.poly(c, PackedVector2Array([p + Vector2(-2, 1) * s, p + Vector2(2, 1) * s, p + Vector2(0, -10) * s]), Color("f4ece0"))
 		"sneak":
 			# a hood, and two eyes in the dark of it
-			c.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -9) * s, p + Vector2(7, -2) * s, p + Vector2(8, 8) * s, p + Vector2(-8, 8) * s, p + Vector2(-7, -2) * s]), col)
-			c.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -4) * s, p + Vector2(4, 0) * s, p + Vector2(4, 6) * s, p + Vector2(-4, 6) * s, p + Vector2(-4, 0) * s]), Color(0.08, 0.04, 0.05))
-			c.draw_circle(p + Vector2(-2, 1) * s, 1.0, Color("ff5a40"))
-			c.draw_circle(p + Vector2(2, 1) * s, 1.0, Color("ff5a40"))
+			Px.poly(c, PackedVector2Array([p + Vector2(0, -9) * s, p + Vector2(7, -2) * s, p + Vector2(8, 8) * s, p + Vector2(-8, 8) * s, p + Vector2(-7, -2) * s]), col)
+			Px.poly(c, PackedVector2Array([p + Vector2(0, -4) * s, p + Vector2(4, 0) * s, p + Vector2(4, 6) * s, p + Vector2(-4, 6) * s, p + Vector2(-4, 0) * s]), Color(0.08, 0.04, 0.05))
+			Px.disc(c, p + Vector2(-2, 1) * s, 1.0, Color("ff5a40"))
+			Px.disc(c, p + Vector2(2, 1) * s, 1.0, Color("ff5a40"))
 		"attack":
 			# a sword, point up and to the right
 			var a := Vector2(-7, 7) * s
@@ -552,12 +552,12 @@ func _icon(c: Node2D, id: String, p: Vector2, r: float, col: Color) -> void:
 				var aa := j * TAU / 8.0 + t * 0.8
 				c.draw_line(p + Vector2.from_angle(aa) * 2.0 * s, p + Vector2.from_angle(aa) * (8.0 if j % 2 == 0 else 5.0) * s, Color(1.0, 0.45, 0.2) if col.r > 0.8 else col, 1.0)
 		"blood":
-			c.draw_circle(p + Vector2(0, 2) * s, 5.0 * s, Color("c0202a") if col.r > 0.8 else col.darkened(0.3))
-			c.draw_colored_polygon(PackedVector2Array([p + Vector2(-4.5, 1) * s, p + Vector2(0, -8) * s, p + Vector2(4.5, 1) * s]), Color("c0202a") if col.r > 0.8 else col.darkened(0.3))
+			Px.disc(c, p + Vector2(0, 2) * s, 5.0 * s, Color("c0202a") if col.r > 0.8 else col.darkened(0.3))
+			Px.poly(c, PackedVector2Array([p + Vector2(-4.5, 1) * s, p + Vector2(0, -8) * s, p + Vector2(4.5, 1) * s]), Color("c0202a") if col.r > 0.8 else col.darkened(0.3))
 		"potion":
 			c.draw_rect(Rect2(p + Vector2(-2, -8) * s, Vector2(4, 3) * s), Color("8a6a3a"))
-			c.draw_circle(p + Vector2(0, 2) * s, 6.0 * s, Color("e8a030") if col.r > 0.8 else Color("3a3028"))
-			c.draw_circle(p + Vector2(-2, 0) * s, 1.5 * s, Color(1, 1, 1, 0.5))
+			Px.disc(c, p + Vector2(0, 2) * s, 6.0 * s, Color("e8a030") if col.r > 0.8 else Color("3a3028"))
+			Px.disc(c, p + Vector2(-2, 0) * s, 1.5 * s, Color(1, 1, 1, 0.5))
 		"quick":
 			var it: String = Game.quick
 			if Game.count(it) > 0:
@@ -578,7 +578,7 @@ func _icon(c: Node2D, id: String, p: Vector2, r: float, col: Color) -> void:
 		"whistle":
 			# a call: sound waves from a point
 			var q5 := 1.4 * s
-			c.draw_circle(p + Vector2(-3, 0) * q5, 1.6 * q5, col)
+			Px.disc(c, p + Vector2(-3, 0) * q5, 1.6 * q5, col)
 			for j in 2:
 				c.draw_arc(p + Vector2(-3, 0) * q5, (3.5 + j * 3.0) * q5, -0.8, 0.8, 6, col, 1.0)
 		"mount":
@@ -602,7 +602,7 @@ func _icon(c: Node2D, id: String, p: Vector2, r: float, col: Color) -> void:
 		"journal":
 			var q3 := 1.4 * s
 			c.draw_rect(Rect2(p + Vector2(-5, -6) * q3, Vector2(10, 12) * q3), Color("6a2a20"))
-			c.draw_rect(Rect2(p + Vector2(-5, -6) * q3, Vector2(10, 12) * q3), col, false, 1.0)
+			Px.box(c, Rect2(p + Vector2(-5, -6) * q3, Vector2(10, 12) * q3), col)
 			c.draw_line(p + Vector2(-2, -3) * q3, p + Vector2(3, -3) * q3, col, 1.0)
 			c.draw_line(p + Vector2(-2, 0) * q3, p + Vector2(3, 0) * q3, col, 1.0)
 		"swap":

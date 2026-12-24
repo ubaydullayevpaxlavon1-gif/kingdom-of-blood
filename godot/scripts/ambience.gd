@@ -67,9 +67,14 @@ func _water_near() -> float:
 	return clampf(n / 30.0, 0.25, 1.0) * clampf(1.2 - best / 8.0, 0.0, 1.0)
 
 
-func _process(dt: float) -> void:
+var acc := 0.0
+func _process(d: float) -> void:
 	if main == null or main.player == null:
 		return
+	acc += d          # slow swells: sixteen steps a second are plenty
+	if acc < 0.06: return
+	var dt := acc
+	acc = 0.0
 	scan_t -= dt
 	if scan_t <= 0.0:
 		scan_t = 0.25

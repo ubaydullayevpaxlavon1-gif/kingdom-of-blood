@@ -63,6 +63,19 @@ window.KOB = {
   progress(k) { let a = 0, b = 0; for (let i = 0; i < k; i++) { b += this.parts[i].n; a += Math.min(this.got[i] || 0, this.parts[i].n); } return a / b; }
 };
 </script>
+<script>
+// Every frame the engine asks the video card whether scissoring is on. The answer comes only after the card has finished
+// everything before it, so the game stood waiting for a third of each frame. We remember it here instead.
+(function () {
+  for (const C of [window.WebGL2RenderingContext]) {
+    if (!C) continue;
+    const P = C.prototype, T = 0x0C11, on = P.enable, off = P.disable, ask = P.getParameter, S = new WeakMap();
+    P.enable = function (k) { if (k === T) S.set(this, true); return on.call(this, k); };
+    P.disable = function (k) { if (k === T) S.set(this, false); return off.call(this, k); };
+    P.getParameter = function (k) { return k === T ? S.get(this) === true : ask.call(this, k); };
+  }
+}());
+</script>
 <script src="$ENGINE/index.js"></script>
 <script>
 (function () {

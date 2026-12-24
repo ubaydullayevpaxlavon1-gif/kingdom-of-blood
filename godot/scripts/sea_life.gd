@@ -864,15 +864,15 @@ class Kraken extends Node2D:
 			var g: Vector2 = a.p + v * sin(cu) * l + Vector2(w + sin(u * 5.0 + a.r) * 6.0 * u, 0)
 			var z: float = cos(cu) * l * 0.86 + (4.0 if a.st != "down" else 3.0)
 			pts.append([g - Vector2(0, z), 14.0 * pow(1.0 - u, 0.8) + 2.4])
-		n.draw_circle(a.p, 20.0, Color(0.02, 0.05, 0.10, 0.45))
-		for q in pts: n.draw_circle(q[0].round(), q[1] + 1.6, Color("1a0a18"))
-		for q in pts: n.draw_circle(q[0].round(), q[1], sk.darkened(0.28))
-		for q in pts: n.draw_circle((q[0] + Vector2(-q[1] * 0.24, -q[1] * 0.10)).round(), q[1] * 0.70, sk)
-		for q in pts: n.draw_circle((q[0] + Vector2(-q[1] * 0.42, -q[1] * 0.22)).round(), q[1] * 0.28, sk.lightened(0.22))
+		Px.disc(n, a.p, 20.0, Color(0.02, 0.05, 0.10, 0.45))
+		for q in pts: Px.disc(n, q[0].round(), q[1] + 1.6, Color("1a0a18"))
+		for q in pts: Px.disc(n, q[0].round(), q[1], sk.darkened(0.28))
+		for q in pts: Px.disc(n, (q[0] + Vector2(-q[1] * 0.24, -q[1] * 0.10)).round(), q[1] * 0.70, sk)
+		for q in pts: Px.disc(n, (q[0] + Vector2(-q[1] * 0.42, -q[1] * 0.22)).round(), q[1] * 0.28, sk.lightened(0.22))
 		for i in range(1, pts.size(), 2):
 			var q: Array = pts[i]
-			n.draw_circle((q[0] + Vector2(q[1] * 0.52, q[1] * 0.10)).round(), maxf(1.0, q[1] * 0.26), Color("d8a8a0"))
-			n.draw_circle((q[0] + Vector2(q[1] * 0.52, q[1] * 0.10)).round(), maxf(0.6, q[1] * 0.12), Color("6a3040"))
+			Px.disc(n, (q[0] + Vector2(q[1] * 0.52, q[1] * 0.10)).round(), maxf(1.0, q[1] * 0.26), Color("d8a8a0"))
+			Px.disc(n, (q[0] + Vector2(q[1] * 0.52, q[1] * 0.10)).round(), maxf(0.6, q[1] * 0.12), Color("6a3040"))
 		for i in 7:      # it stands in broken water
 			var b := i * 0.9 + t * 0.8
 			n.draw_rect(Rect2((a.p + Vector2(cos(b) * 18.0, sin(b) * 8.0)).round(), Vector2(6, 2)), Color(0.88, 0.96, 1.0, 0.75))
@@ -894,11 +894,11 @@ func _draw_under() -> void:
 		var c: Vector2 = kraken.c
 		var a: float = (1.0 - kraken.t / 3.0) if kraken.dead else minf(1.0, kraken.t * 0.6)
 		for i in 5:
-			under.draw_circle(c, 120.0 - i * 16.0, Color(0.02, 0.02, 0.07, 0.17 * a))
+			Px.disc(under, c, 120.0 - i * 16.0, Color(0.02, 0.02, 0.07, 0.17 * a))
 		for s: float in [-1.0, 1.0]:
 			var e := c + Vector2(s * 58.0, 12.0 + sin(t) * 3.0)
-			under.draw_circle(e, 13.0, Color(0.95 * inv, 0.62 * inv, 0.18 * inv, 0.40 * a))
-			under.draw_circle(e, 8.0, Color(1.0 * inv, 0.75 * inv, 0.25 * inv, 0.55 * a))
+			Px.disc(under, e, 13.0, Color(0.95 * inv, 0.62 * inv, 0.18 * inv, 0.40 * a))
+			Px.disc(under, e, 8.0, Color(1.0 * inv, 0.75 * inv, 0.25 * inv, 0.55 * a))
 			under.draw_rect(Rect2(e - Vector2(2, 7), Vector2(4, 14)), Color(0.02, 0.0, 0.03, 0.9 * a))
 	for w in wrecks:
 		var T: Texture2D = tex(w.k)
@@ -949,9 +949,9 @@ func _draw_under() -> void:
 		var r: float = j.s * pu
 		var c: Color = j.c
 		var g := Color(c.r * inv, c.g * inv, c.b * inv)
-		under.draw_circle(j.p, r * 2.4, Color(g, 0.09))
-		under.draw_circle(j.p, r, Color(g, 0.42))
-		under.draw_circle(j.p - Vector2(0, r * 0.2), r * 0.55, Color(g, 0.7))
+		Px.disc(under, j.p, r * 2.4, Color(g, 0.09))
+		Px.disc(under, j.p, r, Color(g, 0.42))
+		Px.disc(under, j.p - Vector2(0, r * 0.2), r * 0.55, Color(g, 0.7))
 		for i in 4:
 			var x := (i - 1.5) * r * 0.45
 			under.draw_polyline(PackedVector2Array([j.p + Vector2(x, r * 0.6), j.p + Vector2(x + sin(t * 2.0 + i + j.r) * 2.0, r * 1.5), j.p + Vector2(x + sin(t * 2.0 + i + j.r + 1.0) * 3.0, r * 2.4)]), Color(g, 0.28), 1.0)
@@ -963,7 +963,7 @@ func _draw_surf() -> void:
 		var q: float = r.r * (1.6 - a) * 1.2
 		var col := Color(0.6, 0.05, 0.08, 0.35 * a) if r.has("b") else Color(foam, 0.55 * a)
 		if r.has("b"):
-			surf.draw_circle(r.p, q, col)
+			Px.disc(surf, r.p, q, col)
 			continue
 		var n := int(clampf(q * 0.9, 6.0, 30.0))
 		for i in n:
@@ -992,7 +992,7 @@ func _draw_surf() -> void:
 				var v := Vector2.from_angle(a.d)
 				var al := 0.18 + 0.22 * minf(1.0, a.t)
 				var o := v.orthogonal() * 13.0
-				surf.draw_colored_polygon(PackedVector2Array([a.p + o, a.p + v * 150.0 + o * 0.4, a.p + v * 150.0 - o * 0.4, a.p - o]), Color(0.9, 0.1, 0.12, al))
+				Px.poly(surf, PackedVector2Array([a.p + o, a.p + v * 150.0 + o * 0.4, a.p + v * 150.0 - o * 0.4, a.p - o]), Color(0.9, 0.1, 0.12, al))
 			if a.p.y < sy:
 				kraken.paint(surf, a)
 
@@ -1043,10 +1043,10 @@ func _draw_air() -> void:
 	for b in balls:
 		if b.t >= 0.0 and b.t < 1.0 and b.has("p"):
 			var q: Vector2 = (b.p - Vector2(0, b.z)).round()
-			air.draw_circle(b.p, 2.5, Color(0, 0, 0, 0.35))
+			Px.disc(air, b.p, 2.5, Color(0, 0, 0, 0.35))
 			air.draw_line(q, q - (b.to - b.p0).normalized() * 11.0, Color(0.9, 0.9, 0.9, 0.35), 2.0)
-			air.draw_circle(q, 3.6, Color("0c0a10"))
-			air.draw_circle(q - Vector2(1, 1), 1.6, Color("6a6470"))
+			Px.disc(air, q, 3.6, Color("0c0a10"))
+			Px.disc(air, q - Vector2(1, 1), 1.6, Color("6a6470"))
 	for w in wrecks:
 		if w.h > 0.0:
 			air.draw_arc(w.p, 30.0, -PI / 2.0, -PI / 2.0 + TAU * w.h, 30, Color(1.0, 0.86, 0.4, 0.95), 3.0)
@@ -1061,8 +1061,8 @@ func _draw_ships() -> void:
 			var k: float = 1.0 - s.ai.wind / 0.65
 			for i in s.GUNS[s.kind].size():
 				var q: Vector2 = s.muzzle(i, sd)[1]
-				air.draw_circle(q, 3.0 + 4.0 * k, Color(1.0, 0.45, 0.12, 0.35 * k))
-				air.draw_circle(q, 1.5 + 1.5 * k, Color(1.0, 0.86, 0.45, k))
+				Px.disc(air, q, 3.0 + 4.0 * k, Color(1.0, 0.45, 0.12, 0.35 * k))
+				Px.disc(air, q, 1.5 + 1.5 * k, Color(1.0, 0.86, 0.45, k))
 		if main.hud.boss != s:
 			_bar(s.global_position + Vector2(0, 46 if s.kind == "carrack" else 26), 58.0 if s.kind == "carrack" else 38.0, s.hp / s.mhp, Color("c83232"))
 	var p = main.player.sailing
