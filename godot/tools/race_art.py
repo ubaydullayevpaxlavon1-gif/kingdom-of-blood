@@ -5,6 +5,7 @@ import numpy as np, cv2
 from PIL import Image, ImageDraw
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from race_route import dense
+import harmonize as Hz
 SRC, OUT = sys.argv[1], sys.argv[2]
 K = 1.25
 os.makedirs(OUT, exist_ok=True)
@@ -164,14 +165,50 @@ def plaza(a):
     yy, xx = np.mgrid[:hh, :ww]; rng = np.random.default_rng(4); nz = cv2.GaussianBlur(rng.random((hh, ww)).astype(np.float32), (0, 0), 3); nz = (nz - nz.min()) / (nz.max() - nz.min())
     e = np.minimum(np.minimum(xx, ww - 1 - xx) / 30., (hh - 1 - yy) / 40.); p[..., 3] = np.where(e + nz * .9 > .85, 255, 0); return p
 
+TILE = np.array(Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'tiles', 'ground.png')).convert('RGB'))
+def tile(m, h, w):
+    t = TILE[(m // 8) * 64:(m // 8) * 64 + 64, (m % 8) * 64:(m % 8) * 64 + 64]; return np.tile(t, (h // 64 + 1, w // 64 + 1, 1))[:h, :w]
+def court(a, th):
+    """the painted course -> the game's own pixels: its ground is the ground of the world outside, the rest is graded and snapped to the world's palette"""
+    p = Hz.flat(a, 3); h, w = round(a.shape[0] * K), round(a.shape[1] * K)
+    big = cv2.resize(p, (w, h), interpolation=cv2.INTER_CUBIC); big = Hz.thin(big, 34)
+    o, f = Hz.grade(big, chroma=.62 if th == "town" else .5, dark=.92); r = Hz.snap(o, f, 4.0)
+    # masks at the painting's own size
+    hh, s, v = hsv(cv2.medianBlur(im, 3)); L = cv2.cvtColor(cv2.medianBlur(im, 5), cv2.COLOR_RGB2LAB).astype(np.float32); L = cv2.GaussianBlur(L, (0, 0), 2.0)
+    ref = np.stack([L[620, 860], L[430, 140], L[240, 580], L[350, 1600], L[455, 750], L[700, 200], L[735, 1350]])
+    d = np.min([np.hypot((L[..., 0] - q_[0]) * .6, np.hypot(L[..., 1] - q_[1], L[..., 2] - q_[2]) * 1.2) for q_ in ref], 0)
+    core = cv2.morphologyEx((d < 15).astype(np.uint8), cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (13, 13)))
+    n_, lb, st, _ = cv2.connectedComponentsWithStats(core); core = np.isin(lb, [i for i in range(1, n_) if st[i, 4] > 1500]).astype(np.uint8)
+    core[:205] = 0; core[640:688, 560:1100] = 0; core[704:836, 560:1110] = 0
+    band = Image.new('L', (W, H)); bd = ImageDraw.Draw(band)
+    for k in range(0, N, 3): bd.ellipse([q[k, 0] - q[k, 2] + 1, q[k, 1] - q[k, 2] + 1, q[k, 0] + q[k, 2] - 1, q[k, 1] + q[k, 2] - 1], fill=1)
+    road = ((cv2.dilate(core, np.ones((3, 3))) > 0) | (np.array(band) > 0)) & (hh > 10) & (hh < 50) & (v > .2)
+    # whatever stands on the road stays painted: posts, flags, banners
+    dk = cv2.morphologyEx((im.max(2) < 44).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((3, 15), np.uint8)); n_, lb, st, _ = cv2.connectedComponentsWithStats(dk)
+    stand = cv2.dilate(np.isin(lb, [i for i in range(1, n_) if st[i, 4] > 90]).astype(np.uint8), np.ones((3, 3), np.uint8))
+    for nm_, po, gy_ in OCC: stand |= (poly_mask([np.array(p_, np.int32).reshape(-1, 2).tolist() and [tuple(z_) for z_ in p_] for p_ in po]) > 0).astype(np.uint8)
+    road = (road & (stand == 0)).astype(np.uint8); road[530:592, 1488:] = 0; R_ = cv2.resize(road, (w, h), interpolation=cv2.INTER_NEAREST) > 0
+    # bridges and planks keep their boards
+    vb = cv2.resize(cv2.GaussianBlur(v, (0, 0), 22), (w, h)); vm = float(vb[R_].mean()); ln = cv2.resize(cv2.GaussianBlur(v, (0, 0), 1.2) - cv2.GaussianBlur(v, (0, 0), 7), (w, h))
+    t = tile(12 if th == "town" else 14, h, w).astype(np.float32)
+    if th == "town": t = t * .9
+    shade = np.clip(vb / vm, .72, 1.12)[..., None]; rut = (np.clip(ln * 1.1, -.16, .15))[..., None]
+    g = np.clip(t * shade * (1 + rut), 0, 255).astype(np.uint8); g = Hz.snap(Hz.lab(g), None, 1.5); r[R_] = g[R_]
+    # open grass between the hedges becomes the world's grass (or its snow)
+    gm = (hh > 42) & (hh < 120) & (s > .3); lv = cv2.GaussianBlur((v - cv2.GaussianBlur(v, (0, 0), 3)) ** 2, (0, 0), 4) ** .5
+    gm = cv2.morphologyEx((gm & (lv < .075) & (v > .15) & (v < .5)).astype(np.uint8), cv2.MORPH_OPEN, np.ones((5, 5), np.uint8)); G_ = (cv2.resize(gm, (w, h), interpolation=cv2.INTER_NEAREST) > 0) & ~R_
+    gt = np.clip(tile(0 if th == "town" else 2, h, w).astype(np.float32) * np.clip(vb / vm * 1.25, .5, .92)[..., None], 0, 255).astype(np.uint8); gt = Hz.snap(Hz.lab(gt), None, 1.5); r[G_] = gt[G_]
+    return Hz.specks(r)
+def dress(sp, th, ch=None):
+    o, f = Hz.grade(Hz.flat(sp[..., :3].copy(), 2), chroma=ch or (.62 if th == "town" else .5), dark=.92); return np.dstack([Hz.specks(Hz.snap(o, f, 3.0)), sp[..., 3]])
 J = {"size": [round(W * K), round(HC * K)], "k": K}
 q5, T5 = dense(4.0 / K * 1.0)
 J["route"] = [[round(float(a) * K, 1), round(float(b) * K, 1), round(float(c) * K, 1)] for a, b, c in q5]
 occ_rects = None
 for th in ("town", "snow"):
     a = im if th == "town" else snow(im)
-    big = up(a)[:round(HC * K)]
-    Image.fromarray(big).save(f"{OUT}/{th}_in.webp", quality=88, method=6)
+    big = court(a, th)[:round(HC * K)]
+    Image.fromarray(big).save(f"{OUT}/{th}_in.webp", lossless=True, method=4)
     # occluders packed on one sheet
     x = y = rowh = 0; sheet = np.zeros((900, 700, 4), np.uint8); L = []
     for nm, polys, gy in OCC:
@@ -182,8 +219,9 @@ for th in ("town", "snow"):
         sheet[y:y + h_, x:x + w] = c; L.append([int(x), int(y), int(w), int(h_), int(bx0), int(by0), round(gy * K)]); x += w + 2; rowh = max(rowh, h_)
     Image.fromarray(sheet[:y + rowh]).save(f"{OUT}/{th}_occ.webp", lossless=True); J["occ"] = L
     cv, info = outside(a if th == "town" else a)
+    cv = dress(cv, th)
     Image.fromarray(cv).save(f"{OUT}/{th}_out.webp", lossless=True); J["out"] = [cv.shape[1], cv.shape[0], info[2]]
-    Image.fromarray(plaza(a)).save(f"{OUT}/{th}_plaza.webp", lossless=True)
+    Image.fromarray(dress(plaza(a), th, .3)).save(f"{OUT}/{th}_plaza.webp", lossless=True)
 s = lambda x, y: [round(x * K), round(y * K)]
 J["seats"] = []
 rng = np.random.default_rng(7)

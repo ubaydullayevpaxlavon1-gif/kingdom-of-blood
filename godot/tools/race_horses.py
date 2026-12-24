@@ -1,5 +1,7 @@
 """Eight rival riders for the horse races, recoloured from Shadowmane's own sheets (assets/hero/kr_*, sm_*), rider and all.
 out: assets/race/h0..h7.png  - 6 columns of 72x60: rows idle, walk, gallop (side), then 6 columns of 44x60 rows south, north (gallop)"""
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import harmonize as Hz
 import numpy as np, sys
 from PIL import Image
 A = 'assets/hero/'; F = 'assets/folk/'
@@ -56,4 +58,6 @@ for i, rv in enumerate(RIV):
                 t = hc.copy(); t[21:] = 0; put(t, 0, 12); put(fk[:int(fk.shape[0] * .8)], fx, seat + 3); t = hc.copy(); t[:21] = 0; put(t, 0, 12)
             o[180 + k * 60:240 + k * 60, f * 44:f * 44 + 44] = cell
     o[..., 3] = np.where(o[..., 3] > 127, 255, 0)
+    u8 = np.clip(o, 0, 255).astype(np.uint8); l_ = Hz.lab(u8[..., :3]); c_ = np.hypot(l_[..., 1], l_[..., 2]); k_ = np.where(c_ > 24, (24 + (c_ - 24) * .5) / np.maximum(c_, 1), 1.0); l_[..., 1:] *= k_[..., None]; l_[..., 0] *= .95
+    o = np.dstack([Hz.snap(l_, None, 0.0), u8[..., 3]])
     Image.fromarray(np.clip(o, 0, 255).astype(np.uint8)).save('assets/race/h%d.png' % i)

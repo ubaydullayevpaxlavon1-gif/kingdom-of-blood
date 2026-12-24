@@ -15,7 +15,7 @@ dest_files=["res://.godot/imported/snow_out.webp-11b9896d694a30f8912449e0524d655
 
 [params]
 
-compress/mode=1
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.88
 compress/uastc_level=0

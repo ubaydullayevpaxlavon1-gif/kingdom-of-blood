@@ -29,7 +29,7 @@ var HS: Dictionary = {}   # painted house metadata (assets/house/house.json)
 static var HOUSES: Dictionary = {}
 
 ## The world's dark grade would swallow the paintings' colours: painted houses and yards are lit a little brighter.
-const LIFT := Color(1.5, 1.42, 1.36)
+const LIFT := Color(1.12, 1.14, 1.16)
 
 static func house_db() -> Dictionary:
 	if HOUSES.is_empty() and FileAccess.file_exists("res://assets/house/house.json"):

@@ -20,7 +20,7 @@ const DAY_MAX := 3           # paid races a day
 
 var theme := 2
 var depth := 1
-var amb_col := Color(1.12, 1.07, 1.02)
+var amb_col := Color(1.06, 1.04, 1.04)
 var exit_label := ""
 var up_pos := Vector2(-99999, -99999)
 var down_pos := Vector2(-99999, -99999)
@@ -68,7 +68,7 @@ func build(z: String, c: int, pd: bool) -> void:
 	paid = pd
 	laps = CUPS[c].laps
 	main = get_tree().get_first_node_in_group("main")
-	if z == "snow": amb_col = Color(0.82, 0.87, 0.96)
+	if z == "snow": amb_col = Color(0.92, 0.95, 1.02)
 	J = JSON.parse_string(FileAccess.get_file_as_string("res://assets/race/race.json"))
 	y_sort_enabled = true
 	_course()
@@ -770,8 +770,8 @@ class Seg extends Node2D:
 	func _draw() -> void:
 		var A := a - position
 		var B := b - position
-		var c1 := Color("c03a30")
-		var c2 := Color("ece0c8")
+		var c1 := Color("8a3230")
+		var c2 := Color("b4a88e")
 		var dk := Color("1a0f0c")
 		var e := fall * fall
 		var j := Vector2((k % 3 - 1) * 5.0 * fall, 0)
@@ -779,7 +779,7 @@ class Seg extends Node2D:
 		var up := Vector2(0, -(11.0 - 8.0 * e))
 		var g0 := Color("1c2a18") if not snow else Color("2a3a50")
 		var g1 := Color("3c5a2a") if not snow else Color("6a88a8")
-		var g2 := Color("5a7a34") if not snow else Color("d8e6f4")
+		var g2 := Color("5a7a34") if not snow else Color("b8c4d6")
 		var lo := d if d.y > 0.0 else -d
 		var c := [A - d, A + d, B + d, B - d]
 		draw_colored_polygon(PackedVector2Array([A + Vector2(-7, 1), A + Vector2(7, 1), B + Vector2(7, 2), B + Vector2(-7, 2)]), Color(0, 0, 0, 0.3)) if absf((B - A).y) > 3.0 else draw_rect(Rect2(minf(A.x, B.x), A.y, absf(B.x - A.x), 8), Color(0, 0, 0, 0.3))
@@ -816,7 +816,7 @@ class Marks extends Node2D:
 				var u0 := -1.12 + 2.24 * k / 12.0
 				var u1 := u0 + 2.24 / 12.0
 				var s0: float = r.fin - 9.0 + q * 6.0
-				Puppet.poly(self, PackedVector2Array([r.at(s0, u0), r.at(s0 + 6.0, u0), r.at(s0 + 6.0, u1), r.at(s0, u1)]), Color(0.95, 0.92, 0.85, 0.85) if (k + q) % 2 else Color(0.06, 0.03, 0.04, 0.95))
+				Puppet.poly(self, PackedVector2Array([r.at(s0, u0), r.at(s0 + 6.0, u0), r.at(s0 + 6.0, u1), r.at(s0, u1)]), Color(0.66, 0.63, 0.58, 0.8) if (k + q) % 2 else Color(0.06, 0.03, 0.04, 0.95))
 		var me = r.me
 		if me == null: return
 		for h in r.rails:

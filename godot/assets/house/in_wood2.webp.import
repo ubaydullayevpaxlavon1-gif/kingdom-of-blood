@@ -15,7 +15,7 @@ dest_files=["res://.godot/imported/in_wood2.webp-0d104710a80be8eec3a61a07eade60f
 
 [params]
 
-compress/mode=1
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.92
 compress/uastc_level=0

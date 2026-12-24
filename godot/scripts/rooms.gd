@@ -1,7 +1,7 @@
 extends "res://scripts/interior.gd"
 ## The rooms behind the painted houses, as the user painted them: the brick cottage, the timber house with its
 ## two floors, the chapel and the farmhouse (tools/house_art.py -> assets/house/in_*.webp, house.json "rooms").
-const LIFT := Color(1.4, 1.34, 1.28)
+const LIFT := Color(1.3, 1.28, 1.26)
 static var DBR: Dictionary = {}
 var fl: Array = []           # one entry per floor: {d, o (its corner in this room), name}
 var at_floor := 0

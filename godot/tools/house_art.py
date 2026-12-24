@@ -2,6 +2,8 @@
 usage: house_art.py brick.png wood.png chapel.png farm.png assets/house"""
 import sys, os, json
 import numpy as np, cv2
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import harmonize as Hz
 SRC = [None] + [cv2.cvtColor(cv2.imread(p), cv2.COLOR_BGR2RGB) for p in sys.argv[1:5]]
 OUT = sys.argv[5]; os.makedirs(OUT, exist_ok=True)
 S = 0.4          # yards and big houses: painting -> world pixels
@@ -28,8 +30,10 @@ def sprite(i, polys, scale=S, degrass=False, noise=0, soft=None):
     return down(p, m, scale), (int(x0), int(y0))
 def down(p, m, s):
     w, h = max(1, round(p.shape[1] * s)), max(1, round(p.shape[0] * s)); f = (m > 0).astype(np.float32)[..., None]
+    p = Hz.flat(p.copy())
     al = cv2.resize(f, (w, h), interpolation=cv2.INTER_AREA); c = cv2.resize(p.astype(np.float32) * f, (w, h), interpolation=cv2.INTER_AREA)
-    c = c / np.maximum(al[..., None], 1e-3); b = cv2.GaussianBlur(c, (0, 0), .9); c = np.clip(c + (c - b) * .75, 0, 255)
+    c = c / np.maximum(al[..., None], 1e-3); b = cv2.GaussianBlur(c, (0, 0), .9); c = np.clip(c + (c - b) * .5, 0, 255)
+    o, fi = Hz.grade(c.astype(np.uint8)); c = Hz.specks(Hz.snap(o, fi, 2.4))
     return np.dstack([c, np.where(al > .5, 255, 0)]).astype(np.uint8)
 TOL = [11]
 def flood(p, m):

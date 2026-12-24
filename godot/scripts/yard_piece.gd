@@ -3,9 +3,9 @@ extends Node2D
 ## All of them come off one sheet cut from the user's paintings (tools/house_art.py -> assets/house/yard.webp).
 static var DB: Dictionary = {}
 static var SHEET: Texture2D
-const LEAF := Color(1.0, 1.08, 1.05)
+const LEAF := Color(1.0, 1.0, 1.0)
 const GREEN := ["oak", "apple", "bush1", "bush2", "cypress", "flowers", "flowers2"]
-const LIFT := Color(1.4, 1.36, 1.3)
+const LIFT := Color(1.1, 1.12, 1.14)
 var kind := ""
 var D: Dictionary
 var flip := false
