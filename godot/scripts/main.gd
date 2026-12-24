@@ -1523,6 +1523,53 @@ func _home_setup() -> void:
 	if home_pos != Vector2.INF:
 		pois.append([home_pos, "Kael's House", "home"])
 
+## Every village, town and hamlet keeps a tavern: the house nearest its square that is nobody's workshop.
+var inns := {}                 # house position -> {name, city, capital, town}
+var table: Node = null         # the game being played there (scripts/table.gd)
+var tipsy := 0.0
+const INN_A := ["Drunken", "Golden", "Black", "Laughing", "Broken", "Silent", "Red", "Wandering", "Last", "Crooked", "Sleeping", "Iron"]
+const INN_B := ["Griffin", "Barrel", "Boar", "Crown", "Lantern", "Stag", "Knight", "Goose", "Hearth", "Raven", "Tankard", "Wolf"]
+func _inns() -> void:
+	var L: Array = []          # [centre, name, town?, capital?]
+	for z in villages: if villages[z] is Dictionary and villages[z].has("c"): L.append([villages[z].c, ZTITLE[z].capitalize(), true, z == "capital"])
+	for tw in towns: L.append([Vector2(tw[0]) * T + Vector2(8, 8), tw[2], true, false])
+	for i in hamlets.size(): L.append([Vector2(hamlets[i][0]) * T + Vector2(8, 8), "", false, false])
+	for k in ocean.far.L: for c in ocean.far.L[k].J.ham: L.append([Vector2(c[0], c[1]), "", false, false])
+	var hs: Array = specs.filter(func(sp): return sp[0] == "p" and sp[1] == "house")
+	var grid := {}
+	for sp in hs:
+		var g := Vector2i((sp[2] as Vector2) / 512.0)
+		if not grid.has(g): grid[g] = []
+		grid[g].append(sp)
+	var n := 0
+	for q in L:
+		var best = null
+		var bd := 520.0
+		var g0 := Vector2i((q[0] as Vector2) / 512.0)
+		for y in range(-2, 3):
+			for x in range(-2, 3):
+				for sp in grid.get(g0 + Vector2i(x, y), []):
+					var d: float = (sp[2] as Vector2).distance_to(q[0])
+					if home_pos != Vector2.INF and (sp[2] as Vector2).distance_to(home_pos) < 40.0: continue
+					if String(sp[5].get("hk", "")).begins_with("chapel"): d += 400.0
+					if sp[5].get("role", "") in ["smith", "merchant", "hunter"]: d += 120.0
+					if inns.has((sp[2] as Vector2).round()): continue
+					if d < bd: bd = d; best = sp
+		if best == null: continue
+		var h := absi(hash(q[0]))
+		var nm := "The %s %s" % [INN_A[h % INN_A.size()], INN_B[(h / 13) % INN_B.size()]]
+		inns[(best[2] as Vector2).round()] = {"name": nm, "city": q[2], "capital": q[3], "town": q[1]}
+		best[5]["inn"] = inns[(best[2] as Vector2).round()]
+		pois.append([best[2], nm, "tavern"])
+		n += 1
+	print("taverns ", n, " of ", L.size())
+
+func _open_table(k: String) -> void:
+	if table: return
+	table = preload("res://scripts/table.gd").new()
+	get_tree().root.add_child(table)
+	table.open(self, k, inside.info)
+
 func _is_home(h: Node) -> bool:
 	return home_pos != Vector2.INF and h.global_position.distance_to(home_pos) < 4.0
 
@@ -3442,6 +3489,11 @@ func _process(dt: float) -> void:
 				popup(player.global_position + Vector2(0, -26), "+20", false, Color("f3d98a"))
 	loot = loot.filter(func(l): return not l.has("dead"))
 	fx.loot = loot
+	if tipsy > 0.0:      # too much ale: the world sways
+		tipsy = maxf(0.0, tipsy - dt)
+		var tc: Camera2D = player.get_node("Cam")
+		tc.ignore_rotation = tipsy <= 0.0
+		tc.rotation = sin(Time.get_ticks_msec() * 0.0011) * 0.05 * minf(1.0, tipsy * 0.2)
 	hud.prompt("", Vector2.ZERO)
 	floor_rect.visible = mine == null and inside == null
 	if zone == "isle" and not Game.flags.get("isle_seen", false):
@@ -3453,7 +3505,11 @@ func _process(dt: float) -> void:
 		for h in _by("house", live_houses):
 			if is_instance_valid(h) and absf(h.global_position.x - player.global_position.x) < 60.0 and player.global_position.distance_to(h.door_pos() + Vector2(0, 6)) < 16.0:
 				near_door = h
-				hud.prompt("Enter your house" if _is_home(h) else "Enter", h.door_pos() + Vector2(0, -22))
+				hud.prompt("Enter your house" if _is_home(h) else ("Enter " + String(h.get_meta("inn").name) if h.has_meta("inn") else "Enter"), h.door_pos() + Vector2(0, -22))
+	var near_tb := ""
+	if inside and inside.has_method("near") and not hud.talking and not player.dead and table == null:
+		near_tb = inside.near(player.global_position)
+		if near_tb != "": hud.prompt(inside.SAY[near_tb][0] + " · " + inside.SAY[near_tb][1] if near_tb != "keeper" else inside.SAY[near_tb][1], inside.prompt_at(near_tb) + Vector2(0, -6))
 	var near_chest := false
 	if inside and not inside.chest_open and player.global_position.distance_to(inside.global_position + inside.chest_pos) < 20.0:
 		near_chest = true
@@ -3617,6 +3673,8 @@ func _process(dt: float) -> void:
 			_talk_royal(royal)
 		elif near_door:
 			_enter_house(near_door)
+		elif near_tb != "":
+			_open_table(near_tb)
 		elif near_chest:
 			_open_chest()
 	if player.dead and hud.died and hud.big_t > 3.2 and (Input.is_action_just_pressed("restart") or Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("confirm") or hud.big_t > 7.0):
@@ -3829,7 +3887,8 @@ func _enter_house(h: Node) -> void:
 	fade_mode = "iris"
 	_fade(func():
 		var home := _is_home(h)
-		var room = preload("res://scripts/home.gd").new() if home else preload("res://scripts/rooms.gd").new()
+		var pub: bool = not home and h.has_meta("inn")
+		var room = preload("res://scripts/home.gd").new() if home else (preload("res://scripts/tavern.gd").new() if pub else preload("res://scripts/rooms.gd").new())
 		room.position = Vector2(-44000, -3000 + houses.find(h) * 0.0)
 		room.build(h, h.get_meta("role", "idler"), h.get_meta("zone", "town"), h.seed_v)
 		ents.add_child(room)
@@ -3863,9 +3922,14 @@ func _enter_house(h: Node) -> void:
 		ents.add_child(v)
 		room.tree_exiting.connect(func(): if is_instance_valid(v): v.queue_free())
 		room.resident = v
+		if pub:
+			v.speed = 0.0
+			v.npc_name = "Innkeeper"
+			hud.zone_banner(String(room.info.name).to_upper(), "Ale, chess and cards")
+			hud.hint("tavern", "THE TAVERN", "Sit down with the Chess Master or the Card Sharp and play for coins. Win against stronger ones for rare pieces and renown.")
 		Music.duck(true)
 		var greet: String = ["Shut the door, quick.", "You're the Kael boy... come in, warm yourself.", "Mind the floor, it's fresh swept.", "Wipe your boots.", "Not many knock these days."][h.seed_v % 5]
-		get_tree().create_timer(0.8).timeout.connect(func(): if is_instance_valid(v): v._greet() if randf() < 0.7 else v.say(greet)))
+		get_tree().create_timer(0.8).timeout.connect(func(): if is_instance_valid(v) and not pub: v._greet() if randf() < 0.7 else v.say(greet)))
 
 func _leave_house() -> void:
 	if inside == null or leaving_house:
@@ -4663,6 +4727,7 @@ func _spawn_live() -> void:
 	for dsp in dungeon_specs:
 		_make_door(dsp)
 		await _breath()
+	_inns()
 	if not elder_spec.is_empty() and villages.has("town") and (elder_spec[1] as Vector2).distance_to(villages.town.c + Vector2(0, 8)) < 48.0:
 		elder_spec[1] = villages.town.c + Vector2(-40, 50)      # by the hearth, not in it
 	if not elder_spec.is_empty():

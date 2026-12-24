@@ -288,7 +288,7 @@ func _hamlet(I: Isle, c: Vector2, n: int, r: RandomNumberGenerator) -> void:
 	var at := [Vector2(-226, -64), Vector2(-70, -138), Vector2(108, -132), Vector2(246, -50), Vector2(-250, 116), Vector2(248, 124)]
 	for i in at.size():
 		var role: String = roles[r.randi() % roles.size()]
-		if W[k].get("hut", false): _p("*stilthut", c + at[i], z)
+		if W[k].get("hut", false) and i > 0: _p("*stilthut", c + at[i], z)
 		else: _p("house", c + at[i], z, {"zone": z, "role": role})
 		var door: Vector2 = c + at[i] + Vector2(0, 14)
 		main.specs.append(["v", VillArt.look(r, role, {}, z), door + Vector2(r.randf_range(-26, 26), r.randf_range(22, 44)), door, ["Orrin", "Tamsin", "Wat", "Elsbeth", "Corin", "Maud", "Perrin", "Ysolt", "Hob"][(i + n * 2) % 9], 24.0, gid])

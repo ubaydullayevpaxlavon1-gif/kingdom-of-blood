@@ -510,7 +510,7 @@ func _draw_world_map(pl: Node2D) -> void:
 		var nm: String = main.ZTITLE[z]
 		_txt(nm, Vector2(c.x - _w(nm) / 2.0, c.y - 5), Color(0.95, 0.88, 0.7, 0.9))
 	# discovered places: towns, hamlets, shrines, mines
-	var kc := {"town": Color("f0d890"), "hamlet": Color("c8b08a"), "shrine": Color("8ac8ff"), "mine": Color("a89080"), "village": Color("e9dcbd"), "lair": Color("c0202a"), "dungeon": Color("c88aff"), "city": Color("6af0d0"), "rift": Color("b070ff"), "home": Color("ffb060"), "mission": Color("ff4a2a"), "arena": Color("ffb040"), "race": Color("f0d070")}
+	var kc := {"town": Color("f0d890"), "tavern": Color("ff9a3c"), "hamlet": Color("c8b08a"), "shrine": Color("8ac8ff"), "mine": Color("a89080"), "village": Color("e9dcbd"), "lair": Color("c0202a"), "dungeon": Color("c88aff"), "city": Color("6af0d0"), "rift": Color("b070ff"), "home": Color("ffb060"), "mission": Color("ff4a2a"), "arena": Color("ffb040"), "race": Color("f0d070")}
 	var nd := 0
 	for p in main.pois:
 		var key: String = "%s@%d,%d" % [p[1], int(p[0].x), int(p[0].y)]
@@ -655,7 +655,7 @@ func _draw_mini() -> void:
 		if Game.discovered.has(key):
 			var q: Vector2 = to.call(p[0])
 			if Rect2(Vector2.ZERO, MM.size).has_point(q):
-				var col: Color = {"town": Color("f0d890"), "village": Color("ffffff"), "shrine": Color("8ac8ff"), "lair": Color("ff4040"), "dungeon": Color("c88aff"), "city": Color("6af0d0"), "port": Color("9fd8ff"), "gate": Color("9fd8ff")}.get(p[2], Color("c8b08a"))
+				var col: Color = {"town": Color("f0d890"), "tavern": Color("ff9a3c"), "village": Color("ffffff"), "shrine": Color("8ac8ff"), "lair": Color("ff4040"), "dungeon": Color("c88aff"), "city": Color("6af0d0"), "port": Color("9fd8ff"), "gate": Color("9fd8ff")}.get(p[2], Color("c8b08a"))
 				mini.draw_rect(Rect2(q - Vector2(1, 1), Vector2(2, 2)), col)
 	for id in main.fires:
 		if Game.lit.has(id):

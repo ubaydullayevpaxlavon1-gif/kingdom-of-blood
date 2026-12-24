@@ -286,7 +286,7 @@ func _draw() -> void:
 			if R.has_point(c):
 				var nm: String = main.ZTITLE[z]
 				_txt(nm, Vector2(c.x - _w(nm) / 2.0, c.y - 6), Color(0.95, 0.88, 0.7, 0.9))
-	var kc := {"town": Color("f0d890"), "hamlet": Color("c8b08a"), "shrine": Color("8ac8ff"), "mine": Color("a89080"), "village": Color("ffffff"), "lair": Color("ff4040"), "dungeon": Color("c88aff"), "city": Color("6af0d0"), "mission": Color("ff4a2a"), "arena": Color("ffb040"), "race": Color("f0d070"), "port": Color("bfe6ff"), "gate": Color("8fc8e8")}
+	var kc := {"town": Color("f0d890"), "tavern": Color("ff9a3c"), "hamlet": Color("c8b08a"), "shrine": Color("8ac8ff"), "mine": Color("a89080"), "village": Color("ffffff"), "lair": Color("ff4040"), "dungeon": Color("c88aff"), "city": Color("6af0d0"), "mission": Color("ff4a2a"), "arena": Color("ffb040"), "race": Color("f0d070"), "port": Color("bfe6ff"), "gate": Color("8fc8e8")}
 	for p in main.pois:
 		var key: String = "%s@%d,%d" % [p[1], int(p[0].x), int(p[0].y)]
 		if not Game.discovered.has(key):

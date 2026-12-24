@@ -550,6 +550,11 @@ func _windows() -> Array:
 ## Who works here hangs a sign by the door.
 func _trade_sign() -> void:
 	var tr := ""
+	if has_meta("inn") and not has_meta("tavern"):
+		var ts = preload("res://scripts/tavern_sign.gd").new()
+		ts.position = Vector2(door_x, 4)
+		add_child(ts)
+		return
 	if not has_meta("tavern"):     # (the tavern has its own big sign)
 		tr = {"smith": "smith", "merchant": "merchant", "hunter": "hunter", "woodcut": "woodcut", "fisher": "fisher", "miner": "miner"}.get(String(get_meta("role", "")), "")
 	if tr == "" or door_x == 0 and w == 0:
