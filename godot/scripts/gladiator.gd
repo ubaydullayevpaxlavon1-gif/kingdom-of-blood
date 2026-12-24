@@ -740,29 +740,29 @@ func _draw() -> void:
 				var pts := PackedVector2Array([Vector2.ZERO])
 				for i in 13:
 					pts.append(Vector2.from_angle(da - h + h * 2.0 * i / 12.0) * r * (0.35 + 0.65 * k))
-				Px.poly(self, pts, c)
+				Puppet.poly(self, pts, c)
 				draw_arc(Vector2.ZERO, r, da - h, da + h, 14, e, 1.0)
 			"line":
 				var n := Vector2.from_angle(da).orthogonal() * 7.0
 				var f := Vector2.from_angle(da) * r
-				Px.poly(self, PackedVector2Array([n, n + f * k, -n + f * k, -n]), c)
+				Puppet.poly(self, PackedVector2Array([n, n + f * k, -n + f * k, -n]), c)
 				draw_line(n, n + f, e, 1.0)
 				draw_line(-n, -n + f, e, 1.0)
 			"circle":
-				Px.disc(self, Vector2.ZERO, r * k, c)
+				Puppet.disc(self, Vector2.ZERO, r * k, c)
 				draw_arc(Vector2.ZERO, r, 0, TAU, 30, e, 1.0)
 		draw_set_transform(Vector2.ZERO)
 	if seg.get("leap", false):
 		# where he is coming down
 		var lk := clampf(seg_t / seg_len, 0.0, 1.0)
 		draw_set_transform(to_local(leap_to), 0.0, Vector2(1, 0.8))
-		Px.disc(self, Vector2.ZERO, 36.0 * lk, Color(1.0, 0.22, 0.14, 0.14 + 0.2 * lk))
+		Puppet.disc(self, Vector2.ZERO, 36.0 * lk, Color(1.0, 0.22, 0.14, 0.14 + 0.2 * lk))
 		draw_arc(Vector2.ZERO, 36.0, 0, TAU, 30, Color(1.0, 0.4, 0.28, 0.4 + 0.5 * lk), 1.0)
 		draw_set_transform(Vector2.ZERO)
 	# ---- shadow
 	if gone_t <= 0.05:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.36))
-		Px.disc(self, Vector2.ZERO, 12.0 - minf(5.0, z * 0.12), Color(0, 0, 0, 0.42))
+		Puppet.disc(self, Vector2.ZERO, 12.0 - minf(5.0, z * 0.12), Color(0, 0, 0, 0.42))
 		draw_set_transform(Vector2.ZERO)
 	for g in ghosts:
 		_body(g.pose, g.d, to_local(g.p) + Vector2(0, -g.z), Color(col.r, col.g, col.b, 0.32 * g.l))
@@ -799,7 +799,7 @@ func _draw() -> void:
 		for i in 5:
 			var fk := fmod(t * 1.6 + i * 0.2, 1.0)
 			var fx := sin(i * 2.4 + t * 2.0) * 9.0
-			Px.disc(self, Vector2(fx, -6.0 - fk * 36.0), 4.0 * (1.0 - fk), Color(col.r, col.g * 0.7, col.b * 0.6, 0.22 * (1.0 - fk)))
+			Puppet.disc(self, Vector2(fx, -6.0 - fk * 36.0), 4.0 * (1.0 - fk), Color(col.r, col.g * 0.7, col.b * 0.6, 0.22 * (1.0 - fk)))
 		draw_set_transform(Vector2.ZERO)
 	var back: bool = (b[1] as Vector2).y < (b[0] as Vector2).y - 6.0 or _row(dirv) == 2
 	if back:
@@ -846,4 +846,4 @@ class Wave extends Node2D:
 			draw_arc(Vector2(-14.0 - i * 3.0, 0), 20.0, -0.85, 0.85, 14, Color(col.r, col.g, col.b, (0.95 - i * 0.3) * a), 3.0 - i)
 		draw_arc(Vector2(-13, 0), 20.0, -0.75, 0.75, 14, Color(1, 1, 1, 0.8 * a), 1.0)
 		draw_set_transform(Vector2(0, 2), 0.0, Vector2(1, 0.4))
-		Px.disc(self, Vector2.ZERO, 9.0, Color(0, 0, 0, 0.25 * a))
+		Puppet.disc(self, Vector2.ZERO, 9.0, Color(0, 0, 0, 0.25 * a))

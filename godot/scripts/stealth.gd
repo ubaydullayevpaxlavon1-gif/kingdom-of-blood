@@ -280,7 +280,7 @@ func _mark(e: Node2D, txt: String, fin: bool) -> void:
 	var f: Font = Game.font_s
 	var w: float = f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 18.0
 	draw_rect(Rect2(p + Vector2(-w / 2.0, -4), Vector2(w, 13)), Color(0.03, 0.02, 0.02, 0.9))
-	Px.box(self, Rect2(p + Vector2(-w / 2.0, -4), Vector2(w, 13)), Color(c, 0.75))
+	Puppet.box(self, Rect2(p + Vector2(-w / 2.0, -4), Vector2(w, 13)), Color(c, 0.75))
 	draw_rect(Rect2(p + Vector2(-w / 2.0 + 2, -2), Vector2(9, 9)), c)
 	draw_string(f, p + Vector2(-w / 2.0 + 4, 5), "F", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.08, 0.03, 0.03))
 	draw_string(f, p + Vector2(-w / 2.0 + 14, 5), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("f3e6c0"))
@@ -301,7 +301,7 @@ func draw_hud(h: Node) -> void:
 	var p := Vector2(152, 28)
 	var g: float = clampf(Game.exec_g / 100.0, 0.0, 1.0)
 	var full := g >= 1.0
-	Px.disc(h.bars, p, 9.0, Color(0.04, 0.02, 0.03, 0.9))
+	Puppet.disc(h.bars, p, 9.0, Color(0.04, 0.02, 0.03, 0.9))
 	h.bars.draw_arc(p, 8.5, 0, TAU, 28, Color("6a5030"), 1.0)
 	if g > 0.0: h.bars.draw_arc(p, 8.5, -PI / 2.0, -PI / 2.0 + TAU * g, 28, Color("ff3a22") if not full else Color(1.0, 0.6 + 0.3 * sin(t * 8.0), 0.3), 2.0)
 	var sc := Color("5a4a48").lerp(Color("d8d0c0"), g * 0.6)

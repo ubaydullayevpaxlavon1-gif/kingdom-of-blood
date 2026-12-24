@@ -309,7 +309,7 @@ func _draw_wake() -> void:
 		var bow: Vector2 = p.p + f * len_ * 0.40
 		# the smooth green road she leaves, then churned foam on it
 		var w := beam_ * (0.30 + 0.20 * age)
-		Px.disc(wake, stern, w * 0.62, Color(glass, 0.085 * a * k))
+		Puppet.disc(wake, stern, w * 0.62, Color(glass, 0.085 * a * k))
 		for i in 3:
 			var j := fposmod(p.r * 7.3 + i * 0.37, 1.0) - 0.5
 			var z := 6.0 - 3.5 * age

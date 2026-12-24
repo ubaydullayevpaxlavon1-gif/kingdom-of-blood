@@ -230,7 +230,7 @@ func _frame() -> int:
 
 func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.28))
-	Px.disc(self, Vector2(0, 0), 20.0, Color(0, 0, 0, 0.32))
+	Puppet.disc(self, Vector2(0, 0), 20.0, Color(0, 0, 0, 0.32))
 	draw_set_transform(Vector2.ZERO)
 	draw_horse(self, anim, _frame(), fs, Vector2.ZERO, Color(1, 1, 1), view)
 	if arrive_fx > 0.0:

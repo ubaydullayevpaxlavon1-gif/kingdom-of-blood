@@ -281,8 +281,8 @@ func _w(s: String, f: Font = null, sz := 8) -> float:
 
 func _panel(r: Rect2, a := 0.82) -> void:
 	bars.draw_rect(r, Color(0.04, 0.03, 0.05, a))
-	Px.box(bars, r, Color(0.42, 0.33, 0.2, a))
-	Px.box(bars, r.grow(-2), Color(0.2, 0.14, 0.1, a * 0.6))
+	Puppet.box(bars, r, Color(0.42, 0.33, 0.2, a))
+	Puppet.box(bars, r.grow(-2), Color(0.2, 0.14, 0.1, a * 0.6))
 
 func _bar(x: float, y: float, w: float, h: float, k: float, c: Color, ghost := -1.0, segs := 0) -> void:
 	bars.draw_rect(Rect2(x - 1, y - 1, w + 2, h + 2), Color(0, 0, 0, 0.85))
@@ -338,8 +338,8 @@ func _draw_hud() -> void:
 					var dn := d.normalized()
 					var ap := sp + dn * 34.0
 					var pul := 0.6 + 0.4 * sin(t * 5.0)
-					Px.poly(bars, PackedVector2Array([ap + dn * 6.0, ap + dn.orthogonal() * 4.0, ap - dn.orthogonal() * 4.0]), Color(1.0, 0.82, 0.35, pul))
-					Px.poly(bars, PackedVector2Array([ap + dn * 4.0, ap + dn.orthogonal() * 2.0, ap - dn.orthogonal() * 2.0]), Color(1.0, 0.95, 0.7, pul))
+					Puppet.poly(bars, PackedVector2Array([ap + dn * 6.0, ap + dn.orthogonal() * 4.0, ap - dn.orthogonal() * 4.0]), Color(1.0, 0.82, 0.35, pul))
+					Puppet.poly(bars, PackedVector2Array([ap + dn * 4.0, ap + dn.orthogonal() * 2.0, ap - dn.orthogonal() * 2.0]), Color(1.0, 0.95, 0.7, pul))
 					_txt("%dm" % int(d.length() / 8.0), ap + dn * 10.0 + Vector2(-6, 3), Color(1.0, 0.9, 0.6, pul))
 	if ui_on and main and main.guide: main.guide.draw_hud(self)
 	if ui_on:
@@ -386,7 +386,7 @@ func _draw_hud() -> void:
 		_panel(r2, 0.94)
 		var pr := Rect2(62, 194, 64, 64)
 		bars.draw_rect(pr, Color("1a0c0e"))
-		Px.box(bars, pr, Color("6a4a2a"))
+		Puppet.box(bars, pr, Color("6a4a2a"))
 		_txt(L[0], Vector2(134, 204), Color("e6c14a"), Game.font_h, 14)
 		var full: String = L[1]
 		var shown := full.substr(0, int(dlg_chars))
@@ -417,8 +417,8 @@ func _draw_hud() -> void:
 		var hh := 26 + ll.size() * 10
 		var r := Rect2(240 - 122, 54, 244, hh)
 		bars.draw_rect(r, Color(0.04, 0.03, 0.05, 0.8 * la))
-		Px.box(bars, r, Color(0.55, 0.42, 0.22, la))
-		Px.box(bars, Rect2(r.position.x + 3, r.position.y + 3, r.size.x - 6, r.size.y - 6), Color(0.3, 0.2, 0.1, la * 0.8))
+		Puppet.box(bars, r, Color(0.55, 0.42, 0.22, la))
+		Puppet.box(bars, Rect2(r.position.x + 3, r.position.y + 3, r.size.x - 6, r.size.y - 6), Color(0.3, 0.2, 0.1, la * 0.8))
 		_txt(lore_title, Vector2(240 - _w(lore_title, Game.font_h, 14) / 2.0, 72), Color(0.9, 0.75, 0.42, la), Game.font_h, 14)
 		for i in ll.size():
 			_txt(ll[i], Vector2(240 - _w(ll[i]) / 2.0, 88 + i * 10), Color(0.82, 0.76, 0.64, la))
@@ -469,7 +469,7 @@ func _draw_portrait() -> void:
 	var L: Array = dlg_lines[dlg_i]
 	var k: String = L[2]
 	pdraw.draw_rect(Rect2(0, 0, 62, 62), Color(0.16, 0.06, 0.07))
-	Px.disc(pdraw, Vector2(31, 40), 30, Color(0.24, 0.08, 0.09))
+	Puppet.disc(pdraw, Vector2(31, 40), 30, Color(0.24, 0.08, 0.09))
 	if k == "hero":
 		HeroArt.draw(pdraw, Vector2(31, 52), 4.0, {"face": Vector2(0.2, 1).normalized(), "t": t})
 		pdraw.draw_set_transform(Vector2.ZERO)
@@ -478,9 +478,9 @@ func _draw_portrait() -> void:
 		pdraw.draw_set_transform(Vector2.ZERO)
 	elif k == "crow":
 		# Mora, close up: black feathers, a red eye
-		Px.poly(pdraw, PackedVector2Array([Vector2(8, 52), Vector2(30, 22), Vector2(46, 18), Vector2(52, 30), Vector2(44, 46), Vector2(30, 60), Vector2(10, 62)]), Color("0e0a10"))
-		Px.poly(pdraw, PackedVector2Array([Vector2(46, 22), Vector2(62, 28), Vector2(48, 32)]), Color("3a3238"))
-		Px.poly(pdraw, PackedVector2Array([Vector2(14, 50), Vector2(30, 30), Vector2(36, 34), Vector2(24, 56)]), Color("2a2230"))
+		Puppet.poly(pdraw, PackedVector2Array([Vector2(8, 52), Vector2(30, 22), Vector2(46, 18), Vector2(52, 30), Vector2(44, 46), Vector2(30, 60), Vector2(10, 62)]), Color("0e0a10"))
+		Puppet.poly(pdraw, PackedVector2Array([Vector2(46, 22), Vector2(62, 28), Vector2(48, 32)]), Color("3a3238"))
+		Puppet.poly(pdraw, PackedVector2Array([Vector2(14, 50), Vector2(30, 30), Vector2(36, 34), Vector2(24, 56)]), Color("2a2230"))
 		pdraw.draw_rect(Rect2(41, 23, 4, 4), Color(1.0, 0.1, 0.12))
 		pdraw.draw_rect(Rect2(42, 24, 1, 1), Color(1, 0.8, 0.8))
 	elif portraits.has(k):
@@ -493,7 +493,7 @@ func _draw_world_map(pl: Node2D) -> void:
 	bars.draw_rect(Rect2(-Game.PX, -Game.PY, Game.VW, Game.VH), Color(0, 0, 0, 0.75))
 	var r := Rect2(80, 30, 320, 180)
 	bars.draw_rect(r.grow(3), Color("2a2018"))
-	Px.box(bars, r.grow(2), Color("8a6a3a"))
+	Puppet.box(bars, r.grow(2), Color("8a6a3a"))
 	bars.draw_texture_rect(main.minimap, r, false)
 	bars.draw_rect(r, Color(0.1, 0.05, 0.02, 0.15))
 	var sc: float = r.size.x / main.WORLD.x
@@ -514,7 +514,7 @@ func _draw_world_map(pl: Node2D) -> void:
 		var col: Color = kc.get(p[2], Color.WHITE)
 		match p[2]:
 			"town": bars.draw_rect(Rect2(mp - Vector2(1.5, 1.5), Vector2(3, 3)), col)
-			"shrine": Px.disc(bars, mp, 1.5, col)
+			"shrine": Puppet.disc(bars, mp, 1.5, col)
 			"hamlet": bars.draw_rect(Rect2(mp - Vector2(1, 1), Vector2(2, 2)), col)
 			"mine": bars.draw_rect(Rect2(mp - Vector2(1, 0.5), Vector2(2, 1)), col)
 	for id in main.fires:
@@ -525,12 +525,12 @@ func _draw_world_map(pl: Node2D) -> void:
 	for z in main.lairs:
 		var lp: Vector2 = main.lairs[z] * sc + r.position
 		var dead: bool = Game.bosses.get(main.LAIRS[z], false)
-		Px.disc(bars, lp, 3, Color("3a3a3a") if dead else Color("c0202a"))
+		Puppet.disc(bars, lp, 3, Color("3a3a3a") if dead else Color("c0202a"))
 		bars.draw_line(lp - Vector2(2, 2), lp + Vector2(2, 2), Color.BLACK, 1.0)
 		bars.draw_line(lp + Vector2(-2, 2), lp + Vector2(2, -2), Color.BLACK, 1.0)
 	var qt: Vector2 = main.quest_target() * sc + r.position
 	if Game.quest < 7 and fmod(t, 0.8) < 0.5:
-		Px.box(bars, Rect2(qt - Vector2(3, 3), Vector2(6, 6)), Color("e6c14a"))
+		Puppet.box(bars, Rect2(qt - Vector2(3, 3), Vector2(6, 6)), Color("e6c14a"))
 	var pp: Vector2 = main.world_pos() * sc + r.position
 	bars.draw_rect(Rect2(pp - Vector2(2, 2), Vector2(4, 4)), Color.WHITE)
 	bars.draw_rect(Rect2(pp - Vector2(1, 1), Vector2(2, 2)), Color("c8402f"))
@@ -564,7 +564,7 @@ func _draw_card() -> void:
 	var p1 := PackedVector2Array([Vector2(10, 10), Vector2(262, 10), Vector2(222, 260), Vector2(10, 260)])
 	var k1 := clampf(k / 0.25, 0.0, 1.0)
 	if k1 > 0.0:
-		Px.poly(bars, p1, paper)
+		Puppet.poly(bars, p1, paper)
 		var c := Vector2(130, 150)
 		for i in 60:
 			var an := rr.randf() * TAU
@@ -576,13 +576,13 @@ func _draw_card() -> void:
 			var off := (1.0 - ease(k1, 0.3)) * 60.0
 			bars.draw_texture_rect(tx, Rect2(Vector2(128 - sz.x / 2.0 + off, 258 - sz.y), sz), false, Color(1, 1, 1, a))
 		# re-ink the slanted edge over the art
-		Px.poly(bars, PackedVector2Array([Vector2(262, 0), Vector2(480, 0), Vector2(480, 270), Vector2(222, 270), Vector2(222, 260), Vector2(262, 10)]), Color(0, 0, 0, 0.92 * a))
+		Puppet.poly(bars, PackedVector2Array([Vector2(262, 0), Vector2(480, 0), Vector2(480, 270), Vector2(222, 270), Vector2(222, 260), Vector2(262, 10)]), Color(0, 0, 0, 0.92 * a))
 		bars.draw_polyline(PackedVector2Array([Vector2(10, 10), Vector2(262, 10), Vector2(222, 260), Vector2(10, 260), Vector2(10, 10)]), ink, 3.0)
 	# panel 2: the name
 	var k2 := clampf((k - 0.3) / 0.2, 0.0, 1.0)
 	if k2 > 0.0 and card_boss:
 		var p2 := PackedVector2Array([Vector2(270, 10), Vector2(470, 10), Vector2(470, 140), Vector2(252, 140)])
-		Px.poly(bars, p2, Color(0.06, 0.04, 0.05, a))
+		Puppet.poly(bars, p2, Color(0.06, 0.04, 0.05, a))
 		bars.draw_polyline(PackedVector2Array([Vector2(270, 10), Vector2(470, 10), Vector2(470, 140), Vector2(252, 140), Vector2(270, 10)]), paper, 2.0)
 		var nm: String = String(card_boss.title).to_upper()
 		var parts := nm.split(",")
@@ -594,16 +594,16 @@ func _draw_card() -> void:
 	# panel 3: Kael's eyes, halftone
 	var k3 := clampf((k - 0.6) / 0.2, 0.0, 1.0)
 	if k3 > 0.0:
-		Px.poly(bars, PackedVector2Array([Vector2(250, 150), Vector2(470, 150), Vector2(470, 260), Vector2(232, 260)]), paper)
+		Puppet.poly(bars, PackedVector2Array([Vector2(250, 150), Vector2(470, 150), Vector2(470, 260), Vector2(232, 260)]), paper)
 		for yy in range(152, 258, 5):
 			for xx in range(240, 470, 5):
 				var dd := absf(yy - 205.0) / 55.0
-				Px.disc(bars, Vector2(xx + (yy / 5 % 2) * 2.5, yy), 1.6 * dd, Color(0, 0, 0, 0.6 * a))
+				Puppet.disc(bars, Vector2(xx + (yy / 5 % 2) * 2.5, yy), 1.6 * dd, Color(0, 0, 0, 0.6 * a))
 		bars.draw_rect(Rect2(250, 192, 220, 26), Color(0.05, 0.03, 0.04, a))
 		for ex in [310.0, 400.0]:
-			Px.poly(bars, PackedVector2Array([Vector2(ex - 22, 205), Vector2(ex, 197), Vector2(ex + 22, 204), Vector2(ex, 212)]), paper)
-			Px.disc(bars, Vector2(ex + 2, 205), 6.0, Color(0.15, 0.1, 0.08, a))
-			Px.disc(bars, Vector2(ex + 2, 205), 2.5, Color(0, 0, 0, a))
+			Puppet.poly(bars, PackedVector2Array([Vector2(ex - 22, 205), Vector2(ex, 197), Vector2(ex + 22, 204), Vector2(ex, 212)]), paper)
+			Puppet.disc(bars, Vector2(ex + 2, 205), 6.0, Color(0.15, 0.1, 0.08, a))
+			Puppet.disc(bars, Vector2(ex + 2, 205), 2.5, Color(0, 0, 0, a))
 			bars.draw_rect(Rect2(ex, 202, 2, 2), Color(1, 1, 1, a))
 		bars.draw_polyline(PackedVector2Array([Vector2(250, 150), Vector2(470, 150), Vector2(470, 260), Vector2(232, 260), Vector2(250, 150)]), ink, 3.0)
 
@@ -669,7 +669,7 @@ func _draw_mini() -> void:
 		elif i == Game.waypoint:
 			var dir: Vector2 = (q - mcen).normalized()
 			var rp: Vector2 = mcen + dir * (MM.size.x / 2.0 - 5.0)
-			Px.poly(mini, PackedVector2Array([rp + dir * 4.0, rp + dir.rotated(2.3) * 3.0, rp + dir.rotated(-2.3) * 3.0]), preload("res://scripts/world_map.gd").KCOL[int(m[2])])
+			Puppet.poly(mini, PackedVector2Array([rp + dir * 4.0, rp + dir.rotated(2.3) * 3.0, rp + dir.rotated(-2.3) * 3.0]), preload("res://scripts/world_map.gd").KCOL[int(m[2])])
 	if span.x < 2600.0:
 		for e in get_tree().get_nodes_in_group("enemy"):
 			var ep: Vector2 = to.call(e.global_position)
@@ -680,7 +680,7 @@ func _draw_mini() -> void:
 	var pp: Vector2 = to.call(me)
 	var fdir: Vector2 = main.player.face if main.player else Vector2.DOWN
 	var tri := PackedVector2Array([pp + fdir * 4.0, pp + fdir.rotated(2.4) * 3.0, pp + fdir.rotated(-2.4) * 3.0])
-	Px.poly(mini, tri, Color.WHITE if fmod(t, 0.8) < 0.6 else Color("c8402f"))
+	Puppet.poly(mini, tri, Color.WHITE if fmod(t, 0.8) < 0.6 else Color("c8402f"))
 	if span.x > W.x * 0.6:
 		# region dots on the whole-world view
 		for z in main.ZN:
@@ -953,8 +953,8 @@ func _draw_fire() -> void:
 	var r := Rect2(16, 70, 170, 150)
 	bars.draw_rect(Rect2(-Game.PX, -Game.PY, Game.VW, Game.VH), Color(0.05, 0.02, 0.0, 0.25 * a))
 	bars.draw_rect(r, Color(0.03, 0.02, 0.02, 0.9 * a))
-	Px.box(bars, r, Color(0.55, 0.38, 0.18, a))
-	Px.box(bars, r.grow(-3), Color(0.3, 0.18, 0.08, a * 0.8))
+	Puppet.box(bars, r, Color(0.55, 0.38, 0.18, a))
+	Puppet.box(bars, r.grow(-3), Color(0.3, 0.18, 0.08, a * 0.8))
 	_txt(fire.title.to_upper(), Vector2(26, 88), Color(0.95, 0.78, 0.45, a), Game.font_h, 14)
 	bars.draw_line(Vector2(26, 93), Vector2(176, 93), Color(0.55, 0.38, 0.18, a), 1.0)
 	var items := _fire_items()
@@ -1089,8 +1089,8 @@ func _draw_arena_menu() -> void:
 	bars.draw_rect(Rect2(-Game.PX, -Game.PY, Game.VW, Game.VH), Color(0.02, 0.01, 0.02, 0.6 * a))
 	var r := Rect2(50, 26, 380, 214)
 	bars.draw_rect(r, Color(0.045, 0.03, 0.035, 0.96))
-	Px.box(bars, r, Color(0.6, 0.42, 0.2))
-	Px.box(bars, r.grow(-3), Color(0.36, 0.12, 0.1, 0.9))
+	Puppet.box(bars, r, Color(0.6, 0.42, 0.2))
+	Puppet.box(bars, r.grow(-3), Color(0.36, 0.12, 0.1, 0.9))
 	_txt("THE COLISEUM OF BLOOD", Vector2(62, 46), Color(0.96, 0.78, 0.45), Game.font_h, 14)
 	var left: int = main.arena_left()
 	var ls := "BOUTS TODAY  %d / %d" % [left, main.AR_BOUTS]
@@ -1107,7 +1107,7 @@ func _draw_arena_menu() -> void:
 		var on := i == menu_sel
 		var dc: Color = AR_DIFF[i][1]
 		bars.draw_rect(q, Color(0.36, 0.2, 0.1, 0.5) if on else Color(0.09, 0.065, 0.07, 0.9))
-		Px.box(bars, q, dc if on else Color(0.3, 0.22, 0.16))
+		Puppet.box(bars, q, dc if on else Color(0.3, 0.22, 0.16))
 		var fr := int(menu_t * 7.0) % 4 + 2 if on else 0
 		bars.draw_texture_rect_region(ar_faces[i], Rect2(q.position + Vector2(2, 1), Vector2(32, 30)), Rect2((fr if fr != 2 else 4) * 40 + 4, 6, 32, 30))
 		var nm: String = Gl.TIERS[i].name
@@ -1120,7 +1120,7 @@ func _draw_arena_menu() -> void:
 	# ---- the man, large, and the wager
 	var T: Dictionary = Gl.TIERS[menu_sel]
 	bars.draw_rect(Rect2(232, 64, 58, 78), Color(0.1, 0.06, 0.06, 0.9))
-	Px.box(bars, Rect2(232, 64, 58, 78), Color(0.45, 0.3, 0.15))
+	Puppet.box(bars, Rect2(232, 64, 58, 78), Color(0.45, 0.3, 0.15))
 	bars.draw_texture_rect_region(ar_faces[menu_sel], Rect2(234, 66, 54, 74), Rect2((int(menu_t * 1.8) % 2) * 40 + 5, 6, 30, 42))
 	var ln := _wrap(T.sub, 118)
 	for j in ln.size():
@@ -1132,10 +1132,10 @@ func _draw_arena_menu() -> void:
 	var opts: Array = main.arena_stakes(menu_sel)
 	_txt("YOUR STAKE", Vector2(238, 154), Color(0.6, 0.5, 0.4))
 	bars.draw_rect(Rect2(258, 158, 134, 16), Color(0.09, 0.065, 0.07, 0.95))
-	Px.box(bars, Rect2(258, 158, 134, 16), Color(0.45, 0.3, 0.15))
+	Puppet.box(bars, Rect2(258, 158, 134, 16), Color(0.45, 0.3, 0.15))
 	for b in [["less", "<"], ["more", ">"]]:
 		bars.draw_rect(R[b[0]], Color(0.2, 0.12, 0.08))
-		Px.box(bars, R[b[0]], Color(0.6, 0.42, 0.2))
+		Puppet.box(bars, R[b[0]], Color(0.6, 0.42, 0.2))
 		_txt(b[1], R[b[0]].position + Vector2(6, 11), Color("f3e6c0"))
 	if opts.is_empty():
 		_txt("Nothing to wager", Vector2(325 - _w("Nothing to wager") / 2.0, 169), Color("d06a5a"))
@@ -1154,7 +1154,7 @@ func _draw_arena_menu() -> void:
 	var ok: bool = left > 0 and not opts.is_empty()
 	var gp := 0.5 + 0.5 * sin(t * 5.0)
 	bars.draw_rect(R.go, Color(0.42 + 0.14 * gp, 0.08, 0.08) if ok else Color(0.14, 0.12, 0.12))
-	Px.box(bars, R.go, Color("e8b050") if ok else Color(0.35, 0.3, 0.28))
+	Puppet.box(bars, R.go, Color("e8b050") if ok else Color(0.35, 0.3, 0.28))
 	var gt := "FIGHT" if left > 0 else "CLOSED UNTIL DAWN"
 	_txt(gt, Vector2(325 - _w(gt, Game.font_m, 9) / 2.0, 205), Color("fff0d0") if ok else Color("8a7a6a"), Game.font_m, 9)
 	var help := "W/S opponent · A/D stake · E fight · ESC leave" if not TouchUI.active else "Tap an opponent, set your stake, tap FIGHT"
@@ -1235,8 +1235,8 @@ func _draw_menu() -> void:
 	bars.draw_rect(Rect2(-Game.PX, -Game.PY, Game.VW, Game.VH), Color(0.02, 0.01, 0.02, 0.55 * a))
 	var r := Rect2(60, 40, 360, 190)
 	bars.draw_rect(r, Color(0.04, 0.03, 0.03, 0.94))
-	Px.box(bars, r, Color(0.55, 0.38, 0.18))
-	Px.box(bars, r.grow(-3), Color(0.3, 0.18, 0.08, 0.8))
+	Puppet.box(bars, r, Color(0.55, 0.38, 0.18))
+	Puppet.box(bars, r.grow(-3), Color(0.3, 0.18, 0.08, 0.8))
 	var title := "EQUIPMENT" if menu == "inv" else "WANDERING MERCHANT"
 	_txt(title, Vector2(72, 58), Color(0.95, 0.78, 0.45), Game.font_h, 14)
 	_txt("SOULS  %d" % Game.gold, Vector2(408 - _w("SOULS  %d" % Game.gold), 58), Color("d8eef8"))
@@ -1271,7 +1271,7 @@ func _draw_menu() -> void:
 		if k in Game.WEAPONS and (owned or menu == "shop"):
 			WeaponArt.icon(bars, k, Vector2(72, y - 14))
 		elif k == "shard":
-			Px.disc(bars, Vector2(82, y - 4), 5, Color("e8a030"))
+			Puppet.disc(bars, Vector2(82, y - 4), 5, Color("e8a030"))
 		elif Game.ITEMS.has(k):
 			ItemArt.draw(bars, k, Vector2(73, y - 13), 16.0)
 		_txt(lab, Vector2(96, y), c, Game.font_m, 9)
@@ -1344,7 +1344,7 @@ func _draw_waypoint() -> void:
 		var dir := (sp - c).normalized()
 		var k := minf(absf(210.0 / dir.x) if dir.x != 0.0 else 1e9, absf(105.0 / dir.y) if dir.y != 0.0 else 1e9)
 		var ep := c + dir * k
-		Px.poly(bars, PackedVector2Array([ep + dir * 6.0, ep + dir.rotated(2.4) * 5.0, ep + dir.rotated(-2.4) * 5.0]), col)
+		Puppet.poly(bars, PackedVector2Array([ep + dir * 6.0, ep + dir.rotated(2.4) * 5.0, ep + dir.rotated(-2.4) * 5.0]), col)
 		_txt(ds, ep - dir * 12.0 - Vector2(_w(ds) / 2.0, -3), Color.WHITE)
 
 func _draw_crosshair() -> void:
@@ -1391,9 +1391,9 @@ func log_add(s: String) -> void:
 func _orn(r: Rect2, a := 1.0, fill := INK) -> void:
 	r = Rect2(r.position.round(), r.size.round())
 	bars.draw_rect(r, Color(fill.r, fill.g, fill.b, fill.a * a))
-	Px.box(bars, r.grow(1), Color(0, 0, 0, 0.85 * a))
-	Px.box(bars, r, Color(GOLD_D.r, GOLD_D.g, GOLD_D.b, a))
-	Px.box(bars, r.grow(-2), Color(0.25, 0.17, 0.1, 0.7 * a))
+	Puppet.box(bars, r.grow(1), Color(0, 0, 0, 0.85 * a))
+	Puppet.box(bars, r, Color(GOLD_D.r, GOLD_D.g, GOLD_D.b, a))
+	Puppet.box(bars, r.grow(-2), Color(0.25, 0.17, 0.1, 0.7 * a))
 	var g := Color(GOLD.r, GOLD.g, GOLD.b, a)
 	for c in [r.position, Vector2(r.end.x - 1, r.position.y), Vector2(r.position.x, r.end.y - 1), r.end - Vector2.ONE]:
 		var sx := 1.0 if c.x <= r.get_center().x else -1.0
@@ -1407,7 +1407,7 @@ func _orn(r: Rect2, a := 1.0, fill := INK) -> void:
 		bars.draw_rect(Rect2(c + Vector2(sx * 3, sy * 3), Vector2(1, 1)), Color(GOLD_D.r, GOLD_D.g, GOLD_D.b, a))
 
 func _diamond_at(c: Vector2, rr: float, col: Color) -> void:
-	Px.poly(bars, PackedVector2Array([c + Vector2(0, -rr), c + Vector2(rr, 0), c + Vector2(0, rr), c + Vector2(-rr, 0)]), col)
+	Puppet.poly(bars, PackedVector2Array([c + Vector2(0, -rr), c + Vector2(rr, 0), c + Vector2(0, rr), c + Vector2(-rr, 0)]), col)
 
 func _ctxt(s: String, cx: float, y: float, c: Color, f: Font = null, sz := 8) -> void:
 	_txt(s, Vector2(roundf(cx - _w(s, f, sz) / 2.0), y), c, f, sz)
@@ -1415,7 +1415,7 @@ func _ctxt(s: String, cx: float, y: float, c: Color, f: Font = null, sz := 8) ->
 ## a long bar with a bevel, a darker trough, a ghost of recent damage and the value written on it
 func _fancy_bar(r: Rect2, k: float, c: Color, ghost := -1.0, label := "") -> void:
 	bars.draw_rect(r.grow(1), Color(0, 0, 0, 0.9))
-	Px.box(bars, r.grow(2), Color(GOLD_D.r, GOLD_D.g, GOLD_D.b, 0.9))
+	Puppet.box(bars, r.grow(2), Color(GOLD_D.r, GOLD_D.g, GOLD_D.b, 0.9))
 	bars.draw_rect(r, c.darkened(0.82))
 	if ghost > k:
 		bars.draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(ghost, 0.0, 1.0), r.size.y)), Color(0.95, 0.85, 0.7, 0.85))
@@ -1428,7 +1428,7 @@ func _fancy_bar(r: Rect2, k: float, c: Color, ghost := -1.0, label := "") -> voi
 		bars.draw_rect(Rect2(r.position + Vector2(w - 1, 0), Vector2(1, r.size.y)), c.lightened(0.3))
 	# a pointed cap on the right end, like a blade
 	var e := r.end.x + 1
-	Px.poly(bars, PackedVector2Array([Vector2(e, r.position.y - 1), Vector2(e + 3, r.get_center().y), Vector2(e, r.end.y + 1)]), Color(GOLD_D.r, GOLD_D.g, GOLD_D.b, 0.95))
+	Puppet.poly(bars, PackedVector2Array([Vector2(e, r.position.y - 1), Vector2(e + 3, r.get_center().y), Vector2(e, r.end.y + 1)]), Color(GOLD_D.r, GOLD_D.g, GOLD_D.b, 0.95))
 	if label != "":
 		_ctxt(label, r.get_center().x, r.end.y - 1, CREAM)
 
@@ -1464,8 +1464,8 @@ func _draw_status() -> void:
 	bars.draw_rect(Rect2(lv.position.x + 2, lv.end.y - 2, (lv.size.x - 4) * lvk, 1), Color(0.95, 0.8, 0.35) if lvk < 1.0 else Color(0.6 + 0.4 * sin(t * 5.0), 0.95, 1.0))
 	_ctxt("Lv. %d" % Game.lv, lv.get_center().x, lv.end.y - 3, CREAM)
 	# souls
-	Px.disc(bars, Vector2(87, 10), 3, Color(0.35, 0.75, 1.0, 0.45))
-	Px.disc(bars, Vector2(87, 10), 2, Color(0.85, 0.97, 1.0))
+	Puppet.disc(bars, Vector2(87, 10), 3, Color(0.35, 0.75, 1.0, 0.45))
+	Puppet.disc(bars, Vector2(87, 10), 2, Color(0.85, 0.97, 1.0))
 	_txt(str(Game.gold), Vector2(92, 13), Color("d8eef8"))
 	# health
 	var hc := Color("b81c26") if hk > 0.3 else Color(0.85 + 0.15 * sin(t * 10.0), 0.1, 0.12)
@@ -1498,7 +1498,7 @@ func _draw_quest() -> void:
 	_orn(r, 0.92)
 	if main and main.guide and main.guide.flash > 0.0:
 		var fl: float = minf(1.0, main.guide.flash) * (0.55 + 0.45 * sin(t * 7.0))
-		Px.box(bars, r.grow(2), Color(1.0, 0.8, 0.35, fl * 0.8))
+		Puppet.box(bars, r.grow(2), Color(1.0, 0.8, 0.35, fl * 0.8))
 		bars.draw_rect(r, Color(1.0, 0.75, 0.3, fl * 0.14))
 	_diamond_at(Vector2(11, 55), 3.5, GOLD)
 	_diamond_at(Vector2(11, 55), 1.5, Color(0.1, 0.06, 0.03))
@@ -1526,7 +1526,7 @@ func _draw_minimap_frame() -> void:
 	for d in [["N", -PI / 2.0], ["E", 0.0], ["S", PI / 2.0], ["W", PI]]:
 		var c2 := (mc + Vector2.from_angle(d[1]) * (mr + 4.0)).round()
 		bars.draw_rect(Rect2(c2 - Vector2(4, 4), Vector2(9, 9)), Color(0.05, 0.035, 0.04))
-		Px.box(bars, Rect2(c2 - Vector2(4, 4), Vector2(9, 9)), GOLD)
+		Puppet.box(bars, Rect2(c2 - Vector2(4, 4), Vector2(9, 9)), GOLD)
 		_ctxt(d[0], c2.x + 0.5, c2.y + 3, Color("f0d890"))
 	# location plate
 	if main:
@@ -1542,15 +1542,15 @@ func _draw_minimap_frame() -> void:
 
 func _slot_frame(r: Rect2, hot := false) -> void:
 	bars.draw_rect(r, Color(0.07, 0.04, 0.05, 0.95))
-	Px.box(bars, r, Color("8a1c22") if hot else GOLD_D)
-	Px.box(bars, r.grow(-1), Color(0.18, 0.1, 0.08, 0.9))
+	Puppet.box(bars, r, Color("8a1c22") if hot else GOLD_D)
+	Puppet.box(bars, r.grow(-1), Color(0.18, 0.1, 0.08, 0.9))
 	bars.draw_rect(Rect2(r.position + Vector2(2, 2), Vector2(r.size.x - 4, 1)), Color(1, 1, 1, 0.06))
 
 func _key_tab(s: String, cx: float, y: float) -> void:
 	var w := maxf(9.0, _w(s) + 4.0)
 	var r := Rect2(roundf(cx - w / 2.0), y, w, 8)
 	bars.draw_rect(r, Color(0.06, 0.04, 0.04, 1.0))
-	Px.box(bars, r, GOLD_D)
+	Puppet.box(bars, r, GOLD_D)
 	_ctxt(s, cx, y + 7, Color("f0d890"))
 
 var hb_tex := {}
@@ -1630,7 +1630,7 @@ func _keycap(s: String, cx: float, y: float, hot := false) -> void:
 	bars.draw_rect(r, Color(0.03, 0.02, 0.02, 1.0))
 	bars.draw_rect(r.grow(-1), Color(0.16, 0.11, 0.09, 1.0))
 	bars.draw_rect(Rect2(r.position.x + 1, r.position.y + 1, r.size.x - 2, 1), Color(1, 0.9, 0.7, 0.12))
-	Px.box(bars, r, Color("8a1c22") if hot else GOLD)
+	Puppet.box(bars, r, Color("8a1c22") if hot else GOLD)
 	_ctxt(s, cx, y + 8, Color("ffd890") if not hot else Color("ffb090"))
 
 func _draw_log() -> void:
@@ -1709,7 +1709,7 @@ func _menu_icon(id: String, p: Vector2, col: Color) -> void:
 			for j in 2:
 				bars.draw_rect(Rect2(p + Vector2(2, 3 + j * 2), Vector2(5, 1)), Color("6a5030"))
 		"map":
-			Px.poly(bars, PackedVector2Array([p + Vector2(0, 1), p + Vector2(3, 0), p + Vector2(6, 1), p + Vector2(9, 0), p + Vector2(9, 8), p + Vector2(6, 9), p + Vector2(3, 8), p + Vector2(0, 9)]), Color("cdb78a"))
+			Puppet.poly(bars, PackedVector2Array([p + Vector2(0, 1), p + Vector2(3, 0), p + Vector2(6, 1), p + Vector2(9, 0), p + Vector2(9, 8), p + Vector2(6, 9), p + Vector2(3, 8), p + Vector2(0, 9)]), Color("cdb78a"))
 			bars.draw_line(p + Vector2(3, 0), p + Vector2(3, 8), Color("8a7450"), 1.0)
 			bars.draw_line(p + Vector2(6, 1), p + Vector2(6, 9), Color("8a7450"), 1.0)
 			bars.draw_rect(Rect2(p + Vector2(4, 4), Vector2(1, 1)), Color("c8402f"))
@@ -1723,8 +1723,8 @@ func _menu_icon(id: String, p: Vector2, col: Color) -> void:
 			for j in 8:
 				var a2 := j * TAU / 8.0
 				bars.draw_rect(Rect2((c2 + Vector2.from_angle(a2) * 4.0).floor(), Vector2.ONE), col)
-			Px.disc(bars, c2, 3.0, col)
-			Px.disc(bars, c2, 1.2, Color(0.05, 0.04, 0.04))
+			Puppet.disc(bars, c2, 3.0, col)
+			Puppet.disc(bars, c2, 1.2, Color(0.05, 0.04, 0.04))
 		"exit":
 			bars.draw_rect(Rect2(p + Vector2(0, 0), Vector2(6, 9)), d)
 			bars.draw_rect(Rect2(p + Vector2(1, 1), Vector2(4, 8)), Color("3a2414"))
@@ -1743,11 +1743,11 @@ func _draw_side_menu() -> void:
 		if on:
 			bars.draw_rect(r.grow(1), Color(0.55, 0.06, 0.08, 0.95))
 			bars.draw_rect(r, Color(0.32, 0.04, 0.06, 0.95))
-			Px.box(bars, r.grow(1), Color("e0504a"))
-			Px.poly(bars, PackedVector2Array([Vector2(r.position.x - 5, r.get_center().y), Vector2(r.position.x - 1, r.position.y), Vector2(r.position.x - 1, r.end.y)]), Color("c8302a"))
+			Puppet.box(bars, r.grow(1), Color("e0504a"))
+			Puppet.poly(bars, PackedVector2Array([Vector2(r.position.x - 5, r.get_center().y), Vector2(r.position.x - 1, r.position.y), Vector2(r.position.x - 1, r.end.y)]), Color("c8302a"))
 		else:
 			bars.draw_rect(r, Color(0.05, 0.035, 0.04, 0.82))
-			Px.box(bars, r, GOLD_D)
+			Puppet.box(bars, r, GOLD_D)
 		var ic := Color("e8d4a8") if on else Color("b8a47c")
 		_menu_icon(it[1], r.position + Vector2(3, 2), ic)
 		_txt(it[0], Vector2(r.position.x + 16, r.end.y - 3), Color(1, 0.95, 0.85) if on else CREAM)
@@ -1784,7 +1784,7 @@ func _draw_info() -> void:
 		"char":
 			if kael_face:
 				bars.draw_texture_rect(kael_face, Rect2(124, 74, 32, 34), false)
-				Px.box(bars, Rect2(123, 73, 34, 36), GOLD_D)
+				Puppet.box(bars, Rect2(123, 73, 34, 36), GOLD_D)
 			rows = [["Kael of Valdoria", ""], ["Soul level", str(Game.lv)], ["Vigor", str(Game.vig)], ["Endurance", str(Game.endu)], ["Strength", str(Game.strn)],
 				["Health", "%d / %d" % [int(Game.hp), int(Game.mhp)]], ["Stamina", "%d / %d" % [int(Game.st), int(Game.mst)]], ["Souls", str(Game.gold)],
 				["Weapon", str(Game.weapon).capitalize()], ["Curse", "%d%%" % int(Game.curse)], ["Deaths", str(Game.deaths)]]

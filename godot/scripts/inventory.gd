@@ -214,8 +214,8 @@ func _wrap(s: String, w: float) -> Array:
 
 func _frame(r: Rect2, a := 1.0, fill := Color(0.05, 0.035, 0.035, 0.94)) -> void:
 	draw_rect(r, Color(fill.r, fill.g, fill.b, fill.a * a))
-	Px.box(self, r, Color(0.5, 0.36, 0.18, a))
-	Px.box(self, r.grow(-2), Color(0.25, 0.15, 0.07, a * 0.8))
+	Puppet.box(self, r, Color(0.5, 0.36, 0.18, a))
+	Puppet.box(self, r.grow(-2), Color(0.25, 0.15, 0.07, a * 0.8))
 	for c in [r.position, Vector2(r.end.x - 3, r.position.y), Vector2(r.position.x, r.end.y - 3), r.end - Vector2(3, 3)]:
 		draw_rect(Rect2(c, Vector2(3, 3)), Color(0.85, 0.65, 0.3, a))
 
@@ -240,10 +240,10 @@ func _slot(r: Rect2, id: String, on: bool, rar := 0, label := "") -> void:
 	if id != "":
 		draw_rect(r.grow(-1), Color(rc.r, rc.g, rc.b, 0.08))
 		draw_rect(Rect2(r.position.x + 1, r.end.y - 3, r.size.x - 2, 2), Color(rc.r, rc.g, rc.b, 0.5))
-	Px.box(self, r, Color(0.32, 0.24, 0.16) if not on else Color(1.0, 0.85, 0.45))
+	Puppet.box(self, r, Color(0.32, 0.24, 0.16) if not on else Color(1.0, 0.85, 0.45))
 	if on:
 		var g := 0.5 + 0.5 * sin(t * 6.0)
-		Px.box(self, r.grow(1), Color(1.0, 0.75, 0.3, 0.35 + 0.3 * g))
+		Puppet.box(self, r.grow(1), Color(1.0, 0.75, 0.3, 0.35 + 0.3 * g))
 	if id != "":
 		_icon(id, r.position + Vector2(r.size.x / 2.0 - 8, r.size.y / 2.0 - 9), 16.0)
 	elif label != "":
@@ -282,7 +282,7 @@ func _draw() -> void:
 		var ma := minf(1.0, msg_t * 2.0)
 		var mw := _w(msg) + 16
 		draw_rect(Rect2(240 - mw / 2.0, 232, mw, 14), Color(0.05, 0.03, 0.02, 0.9 * ma))
-		Px.box(self, Rect2(240 - mw / 2.0, 232, mw, 14), Color(0.7, 0.5, 0.25, ma))
+		Puppet.box(self, Rect2(240 - mw / 2.0, 232, mw, 14), Color(0.7, 0.5, 0.25, ma))
 		_txt(msg, Vector2(240 - _w(msg) / 2.0, 242), Color(0.95, 0.88, 0.7, ma))
 
 func _draw_doll() -> void:
@@ -290,7 +290,7 @@ func _draw_doll() -> void:
 	draw_rect(r, Color(0.06, 0.04, 0.05, 0.9))
 	# soft light behind the figure
 	for i in 6:
-		Px.disc(self, Vector2(83, 100), 46.0 - i * 7.0, Color(0.5, 0.25, 0.12, 0.05))
+		Puppet.disc(self, Vector2(83, 100), 46.0 - i * 7.0, Color(0.5, 0.25, 0.12, 0.05))
 	draw_rect(Rect2(40, 136, 86, 2), Color(0, 0, 0, 0.4))
 	HeroArt.draw(self, Vector2(83, 132), 2.4, {"face": Vector2.DOWN, "zone": "town", "t": t, "body": true, "blade": false})
 	draw_set_transform(Vector2(83, 132) + Vector2(9, -12) * 2.4, 1.15, Vector2(1.8, 1.8))
@@ -348,7 +348,7 @@ func _draw_grid() -> void:
 				_txt("+%d" % Game.wlv[id], r.position + Vector2(15, 8), Color("f0d890"))
 		else:
 			draw_rect(r, Color(0.06, 0.045, 0.045, 0.8))
-			Px.box(self, r, Color(0.2, 0.15, 0.1))
+			Puppet.box(self, r, Color(0.2, 0.15, 0.1))
 	if list.is_empty():
 		var e := "Nothing here yet."
 		_txt(e, Vector2(GX + 84 - _w(e) / 2.0, GY + 74), Color(0.5, 0.42, 0.34))
@@ -382,7 +382,7 @@ func _draw_detail() -> void:
 	# header with big icon
 	var ib := Rect2(r.position + Vector2(6, 6), Vector2(36, 36))
 	draw_rect(ib, Color(rc.r, rc.g, rc.b, 0.1))
-	Px.box(self, ib, rc)
+	Puppet.box(self, ib, rc)
 	_icon(id, ib.position + Vector2(2, 1), 32.0)
 	var nl := _wrap(name, 86)
 	for i in nl.size():

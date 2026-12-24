@@ -15,20 +15,20 @@ func _ready():
 					var r := Rect2(o + Vector2(q * 100, y) , s)
 					if q > 0: r.position += Vector2(0.4, 0.3)
 					if i == 0: A.draw_rect(r, Color(1, 0.5, 0.2, 0.6), false, 1.0)
-					else: Px.box(A, r, Color(1, 0.5, 0.2, 0.6))
+					else: Puppet.box(A, r, Color(1, 0.5, 0.2, 0.6))
 				y += s.y + 5
 			var x := 100.0
 			for rr in [2.0, 3.0, 4.3, 6.0, 9.0]:
 				if i == 0: A.draw_circle(o + Vector2(x, 10), rr, Color.GREEN)
-				else: Px.disc(A, o + Vector2(x, 10), rr, Color.GREEN)
+				else: Puppet.disc(A, o + Vector2(x, 10), rr, Color.GREEN)
 				A.draw_set_transform(Vector2.ZERO, 0, Vector2(1, 0.33))
 				if i == 0: A.draw_circle((o + Vector2(x, 40)) * Vector2(1, 3), rr, Color.GREEN)
-				else: Px.disc(A, (o + Vector2(x, 40)) * Vector2(1, 3), rr, Color.GREEN)
+				else: Puppet.disc(A, (o + Vector2(x, 40)) * Vector2(1, 3), rr, Color.GREEN)
 				A.draw_set_transform(Vector2.ZERO)
 				var c := o + Vector2(x, 70)
 				var pp := PackedVector2Array([c + Vector2(0, -rr), c + Vector2(rr, 0), c + Vector2(0, rr), c + Vector2(-rr, 0)])
 				if i == 0: A.draw_colored_polygon(pp, Color.CYAN)
-				else: Px.poly(A, pp, Color.CYAN)
+				else: Puppet.poly(A, pp, Color.CYAN)
 				x += 18)
 func _process(_d):
 	f += 1

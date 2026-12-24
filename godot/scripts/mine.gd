@@ -86,14 +86,14 @@ class Deco extends Node2D:
 				draw_rect(Rect2(-10, -12, 20, 9), Color("5a4a3a"))
 				draw_rect(Rect2(-10, -12, 20, 2), Color("7a6a5a"))
 				draw_rect(Rect2(-9, -14, 18, 3), Color("6a6470") if s % 2 == 0 else Color("c8a040"))
-				Px.disc(self, Vector2(-6, -2), 2.5, Color("2a2a2e"))
-				Px.disc(self, Vector2(6, -2), 2.5, Color("2a2a2e"))
+				Puppet.disc(self, Vector2(-6, -2), 2.5, Color("2a2a2e"))
+				Puppet.disc(self, Vector2(6, -2), 2.5, Color("2a2a2e"))
 			"crystal":
 				var cc := [Color("8ad8ff"), Color("e08aff"), Color("8affb8")][s % 3] as Color
 				for i in 3:
 					var x := -4 + i * 4
 					var hh := 6 + (s + i * 3) % 5
-					Px.poly(self, PackedVector2Array([Vector2(x - 2, 0), Vector2(x, -hh), Vector2(x + 2, 0)]), cc.darkened(0.2))
+					Puppet.poly(self, PackedVector2Array([Vector2(x - 2, 0), Vector2(x, -hh), Vector2(x + 2, 0)]), cc.darkened(0.2))
 					draw_line(Vector2(x, -hh), Vector2(x - 1, 0), cc.lightened(0.4), 1.0)
 			"mushroom":
 				for i in 3:
@@ -102,7 +102,7 @@ class Deco extends Node2D:
 					draw_rect(Rect2(x2 - 2, -6 - i % 2 * 2, 5, 2), Color("c84a3a") if s % 2 == 0 else Color("8a6ac8"))
 			"bones":
 				draw_rect(Rect2(-5, -2, 9, 2), Color("d8d0b8"))
-				Px.disc(self, Vector2(5, -3), 2.5, Color("d8d0b8"))
+				Puppet.disc(self, Vector2(5, -3), 2.5, Color("d8d0b8"))
 				draw_rect(Rect2(4, -4, 1, 1), Color("2a2018"))
 			"beam":
 				# timber prop holding up the ceiling
@@ -164,10 +164,10 @@ class Ore extends StaticBody2D:
 		if flash > 0.0:
 			base = Color.WHITE
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.35))
-		Px.disc(self, Vector2.ZERO, 7.0, Color(0, 0, 0, 0.35))
+		Puppet.disc(self, Vector2.ZERO, 7.0, Color(0, 0, 0, 0.35))
 		draw_set_transform(Vector2.ZERO)
-		Px.poly(self, PackedVector2Array([Vector2(-7, 0), Vector2(-6, -7), Vector2(-2, -11), Vector2(4, -10), Vector2(7, -5), Vector2(7, 0)]), base.darkened(0.25))
-		Px.poly(self, PackedVector2Array([Vector2(-6, -2), Vector2(-5, -7), Vector2(-2, -10), Vector2(3, -9), Vector2(5, -5), Vector2(4, -2)]), base)
+		Puppet.poly(self, PackedVector2Array([Vector2(-7, 0), Vector2(-6, -7), Vector2(-2, -11), Vector2(4, -10), Vector2(7, -5), Vector2(7, 0)]), base.darkened(0.25))
+		Puppet.poly(self, PackedVector2Array([Vector2(-6, -2), Vector2(-5, -7), Vector2(-2, -10), Vector2(3, -9), Vector2(5, -5), Vector2(4, -2)]), base)
 		draw_line(Vector2(-5, -7), Vector2(-2, -10), base.lightened(0.3), 1.0)
 		if ore > 0:
 			var oc: Color = [Color.WHITE, Color("d0783a"), Color("d8dde2"), Color("ffd040"), Color("6ae8ff")][ore]

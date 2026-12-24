@@ -127,28 +127,28 @@ func _draw() -> void:
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.55))
 			if not done:
 				var k := clampf(t / maxf(0.05, delay), 0.0, 1.0)
-				Px.disc(self, Vector2.ZERO, r, Color(col.r, col.g, col.b, 0.1 + 0.08 * k))
-				Px.disc(self, Vector2.ZERO, r * k, Color(col.r, col.g, col.b, 0.18 + 0.2 * k))
+				Puppet.disc(self, Vector2.ZERO, r, Color(col.r, col.g, col.b, 0.1 + 0.08 * k))
+				Puppet.disc(self, Vector2.ZERO, r * k, Color(col.r, col.g, col.b, 0.18 + 0.2 * k))
 				draw_arc(Vector2.ZERO, r, 0, TAU, 28, Color(col.r, col.g, col.b, 0.45 + 0.4 * k), 1.5)
 				if k > 0.85 and int(t * 30.0) % 2 == 0:
 					draw_arc(Vector2.ZERO, r * 0.6, 0, TAU, 20, Color(1, 0.95, 0.8, 0.6), 1.0)
 			else:
 				var f := 1.0 - (t - delay) / 0.35
-				Px.disc(self, Vector2.ZERO, r * (1.0 + 0.2 * (1.0 - f)), Color(col.r, col.g, col.b, 0.35 * f))
+				Puppet.disc(self, Vector2.ZERO, r * (1.0 + 0.2 * (1.0 - f)), Color(col.r, col.g, col.b, 0.35 * f))
 		"pool":
 			var k := clampf(t / maxf(0.05, delay), 0.0, 1.0)
 			var fade := clampf((delay + life - t) / 0.5, 0.0, 1.0)
 			if not done:
 				draw_arc(Vector2.ZERO, r, 0, TAU, 28, Color(col.r, col.g, col.b, 0.5 * k), 1.5)
-				Px.disc(self, Vector2.ZERO, r * k, Color(col.r, col.g, col.b, 0.15 * k))
+				Puppet.disc(self, Vector2.ZERO, r * k, Color(col.r, col.g, col.b, 0.15 * k))
 			else:
-				Px.disc(self, Vector2.ZERO, r, Color(col.r * 0.6, col.g * 0.6, col.b * 0.6, 0.45 * fade))
-				Px.disc(self, Vector2.ZERO, r * 0.7, Color(col.r, col.g, col.b, 0.35 * fade))
+				Puppet.disc(self, Vector2.ZERO, r, Color(col.r * 0.6, col.g * 0.6, col.b * 0.6, 0.45 * fade))
+				Puppet.disc(self, Vector2.ZERO, r * 0.7, Color(col.r, col.g, col.b, 0.35 * fade))
 				for i in 7:
 					var a := i * 2.4 + t * 0.6
 					var bp := Vector2.from_angle(a) * r * (0.25 + 0.6 * fmod(i * 0.37, 1.0))
 					var bk := fmod(t * 1.3 + i * 0.29, 1.0)
-					Px.disc(self, bp, 1.0 + bk * 2.0, Color(col.r * 1.3, col.g * 1.3, col.b * 1.3, (1.0 - bk) * 0.8 * fade))
+					Puppet.disc(self, bp, 1.0 + bk * 2.0, Color(col.r * 1.3, col.g * 1.3, col.b * 1.3, (1.0 - bk) * 0.8 * fade))
 		"ring":
 			if t < delay:
 				var k := t / maxf(0.05, delay)

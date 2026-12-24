@@ -121,8 +121,8 @@ func _process(dt: float) -> void:
 func _draw() -> void:
 	# shadow / scorched earth
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.4))
-	Px.disc(self, Vector2(0, 0), 13.0, Color(0.06, 0.04, 0.03, 0.55))
-	Px.disc(self, Vector2(0, 0), 9.0, Color(0.1, 0.07, 0.05, 0.7))
+	Puppet.disc(self, Vector2(0, 0), 13.0, Color(0.06, 0.04, 0.03, 0.55))
+	Puppet.disc(self, Vector2(0, 0), 9.0, Color(0.1, 0.07, 0.05, 0.7))
 	draw_set_transform(Vector2.ZERO)
 	# ash heap + charred logs
 	draw_rect(Rect2(-7, -3, 14, 3), Color("3a3430"))
@@ -157,8 +157,8 @@ func _draw() -> void:
 func _draw_hearth() -> void:
 	var ci := hearth
 	ci.draw_set_transform(Vector2(0, -1), 0.0, Vector2(1, 0.5))
-	Px.disc(ci, Vector2.ZERO, 33.0, Color(0.05, 0.04, 0.04, 0.35))     # soft shadow at the rim
-	Px.disc(ci, Vector2.ZERO, 31.0, Color("38332e"))                   # mortar
+	Puppet.disc(ci, Vector2.ZERO, 33.0, Color(0.05, 0.04, 0.04, 0.35))     # soft shadow at the rim
+	Puppet.disc(ci, Vector2.ZERO, 31.0, Color("38332e"))                   # mortar
 	var n := 18
 	for i in n:
 		var a0 := TAU * i / n + 0.03
@@ -170,12 +170,12 @@ func _draw_hearth() -> void:
 		if lit:
 			# the side facing the fire catches its light
 			c = c.lerp(Color(0.95, 0.6, 0.3), 0.12 + 0.05 * sin(t * 6.0 + i))
-		Px.poly(ci, pts, c)
-	Px.disc(ci, Vector2.ZERO, 19.0, Color("1c1714"))                   # ash bed
-	Px.disc(ci, Vector2.ZERO, 14.0, Color("26201b"))
+		Puppet.poly(ci, pts, c)
+	Puppet.disc(ci, Vector2.ZERO, 19.0, Color("1c1714"))                   # ash bed
+	Puppet.disc(ci, Vector2.ZERO, 14.0, Color("26201b"))
 	if lit:
 		var g := 0.5 + 0.2 * sin(t * 3.0)
-		Px.disc(ci, Vector2.ZERO, 12.0, Color(0.9, 0.35, 0.1, 0.12 * g))
+		Puppet.disc(ci, Vector2.ZERO, 12.0, Color(0.9, 0.35, 0.1, 0.12 * g))
 		for k in 9:
 			var e := Vector2.from_angle(k * 2.4 + 0.7) * (5.0 + (k * 3) % 9)
 			ci.draw_rect(Rect2(e.round(), Vector2(1, 1)), Color(1.0, 0.5 + 0.3 * sin(t * 4.0 + k), 0.15, 0.7))
@@ -239,7 +239,7 @@ func _flames(front: bool) -> void:
 		pts.append(base + Vector2(-w, 0))
 		if front:
 			c.a *= 0.75
-		Px.poly(self, pts, c)
+		Puppet.poly(self, pts, c)
 	# flying tongues of flame
 	if not front:
 		for i in 3:

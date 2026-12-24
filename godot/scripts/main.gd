@@ -160,7 +160,7 @@ class FX extends Node2D:
 			elif l.k == "item":
 				var rc: Color = Game.RAR_COL[Game.ITEMS[l.id].rar]
 				var gl := 0.5 + 0.5 * sin(tt * 4.0 + l.p.y)
-				Px.disc(self, q + Vector2(0, -5 + b), 5.0, Color(rc.r, rc.g, rc.b, 0.18 + 0.15 * gl))
+				Puppet.disc(self, q + Vector2(0, -5 + b), 5.0, Color(rc.r, rc.g, rc.b, 0.18 + 0.15 * gl))
 				ItemArt.draw(self, l.id, q + Vector2(-5, -11 + b), 10.0)
 			else:
 				draw_rect(Rect2(q + Vector2(-2, -6 + b), Vector2(5, 5)), Color("c0202a"))

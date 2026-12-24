@@ -130,7 +130,7 @@ class Critter extends Node2D:
 		n.draw_texture_rect_region(tx, r, c[0], Color(1, 1, 1, a * (1.0 - clampf((z - 90.0) / 40.0, 0.0, 1.0) * float(st == "fly"))))
 	func _draw() -> void:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.42))
-		Px.disc(self, Vector2.ZERO, float(S.fw) * (0.17 if not bird else 0.11) + 1.5, Color(0, 0, 0, 0.26 * a * (1.0 - clampf(z / 200.0, 0.0, 0.7))))
+		Puppet.disc(self, Vector2.ZERO, float(S.fw) * (0.17 if not bird else 0.11) + 1.5, Color(0, 0, 0, 0.26 * a * (1.0 - clampf(z / 200.0, 0.0, 0.7))))
 		draw_set_transform(Vector2.ZERO)
 		_put(self, B.art(k))
 

@@ -14,7 +14,7 @@ static func _p(pts: Array, c: Color) -> void:
 		a.append(o + Vector2(pts[i], pts[i + 1]) * k)
 	if k < 0.2 or Geometry2D.triangulate_polygon(a).is_empty():
 		return     # shrunk to nothing (popping in or out): nothing to fill
-	Px.poly(ci, a, c)
+	Puppet.poly(ci, a, c)
 
 static func _ring(gem: Color, band: Color) -> void:
 	ci.draw_arc(o + Vector2(8, 10) * k, 4.2 * k, 0, TAU, 18, band.darkened(0.45), 2.6 * k)
@@ -53,14 +53,14 @@ static func draw(c: CanvasItem, id: String, pos: Vector2, size := 16.0) -> void:
 				_r(5, 7, 1, 3, Color(1, 1, 1, 0.5))
 			else:
 				var col := Color("bfe8ff") if id == "soul_s" else Color("ffe0a0")
-				Px.disc(ci, o + Vector2(8, 9) * k, 5.5 * k, Color(col.r, col.g, col.b, 0.25))
-				Px.disc(ci, o + Vector2(8, 9) * k, 3.8 * k, col.darkened(0.2))
-				Px.disc(ci, o + Vector2(8, 9) * k, 2.2 * k, Color.WHITE)
+				Puppet.disc(ci, o + Vector2(8, 9) * k, 5.5 * k, Color(col.r, col.g, col.b, 0.25))
+				Puppet.disc(ci, o + Vector2(8, 9) * k, 3.8 * k, col.darkened(0.2))
+				Puppet.disc(ci, o + Vector2(8, 9) * k, 2.2 * k, Color.WHITE)
 				_p([7, 4, 8, 1, 9, 4], col)
 		"bone":
 			_p([3, 12, 11, 4, 13, 6, 5, 14], Color("d8d0bc"))
-			Px.disc(ci, o + Vector2(3, 12) * k, 2 * k, Color("e8e0cc")); Px.disc(ci, o + Vector2(5, 14) * k, 2 * k, Color("e8e0cc"))
-			Px.disc(ci, o + Vector2(11, 4) * k, 2 * k, Color("e8e0cc")); Px.disc(ci, o + Vector2(13, 6) * k, 2 * k, Color("e8e0cc"))
+			Puppet.disc(ci, o + Vector2(3, 12) * k, 2 * k, Color("e8e0cc")); Puppet.disc(ci, o + Vector2(5, 14) * k, 2 * k, Color("e8e0cc"))
+			Puppet.disc(ci, o + Vector2(11, 4) * k, 2 * k, Color("e8e0cc")); Puppet.disc(ci, o + Vector2(13, 6) * k, 2 * k, Color("e8e0cc"))
 		"cloth":
 			_p([2, 4, 13, 3, 14, 12, 9, 10, 6, 14, 3, 11], Color("5a1a1e"))
 			_p([3, 5, 12, 4, 13, 10, 9, 9, 6, 12, 4, 10], Color("8a2a2e"))
@@ -96,8 +96,8 @@ static func draw(c: CanvasItem, id: String, pos: Vector2, size := 16.0) -> void:
 			_r(7, 13, 2, 2, Color("5a4020"))
 		"estus":
 			_r(7, 1, 2, 3, Color("8a6a3a")); _r(6, 4, 4, 2, Color("c8b48a"))
-			Px.disc(ci, o + Vector2(8, 10) * k, 4.6 * k, Color("6a3a10"))
-			Px.disc(ci, o + Vector2(8, 10.4) * k, 3.6 * k, Color("e8a030"))
+			Puppet.disc(ci, o + Vector2(8, 10) * k, 4.6 * k, Color("6a3a10"))
+			Puppet.disc(ci, o + Vector2(8, 10.4) * k, 3.6 * k, Color("e8a030"))
 			_r(6, 8, 1, 2, Color(1, 1, 1, 0.6))
 		"blood_crystal":
 			_p([8, 1, 13, 7, 10, 15, 6, 15, 3, 7], Color("5a0810"))

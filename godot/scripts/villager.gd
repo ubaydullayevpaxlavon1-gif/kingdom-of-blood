@@ -542,7 +542,7 @@ func say(s: String) -> void:
 func _draw() -> void:
 	var sc: float = Pd.get("s", 1.0)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.33))
-	Px.disc(self, Vector2(0, 2), 6.0 * sc, Color(0, 0, 0, 0.32))
+	Puppet.disc(self, Vector2(0, 2), 6.0 * sc, Color(0, 0, 0, 0.32))
 	draw_set_transform(Vector2.ZERO)
 	var hop := 0.0
 	if kid and velocity.length() > 2.0:
@@ -579,7 +579,7 @@ func _draw() -> void:
 		var y := -26.0 * float(Pd.get("s", 1.0)) - 4.0 - (lines.size() - 1) * 9.0
 		var a := minf(1.0, bubble_t * 2.0)
 		draw_rect(Rect2(-w / 2.0 - 3.0, y - 9.0, w + 6.0, 9.0 * lines.size() + 3.0), Color(0.06, 0.04, 0.05, 0.85 * a))
-		Px.poly(self, PackedVector2Array([Vector2(-2, y - 6 + 9.0 * lines.size()), Vector2(3, y - 6 + 9.0 * lines.size()), Vector2(0, y - 2 + 9.0 * lines.size())]), Color(0.06, 0.04, 0.05, 0.85 * a))
+		Puppet.poly(self, PackedVector2Array([Vector2(-2, y - 6 + 9.0 * lines.size()), Vector2(3, y - 6 + 9.0 * lines.size()), Vector2(0, y - 2 + 9.0 * lines.size())]), Color(0.06, 0.04, 0.05, 0.85 * a))
 		for i in lines.size():
 			var lw := f.get_string_size(lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
 			draw_string(f, Vector2(-lw / 2.0, y + i * 9.0), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(0.94, 0.89, 0.75, a))

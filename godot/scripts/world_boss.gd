@@ -223,7 +223,7 @@ func _draw() -> void:
 	if mode == "slam_wind":
 		var k := clampf(mt / 0.95, 0.0, 1.0)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.5))
-		Px.disc(self, face_v * 36.0, 40.0 * k, Color(1.0, 0.15, 0.1, 0.18))
+		Puppet.disc(self, face_v * 36.0, 40.0 * k, Color(1.0, 0.15, 0.1, 0.18))
 		draw_arc(face_v * 36.0, 40.0, 0, TAU, 32, Color(1.0, 0.3, 0.2, 0.5), 1.0)
 		draw_set_transform(Vector2.ZERO)
 	if mode == "charge_wind":
@@ -238,7 +238,7 @@ func _draw() -> void:
 		draw_set_transform(Vector2.ZERO)
 	# shadow
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.35))
-	Px.disc(self, Vector2.ZERO, 26.0, Color(0, 0, 0, 0.4))
+	Puppet.disc(self, Vector2.ZERO, 26.0, Color(0, 0, 0, 0.4))
 	draw_set_transform(Vector2.ZERO)
 	# body
 	var v := "s"
@@ -262,7 +262,7 @@ func _draw() -> void:
 	if mode == "stunned":
 		for i in 3:
 			var a := t * 4.0 + TAU * i / 3.0
-			Px.disc(self, Vector2(cos(a) * 14.0, -height() - 4 + sin(a) * 4.0), 2.0, Color(1, 0.9, 0.4))
+			Puppet.disc(self, Vector2(cos(a) * 14.0, -height() - 4 + sin(a) * 4.0), 2.0, Color(1, 0.9, 0.4))
 
 ## A rift orb: circles the colossus and shields it until smashed.
 class Orb extends "res://scripts/enemy.gd":
@@ -297,11 +297,11 @@ class Orb extends "res://scripts/enemy.gd":
 	func _draw() -> void:
 		var a := 1.0 - (die_t / 0.6 if dead else 0.0)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.35))
-		Px.disc(self, Vector2.ZERO, 6.0, Color(0, 0, 0, 0.35 * a))
+		Puppet.disc(self, Vector2.ZERO, 6.0, Color(0, 0, 0, 0.35 * a))
 		draw_set_transform(Vector2.ZERO)
 		var y := -16.0 + sin(t * 3.0) * 2.0
 		var c := Color(1, 1, 1, a) if flash > 0.0 else Color(0.72, 0.38, 1.0, a)
-		Px.disc(self, Vector2(0, y), 7.0, Color(0.35, 0.1, 0.6, 0.5 * a))
-		Px.disc(self, Vector2(0, y), 5.0, c)
-		Px.disc(self, Vector2(-1.5, y - 1.5), 1.8, Color(1, 0.9, 1, a))
+		Puppet.disc(self, Vector2(0, y), 7.0, Color(0.35, 0.1, 0.6, 0.5 * a))
+		Puppet.disc(self, Vector2(0, y), 5.0, c)
+		Puppet.disc(self, Vector2(-1.5, y - 1.5), 1.8, Color(1, 0.9, 1, a))
 		draw_arc(Vector2(0, y), 8.0 + sin(t * 5.0), 0, TAU, 16, Color(0.8, 0.5, 1.0, 0.5 * a), 1.0)
