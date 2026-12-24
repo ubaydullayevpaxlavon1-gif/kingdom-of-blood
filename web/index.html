@@ -64,15 +64,74 @@ window.KOB = {
 };
 </script>
 <script>
-// Every frame the engine asks the video card whether scissoring is on. The answer comes only after the card has finished
-// everything before it, so the game stood waiting for a third of each frame. We remember it here instead.
+// Between the engine and the video card. The engine says everything anew for every single thing it draws: some nine
+// thousand calls a frame, most of them repeating what the card already knows, and in a browser each one has to travel.
+// This remembers what has been set and passes on only what changes. The picture is exactly the same.
+// It also answers one question by itself (is scissoring on?), for which the game used to wait for the card every frame.
 (function () {
-  for (const C of [window.WebGL2RenderingContext]) {
-    if (!C) continue;
-    const P = C.prototype, T = 0x0C11, on = P.enable, off = P.disable, ask = P.getParameter, S = new WeakMap();
-    P.enable = function (k) { if (k === T) S.set(this, true); return on.call(this, k); };
-    P.disable = function (k) { if (k === T) S.set(this, false); return off.call(this, k); };
-    P.getParameter = function (k) { return k === T ? S.get(this) === true : ask.call(this, k); };
+  const C = window.WebGL2RenderingContext; if (!C || /[?&]rawgl/.test(location.search)) return;
+  const P = C.prototype, O = {}, SC = 0x0C11, UBO = 0x8A11, EL = 0x8893;
+  for (const k of Object.getOwnPropertyNames(P)) { const d = Object.getOwnPropertyDescriptor(P, k); if (typeof d.value === 'function') O[k] = d.value; }
+  const get = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (type, ...a) {
+    const gl = get.call(this, type, ...a);
+    if (type === 'webgl2' && gl && this.id === 'canvas' && !gl.kob) { gl.kob = true; try { tame(gl); } catch (e) { console.warn('KOB gl', e); } }
+    return gl;
+  };
+  function tame(gl) {
+    const NONE = {}, zero = { on: 0, div: new Int32Array(32) };       // zero: the default vertex array
+    let sc = false, prog = NONE, unit = 0, unitReal = 0, vao = null, vaoReal = null, vs = zero, ubo = NONE, val = new WeakMap();
+    let tex = new Map(), base = new Map(); const arrays = new WeakMap();
+    const f = (k, fn) => { gl[k] = fn; }, raw = k => O[k].bind(gl);
+    const R = {}; for (const k in O) R[k] = raw(k);
+    const fv = () => { if (vaoReal !== vao) { vaoReal = vao; R.bindVertexArray(vao); } };
+    const fu = () => { if (unitReal !== unit) { unitReal = unit; R.activeTexture(0x84C0 + unit); } };
+    const forget = () => { prog = ubo = NONE; tex.clear(); base.clear(); val = new WeakMap(); };
+    // anything that works on the vertex array or the texture unit in hand first gets the right one
+    for (const k in O) {
+      if (/^(vertexAttrib(I?Pointer|Divisor)|(en|dis)ableVertexAttribArray|draw|getVertexAttrib|multiDraw)/.test(k)) f(k, (...a) => { fv(); return R[k](...a); });
+      else if (/^(tex|copyTex|compressedTex|generateMipmap|getTexParameter)/.test(k)) f(k, (...a) => { fu(); return R[k](...a); });
+      else if (/^get(Indexed)?Parameter$|^isEnabled$/.test(k)) f(k, (...a) => { fv(); fu(); return R[k](...a); });
+    }
+    f('drawElementsInstanced', (a, b, c, d, e) => { if (vaoReal !== vao) fv(); R.drawElementsInstanced(a, b, c, d, e); });
+    f('drawArraysInstanced', (a, b, c, d) => { if (vaoReal !== vao) fv(); R.drawArraysInstanced(a, b, c, d); });
+    f('vertexAttribPointer', (a, b, c, d, e, g) => { if (vaoReal !== vao) fv(); R.vertexAttribPointer(a, b, c, d, e, g); });
+    f('vertexAttribIPointer', (a, b, c, d, e) => { if (vaoReal !== vao) fv(); R.vertexAttribIPointer(a, b, c, d, e); });
+    f('enable', k => { if (k === SC) { if (sc) return; sc = true; } R.enable(k); });
+    f('disable', k => { if (k === SC) { if (!sc) return; sc = false; } R.disable(k); });
+    f('getParameter', k => { if (k === SC) return sc; fv(); fu(); return R.getParameter(k); });
+    f('useProgram', p => { if (p !== prog) { prog = p; R.useProgram(p); } });
+    f('linkProgram', p => { R.linkProgram(p); prog = NONE; val = new WeakMap(); });
+    f('deleteProgram', p => { R.deleteProgram(p); if (p === prog) prog = NONE; });
+    f('uniform1ui', (l, v) => { if (l) { if (val.get(l) === v) return; val.set(l, v); } R.uniform1ui(l, v); });
+    f('uniform1uiv', (l, ...v) => { if (l) val.delete(l); R.uniform1uiv(l, ...v); });
+    f('activeTexture', u => { unit = u - 0x84C0; });
+    f('bindTexture', (t, x) => { const k = unit * 65536 + t; if (tex.get(k) === x) return; tex.set(k, x); if (unitReal !== unit) fu(); R.bindTexture(t, x); });
+    f('deleteTexture', x => { R.deleteTexture(x); for (const [k, v] of tex) if (v === x) tex.delete(k); });
+    f('bindVertexArray', x => { vao = x || null; if (!vao) { vs = zero; return; } vs = arrays.get(vao); if (!vs) arrays.set(vao, vs = { on: 0, div: new Int32Array(32) }); });
+    f('deleteVertexArray', x => { if (x && (x === vao || x === vaoReal)) { if (x === vao) { vao = null; vs = zero; } vaoReal = null; R.bindVertexArray(null); fv(); } R.deleteVertexArray(x); });
+    f('enableVertexAttribArray', i => { const b = 1 << i; if (vs.on & b) return; vs.on |= b; fv(); R.enableVertexAttribArray(i); });
+    f('disableVertexAttribArray', i => { const b = 1 << i; if (!(vs.on & b)) return; vs.on &= ~b; fv(); R.disableVertexAttribArray(i); });
+    f('vertexAttribDivisor', (i, d) => { if (vs.div[i] === d) return; vs.div[i] = d; fv(); R.vertexAttribDivisor(i, d); });
+    f('bindBuffer', (t, b) => { if (t === EL) fv(); else if (t === UBO) { if (ubo === b) return; ubo = b; } R.bindBuffer(t, b); });
+    f('bindBufferBase', (t, i, b) => { if (t === UBO) { if (ubo === b && base.get(i) === b) return; ubo = b; base.set(i, b); } R.bindBufferBase(t, i, b); });
+    f('bindBufferRange', (t, i, b, o, n) => { if (t === UBO) { ubo = b; base.delete(i); } R.bindBufferRange(t, i, b, o, n); });
+    f('deleteBuffer', b => { R.deleteBuffer(b); if (ubo === b) ubo = NONE; for (const [k, v] of base) if (v === b) base.delete(k); });
+    gl.canvas.addEventListener('webglcontextlost', forget);
+    // for our own tests: compares what is remembered with what the card says
+    gl.kobCheck = () => {
+      fv(); fu(); const bad = [];
+      if (prog !== NONE && R.getParameter(0x8B8D) !== prog) bad.push('program');
+      if (R.getParameter(SC) !== sc) bad.push('scissor');
+      if (R.getParameter(0x85B5) !== vao) bad.push('vao');
+      if (ubo !== NONE && R.getParameter(0x8A28) !== ubo) bad.push('ubo');
+      for (const [i, b] of base) if (R.getIndexedParameter(0x8A28, i) !== b) bad.push('base' + i);
+      for (const [k, x] of tex) { const t = k % 65536, u = (k - t) / 65536, q = { 0x0DE1: 0x8069, 0x806F: 0x806A, 0x8C1A: 0x8C1D, 0x8513: 0x8514 }[t]; R.activeTexture(0x84C0 + u); if (q && R.getParameter(q) !== x) bad.push('tex' + u + ':' + t); }
+      R.activeTexture(0x84C0 + unitReal);
+      for (let i = 0; i < 16; i++) { if (!!(vs.on >> i & 1) !== R.getVertexAttrib(i, 0x8622)) bad.push('attr' + i); if (R.getVertexAttrib(i, 0x88FE) !== vs.div[i]) bad.push('div' + i); }
+      const e = R.getError(); if (e) bad.push('error ' + e); return bad;
+    };
+    console.log('KOB gl ready');
   }
 }());
 </script>
