@@ -360,7 +360,7 @@ func _draw_ui() -> void:
 	_txt(f_mono, hint, hp2, 13, Color(0.85, 0.66, 0.35, 0.85 * a), false)
 	_txt(f_mono, "LMB attack  ·  Shift+LMB heavy  ·  RMB block / tap to parry  ·  Space roll", hp2 + Vector2(0, 22), 13, Color(0.6, 0.55, 0.48, 0.75 * a), false)
 	_txt(f_mono, "F lock-on  ·  Q estus  ·  E interact / rest  ·  Tab map  ·  Esc pause", hp2 + Vector2(0, 44), 13, Color(0.6, 0.55, 0.48, 0.75 * a), false)
-	_txt(f_mono, "v4.1  ·  THE TWELVE WOUNDS", Vector2(1640, 1050), 12, Color(0.6, 0.55, 0.48, 0.55 * a), false)
+	_txt(f_mono, "v4.2  ·  THE TWELVE WOUNDS", Vector2(1640, 1050), 12, Color(0.6, 0.55, 0.48, 0.55 * a), false)
 	if fade > 0.0:
 		ui.draw_rect(Rect2(0, 0, 1920, 1080), Color(0, 0, 0, fade))
 		if leaving != "" and not Game.have(1):

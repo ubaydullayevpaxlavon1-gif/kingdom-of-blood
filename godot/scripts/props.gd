@@ -25,15 +25,17 @@ func lamp_k() -> float:
 static var TEX := {}
 var tex: Texture2D = null
 var flip := false
-var HP: Dictionary = {}   # house description from HouseArt
-var HS: Dictionary = {}   # baked house sprite metadata (assets/env/houses)
+var HS: Dictionary = {}   # painted house metadata (assets/house/house.json)
 static var HOUSES: Dictionary = {}
 
+## The world's dark grade would swallow the paintings' colours: painted houses and yards are lit a little brighter.
+const LIFT := Color(1.5, 1.42, 1.36)
+
 static func house_db() -> Dictionary:
-	if HOUSES.is_empty() and FileAccess.file_exists("res://assets/env/houses/houses.json"):
-		var d = JSON.parse_string(FileAccess.get_file_as_string("res://assets/env/houses/houses.json"))
+	if HOUSES.is_empty() and FileAccess.file_exists("res://assets/house/house.json"):
+		var d = JSON.parse_string(FileAccess.get_file_as_string("res://assets/house/house.json"))
 		if d is Dictionary:
-			HOUSES = d
+			HOUSES = d.houses
 	return HOUSES
 
 ## Hand-lit pixel sprites from assets/env, picked per kind and biome.
@@ -108,7 +110,7 @@ const KB := {
 
 static func env_house(n: String) -> Texture2D:
 	if not TEX.has("h_" + n):
-		TEX["h_" + n] = load("res://assets/env/houses/%s.png" % n)
+		TEX["h_" + n] = load("res://assets/house/%s.webp" % n)
 	return TEX["h_" + n]
 
 static func env_tex(n: String) -> Texture2D:
@@ -162,40 +164,17 @@ func setup(k: String, pos: Vector2, s: int, st := "town") -> void:
 		return
 	match k:
 		"house":
-			HP = HouseArt.make(rng, st)
-			w = HP.w
-			h = HP.h
-			# prefer the hand-built baked sprites: cottage, manor or chapel of this biome
+			# the user's own painted houses (tools/house_art.py); which one stands here was settled by tests/rehouse.gd
 			var db := house_db()
-			var bz := st if st in ["town", "forest", "snow", "high", "swamp", "hollow", "desert", "japan", "lava", "sunken", "blood", "capital"] else "town"
-			var roll := rng.randf()
-			var hk := "chapel" if roll < 0.1 else ("manor" if roll < 0.36 else "cottage")
-			var cands: Array = []
-			for key in db:
-				if String(key).begins_with(bz + "_" + hk + "_"):
-					cands.append(key)
-			if not cands.is_empty():
-				var key: String = cands[rng.randi() % cands.size()]
-				HS = db[key]
-				HS["key"] = key
-				tex = env_house(String(HS.get("file", key)))
-				w = int(HS.w)
-				h = int(HS.h)
-			wall = [Color("d8c8a8"), Color("c8b898"), Color("b8a890"), Color("d0c0a0")][rng.randi() % 4]
-			roof = [Color("6a2a22"), Color("4a3a32"), Color("5a2a3a"), Color("3a3a4a")][rng.randi() % 4]
-			match st:
-				"desert": wall = [Color("d8b080"), Color("c8a070"), Color("e0c090")][rng.randi() % 3]; roof = wall.darkened(0.15)
-				"snow", "high": wall = [Color("8a7a6a"), Color("7a6a5a")][rng.randi() % 2]; roof = Color("4a3a32")
-				"japan": wall = Color("e8e0d0"); roof = [Color("2a2a3a"), Color("3a2a2a")][rng.randi() % 2]
-				"capital", "sunken": wall = [Color("a8a49a"), Color("9a968c")][rng.randi() % 2]; roof = [Color("2a3a5a"), Color("5a2a2a")][rng.randi() % 2]
-				"swamp", "hollow", "blood", "lava": wall = [Color("6a5a48"), Color("5a4a40")][rng.randi() % 2]; roof = [Color("3a3028"), Color("2a2a2a")][rng.randi() % 2]
-			door_x = HP.door_x
-			sh.size = Vector2(w, 18)
-			if not HS.is_empty():
-				door_x = int(HS.d) - w / 2
-				sh.size = Vector2(w - 10, maxf(18.0, h - 22.0))
-				cs.position = Vector2(0, -sh.size.y / 2.0 - 3.0)
-			cs.position = Vector2(0, -9)
+			var hk := String(get_meta("hk", ""))
+			if not db.has(hk): hk = ["thatch", "wood_s", "redroof", "brick_s", "slate"][s % 5]
+			HS = db[hk]
+			tex = env_house(hk)
+			w = int(HS.w)
+			h = int(HS.h)
+			door_x = int(HS.d) - w / 2
+			sh.size = Vector2(w - 12, 0.5 * (h + HS.fy))
+			cs.position = Vector2(0, -sh.size.y / 2.0 - 1.0)
 		"tree", "pine", "snowpine", "dead", "willow", "hollowtree", "palm", "sakura", "charred", "thorn", "bamboo":
 			sh.size = Vector2(6, 4)
 			cs.position = Vector2(0, -2)
@@ -367,25 +346,6 @@ func _ready() -> void:
 			poly2.polygon = PackedVector2Array([Vector2(-w / 2.0, -h * 0.5), Vector2(w / 2.0, -h * 0.5), Vector2(w / 2.0, 0), Vector2(-w / 2.0, 0)])
 			oc2.occluder = poly2
 			add_child(oc2)
-		"house":
-			var ws: Array = HouseArt.windows(HP)
-			for i in ws.size():
-				if i % 2 == 1 and ws.size() > 3:
-					continue
-				var l := Game.light(Color(1.0, 0.72, 0.38) if HP.type != "grim" else Color(1.0, 0.4, 0.25), 0.0, 0.55)
-				l.position = ws[i] + Vector2(4, 8)
-				add_child(l)
-				lights.append(l)
-			_trade_sign()
-			if HP.chim:
-				var sm := _smoke()
-				sm.position = Vector2(w / 2.0 * 0.45 + 0.5, -h - clampf(w * 0.4, 22.0, 36.0) * 0.6 - 6)
-				add_child(sm)
-			var oc := LightOccluder2D.new()
-			var poly := OccluderPolygon2D.new()
-			poly.polygon = PackedVector2Array([Vector2(-w / 2.0, -14), Vector2(w / 2.0, -14), Vector2(w / 2.0, 0), Vector2(-w / 2.0, 0)])
-			oc.occluder = poly
-			add_child(oc)
 		"mine":
 			var ml := Game.light(Color(1.0, 0.72, 0.4), 0.9, 0.9)
 			ml.position = Vector2(17, -17)
@@ -490,7 +450,7 @@ func _ready() -> void:
 			sm2.position = Vector2(0, -14)
 			add_child(sm2)
 	if material == null and not kind in FLAT:
-		material = house_lean() if kind in ["house", "ruintower", "tower_lit", "ruinwall", "ruinarch", "tent", "stall", "mine", "crypt"] else lean_mat()
+		if kind != "house": material = house_lean() if kind in ["ruintower", "tower_lit", "ruinwall", "ruinarch", "tent", "stall", "mine", "crypt"] else lean_mat()
 
 var lantern_pts: Array = []
 
@@ -580,11 +540,6 @@ func _smoke() -> CPUParticles2D:
 	return s
 
 func _windows() -> Array:
-	if not HP.is_empty():
-		var xs: Array = []
-		for p in HouseArt.windows(HP):
-			xs.append(p.x)
-		return xs
 	var hw := w / 2.0
 	var r: Array = []
 	for wx in [-hw + 10, hw - 18]:
@@ -595,14 +550,14 @@ func _windows() -> Array:
 ## Who works here hangs a sign by the door.
 func _trade_sign() -> void:
 	var tr := ""
-	if String(HS.get("file", "")) != "ai_tavern":     # (the tavern has its own big sign)
+	if not has_meta("tavern"):     # (the tavern has its own big sign)
 		tr = {"smith": "smith", "merchant": "merchant", "hunter": "hunter", "woodcut": "woodcut", "fisher": "fisher", "miner": "miner"}.get(String(get_meta("role", "")), "")
 	if tr == "" or door_x == 0 and w == 0:
 		return
 	var sg = preload("res://scripts/trade_sign.gd").new()
 	sg.trade = tr
 	sg.side = 1.0 if door_x < w / 4 else -1.0
-	sg.position = Vector2(door_x + sg.side * 9.0, -24.0)
+	sg.position = Vector2(door_x + sg.side * 24.0, -30.0)
 	add_child(sg)
 
 func door_pos() -> Vector2:
@@ -690,7 +645,7 @@ func _draw() -> void:
 			draw_set_transform_matrix(sun_xf())
 			draw_texture(tex, Vector2(-w / 2.0 - float(HS.fx), -h - float(HS.fy)), sun_col())
 		draw_set_transform(Vector2.ZERO)
-		draw_texture(tex, Vector2(-w / 2.0 - float(HS.fx), -h - float(HS.fy)))
+		draw_texture(tex, Vector2(-w / 2.0 - float(HS.fx), -h - float(HS.fy)), LIFT)
 		_seal()
 		return
 	if tex:
@@ -701,9 +656,6 @@ func _draw() -> void:
 		"torch": _torch()
 		"lantern": _lantern()
 		"mushglow": _mushglow()
-		"house":
-			HouseArt.draw(self, HP, Game.night(), seed_v)
-			_seal()
 		"pine": _pine()
 		"snowpine": _pine(true)
 		"tree": _tree()

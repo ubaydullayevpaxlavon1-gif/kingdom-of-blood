@@ -1913,7 +1913,7 @@ func _gardens() -> void:
 	r.seed = 9911
 	var n := 0
 	for sp in specs:
-		if sp[0] != "p" or sp[1] != "house" or not (sp[4] in GARDEN_Z):
+		if sp[0] != "p" or sp[1] != "house" or not (sp[4] in GARDEN_Z) or sp[5].has("yard"):
 			continue
 		var hp: Vector2 = sp[2]
 		for side in [-1.0, 1.0]:
@@ -2117,7 +2117,6 @@ func _kob_dress() -> void:
 			"desert":
 				# Scarlet Dunes: white domed houses under red silk, a bazaar, a caravan resting outside the walls
 				if big:
-					for j in 3: _kob_near("domehouse", c, z, sd + 10 + j * 9, 26, 22, 220, 320)
 					_kob_slot("silkstall", c, Vector2(-100, 108), z, sd + 40)
 					_kob_slot("silkstall", c, Vector2(100, 108), z, sd + 49)
 					var tp := _kob_near("caravantent", c, z, sd + 60, 22, 8, 260, 360)
@@ -2126,7 +2125,6 @@ func _kob_dress() -> void:
 						_kob_near("camel", tp, z, sd + 62, 12, 4, 40, 80)
 						_kob_near("camel", tp, z, sd + 63, 12, 4, 40, 90)
 				else:
-					_kob_near("domehouse", c, z, sd + 10, 26, 22, 60, 110)
 					if hi % 3 == 0: _kob_near("camel", c, z, sd + 62, 12, 4, 40, 90)
 			"snow":
 				# Frostfang Reach: longhouse villages hang their red shields out
@@ -3818,7 +3816,7 @@ func _enter_house(h: Node) -> void:
 	fade_mode = "iris"
 	_fade(func():
 		var home := _is_home(h)
-		var room = preload("res://scripts/home.gd").new() if home else preload("res://scripts/interior.gd").new()
+		var room = preload("res://scripts/home.gd").new() if home else preload("res://scripts/rooms.gd").new()
 		room.position = Vector2(-44000, -3000 + houses.find(h) * 0.0)
 		room.build(h, h.get_meta("role", "idler"), h.get_meta("zone", "town"), h.seed_v)
 		ents.add_child(room)
@@ -3836,6 +3834,7 @@ func _enter_house(h: Node) -> void:
 			var cr: Rect2 = room.cam_rect()
 			cam.limit_left = int(cr.position.x); cam.limit_right = int(cr.end.x)
 			cam.limit_top = int(cr.position.y); cam.limit_bottom = int(cr.end.y)
+		else: room.frame(cam)
 		cam.reset_smoothing()
 		if home:
 			Music.duck(true)
@@ -3845,10 +3844,11 @@ func _enter_house(h: Node) -> void:
 		var rr := RandomNumberGenerator.new()
 		rr.seed = h.seed_v
 		var v := preload("res://scripts/villager.gd").new()
-		v.setup(VillArt.look(rr, room.role, {}, room.zone), room.global_position + Vector2(room.RW * 0.5 + 30, room.RH * 0.45), room.door_in())
+		v.setup(VillArt.look(rr, room.role, {}, room.zone), room.npc_spot(), room.npc_spot())
 		v.speed = 6.0
 		v.group = [v]
-		room.add_child(v)
+		ents.add_child(v)
+		room.tree_exiting.connect(func(): if is_instance_valid(v): v.queue_free())
 		room.resident = v
 		Music.duck(true)
 		var greet: String = ["Shut the door, quick.", "You're the Kael boy... come in, warm yourself.", "Mind the floor, it's fresh swept.", "Wipe your boots.", "Not many knock these days."][h.seed_v % 5]
@@ -5183,11 +5183,16 @@ func _activate(b: Vector2i) -> void:
 				sp2.setup(sp[1], sp[2])
 				ents.add_child(sp2)
 				nodes.append(sp2)
+			elif sp[0] == "y":
+				var y := preload("res://scripts/yard_piece.gd").new()
+				y.setup(sp[1], sp[2], sp[3])
+				ents.add_child(y)
+				nodes.append(y)
 			elif sp[0] == "p":
 				var p := preload("res://scripts/props.gd").new()
-				p.setup(sp[1], sp[2], sp[3], sp[4])
 				for m in sp[5]:
 					p.set_meta(m, sp[5][m])
+				p.setup(sp[1], sp[2], sp[3], sp[4])
 				ents.add_child(p)
 				nodes.append(p)
 				if sp[1] == "house":
