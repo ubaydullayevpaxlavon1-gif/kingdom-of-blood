@@ -6,6 +6,8 @@
 <title>Kingdom of Blood</title>
 <link rel="icon" type="image/png" href="index.icon.png">
 <link rel="apple-touch-icon" href="index.apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0a0607">
 <link rel="preload" as="fetch" crossorigin="anonymous" href="g/e-d85698ef7ee6/index.wasm" type="application/wasm">
 <link rel="preload" as="fetch" crossorigin="anonymous" href="g/p0-0b16f8cbe2b8.pck">
 <style>
@@ -22,11 +24,20 @@ h1 b{color:#c81e1e}
 #fill{height:100%;width:0;background:linear-gradient(90deg,#8a1c1c,#e2a24a);transition:width .25s}
 #txt{margin-top:.8em;font-size:14px;color:#cbb898;text-shadow:0 1px 4px #000}
 #notice{display:none;max-width:560px;margin:1em auto 0;padding:.8em;background:#3a1216dd;border:1px solid #9b3943;border-radius:6px;font-size:14px;white-space:pre-line}
+#keep{position:fixed;z-index:3;top:14px;right:14px;width:min(320px,calc(100vw - 28px));box-sizing:border-box;padding:14px 16px;background:#140b0cf2;border:1px solid #a87b3c;border-radius:8px;box-shadow:0 8px 30px #000a;font-family:Georgia,'Times New Roman',serif;color:#e9dcc4;opacity:0;transform:translateY(-12px);transition:.35s;pointer-events:none;touch-action:manipulation}
+#keep.on{opacity:1;transform:none;pointer-events:auto}
+#keep b{display:block;font-size:17px;color:#ffd98a;margin-bottom:5px}
+#keep p{margin:0 0 11px;font-size:13.5px;line-height:1.4;color:#cbb898}
+#keep button{font:700 14px Georgia,serif;padding:9px 15px;border-radius:5px;border:1px solid #a87b3c;cursor:pointer;background:#2a1a16;color:#e9dcc4;margin-right:7px}
+#keep button.yes{background:linear-gradient(#b3262b,#7c1418);color:#fff4dc}
+#keep i{display:block;height:5px;background:#ffffff1f;border-radius:3px;overflow:hidden;margin-bottom:4px}
+#keep i u{display:block;height:100%;width:0;background:#e2a24a}
 </style>
 </head>
 <body>
 <canvas id="canvas">Your browser does not support the canvas tag.</canvas>
 <div id="status"><div id="box"><h1>KINGDOM <b>OF</b> BLOOD</h1><div id="bar"><div id="fill"></div></div><div id="txt">Loading…</div><div id="notice"></div></div></div>
+<div id="keep"></div>
 <script>
 // The rest of the game, part after part, while the menu and the opening are on the screen.
 window.KOB = {
@@ -72,6 +83,74 @@ window.KOB = {
       if (k >= 1) KOB.start();
     }
   }).then(() => { KOB.start(); console.log('KOB menu at ' + Math.round(performance.now()) + ' ms'); st.classList.add('gone'); setTimeout(() => st.remove(), 800); }, fail);
+}());
+</script>
+<script>
+// ---- the game kept on this device: only with the player's leave
+(function () {
+  const FILES = ["/", "/manifest.webmanifest", "/poster.jpg", "/index.icon.png", "/index.apple-touch-icon.png", "/icon-512.png", "/g/e-d85698ef7ee6/index.js", "/g/e-d85698ef7ee6/index.audio.worklet.js", "/g/e-d85698ef7ee6/index.audio.position.worklet.js", "/g/e-d85698ef7ee6/index.wasm", "/g/p0-0b16f8cbe2b8.pck", "/g/p1-c7574a44938c.pck", "/g/p2-061995d9096d.pck", "/g/p3-4998bd9c915f.pck", "/g/p4-22c6e73ebf90.pck"], MB = 112, BOX = 'kob', card = document.getElementById('keep');
+  if (!('serviceWorker' in navigator) || !window.caches || !window.isSecureContext) return;
+  const get = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const set = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  const back = () => { card.classList.remove('on'); const c = document.getElementById('canvas'); if (c) c.focus(); };
+  const show = h => { card.innerHTML = h; card.classList.add('on'); };
+  let install = null;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); install = e; });
+  addEventListener('appinstalled', () => { install = null; back(); });
+
+  // Stores whatever of the current version is missing, then throws the old version away.
+  async function save(tell) {
+    await navigator.serviceWorker.register('/sw.js');
+    const box = await caches.open(BOX); let n = 0;
+    for (const f of FILES) {
+      const fixed = f.startsWith('/g/');
+      if (!(fixed && await box.match(f))) {
+        const r = await fetch(f, fixed ? {} : { cache: 'no-cache' }); if (!r.ok) throw new Error(f + ' ' + r.status);
+        await box.put(f, r);
+      }
+      tell(++n / FILES.length);
+    }
+    for (const q of await box.keys()) if (!FILES.includes(new URL(q.url).pathname)) await box.delete(q);
+    set('kob_keep', 'yes');
+    console.log('KOB saved on this device');
+  }
+  const loaded = () => new Promise(f => { const t = setInterval(() => { if (KOB.ready >= KOB.parts.length) { clearInterval(t); f(); } }, 400); });
+
+  async function yes() {
+    // the browser's own promise not to clear the game and the saved progress away
+    let safe = false; try { safe = !!(navigator.storage && navigator.storage.persist && await navigator.storage.persist()); } catch (e) {}
+    set('kob_keep', 'yes');
+    show('<b>Saving the game…</b><p>Play on - this goes by itself.</p><i><u></u></i>');
+    card.style.pointerEvents = 'none'; document.getElementById('canvas').focus();
+    const u = card.querySelector('u'); u.style.width = '4%';
+    setTimeout(() => { if (u.isConnected) card.classList.remove('on'); }, 6000);      // out of the way of the game
+    const tick = setInterval(() => { u.style.width = Math.max(4, KOB.progress(KOB.parts.length) * 70) + '%'; }, 500);
+    try {
+      await loaded(); clearInterval(tick);
+      await save(k => { u.style.width = 70 + k * 30 + '%'; });
+      console.log('KOB persistent ' + safe);
+      card.style.pointerEvents = '';
+      show('<b>Saved on this device ✓</b><p>Next time it opens fast, even without internet.</p>' + (install ? '<button class="yes">Add game icon</button><button>Close</button>' : ''));
+      const b = card.querySelectorAll('button');
+      if (b.length) { b[0].onclick = () => { const e = install; install = null; back(); if (e) e.prompt(); }; b[1].onclick = back; }
+      setTimeout(back, install ? 15000 : 5000);
+    } catch (e) {
+      clearInterval(tick); console.warn('KOB not saved', e); set('kob_keep', ''); card.style.pointerEvents = '';
+      show('<b>Could not save</b><p>' + (e && e.name === 'QuotaExceededError' ? 'There is not enough free space on this device.' : 'The connection dropped. You can keep playing; it will ask again next time.') + '</p><button>OK</button>');
+      card.querySelector('button').onclick = back; setTimeout(back, 9000);
+    }
+  }
+
+  const ans = get('kob_keep');
+  if (ans === 'yes') { loaded().then(() => save(() => {})).catch(e => console.warn('KOB not saved', e)); return; }
+  if (ans && Date.now() < +ans) return;
+  setTimeout(() => {
+    show('<b>Save the game on this device?</b><p>It will open much faster next time, even without internet, and your progress is kept safer. Takes about ' + MB + ' MB.</p><button class="yes">Yes, save</button><button>Not now</button>');
+    const b = card.querySelectorAll('button');
+    const idle = setTimeout(back, 45000);      // no answer: out of the way, asked again next time
+    b[0].onclick = () => { clearTimeout(idle); yes(); };
+    b[1].onclick = () => { clearTimeout(idle); set('kob_keep', String(Date.now() + 7 * 864e5)); back(); };
+  }, 1500);
 }());
 </script>
 </body>

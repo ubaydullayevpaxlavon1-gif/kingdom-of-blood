@@ -65,7 +65,12 @@ page = open(os.path.join(os.path.dirname(__file__), 'web_shell.html')).read()
 cfg = {"args": [], "canvasResizePolicy": 2, "emscriptenPoolSize": 8, "ensureCrossOriginIsolationHeaders": True, "executable": f"{ed}/index", "mainPack": R[0][0], "experimentalVK": False,
        "fileSizes": {R[0][0]: R[0][1], f"{ed}/index.wasm": len(wasm)}, "focusCanvas": True, "gdextensionLibs": [], "godotPoolSize": 4}
 old = re.search(r'const GODOT_CONFIG = (\{.*?\});\n', open(f'{SRC}/index.html').read()); full = json.loads(old[1]); full.update(cfg)
-page = page.replace('$ENGINE', ed).replace('$P0', R[0][0]).replace('$CONFIG', json.dumps(full)).replace('$PARTS', json.dumps([{'u': f, 'n': a} for f, a, c in R[1:]])).replace('$MB', f'{(wz+R[0][2])/1e6:.0f}')
+page = page.replace('$ENGINE', ed).replace('$P0', R[0][0]).replace('$CONFIG', json.dumps(full)).replace('$PARTS', json.dumps([{'u': f, 'n': a} for f, a, c in R[1:]])).replace('$P0', R[0][0])
+FILES = ['/', '/manifest.webmanifest', '/poster.jpg', '/index.icon.png', '/index.apple-touch-icon.png', '/icon-512.png'] + [f'/{ed}/{f}' for f in ('index.js', 'index.audio.worklet.js', 'index.audio.position.worklet.js', 'index.wasm')] + ['/' + r[0] for r in R]
+page = page.replace('$FILES', json.dumps(FILES)).replace('$TOTALMB', str(round((len(wasm) + sum(r[1] for r in R)) / 1e6)))
+shutil.copy(os.path.join(os.path.dirname(__file__), 'web_sw.js'), f'{OUT}/sw.js')
+json.dump({"name": "Kingdom of Blood", "short_name": "Kingdom of Blood", "start_url": "/", "scope": "/", "id": "/", "display": "fullscreen", "orientation": "landscape", "background_color": "#0a0607", "theme_color": "#0a0607",
+           "description": "Dark fantasy pixel RPG", "icons": [{"src": "/icon-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}]}, open(f'{OUT}/manifest.webmanifest', 'w'))
 open(f'{OUT}/index.html', 'w').write(page)
 for f in ('index.pck', 'index.wasm', 'index.js', 'index.audio.worklet.js', 'index.audio.position.worklet.js'):
     if os.path.exists(f'{OUT}/{f}'): os.remove(f'{OUT}/{f}')
