@@ -12,6 +12,7 @@ var H := 1080.0
 var fogs: Array = []
 var LH := 43.0           # one line of the menu
 var LS := 28             # its lettering
+var ZK := 1.0            # the small print
 
 ## The painting always covers the whole glass; the menu goes with it.
 func _fit() -> void:
@@ -19,12 +20,14 @@ func _fit() -> void:
 	W = v.x
 	H = v.y
 	SC = maxf((W + 100.0) / SRC.x, (H + 24.0) / SRC.y) if v != Vector2(1920, 1080) else 1.06
+	if TouchUI.active: SC = maxf((W + 100.0) / SRC.x, (H + 24.0) / SRC.y) * 1.12          # nearer: a phone is small
 	BASE = Vector2(-44.0 * SC + Game.SL * 4.0 * 0.5, (H - 922.0 * SC) * 0.5)
 	if BASE.x + SRC.x * SC < W + 8.0: BASE.x = W + 8.0 - SRC.x * SC
 	for r in fogs: r.size = v
 	if TouchUI.active:
-		LH = 58.0
-		LS = 40
+		LH = 68.0
+		LS = 58
+		ZK = 1.4
 
 var items: Array = []
 var sel := 0
@@ -242,7 +245,7 @@ func _item_pos(i: int) -> Vector2:
 func _hit(p: Vector2) -> int:
 	for i in items.size():
 		var ip := _item_pos(i)
-		if Rect2(ip.x - 40, ip.y - LH * SC * 0.70, 640, LH * SC * 0.98).has_point(p):
+		if Rect2(ip.x - 40, ip.y - LH * SC * 0.70, 760, LH * SC * 0.98).has_point(p):
 			return i
 	return -1
 
@@ -346,19 +349,19 @@ func _draw_ui() -> void:
 		PackedColorArray([Color(0, 0, 0, 0), Color(0, 0, 0, 0), Color(0, 0, 0, 1), Color(0, 0, 0, 1)]))
 	var a := 1.0 - fade
 	# section header for sub-menus
-	if mode != "main":
+	if mode != "main" and not (TouchUI.active and mode != "cred"):
 		var hdr: String = {"opt": "SETTINGS", "load": "LOAD GAME", "cred": "CREDITS", "wan": "WANDERER"}[mode]
-		var hp := _item_pos(0) + Vector2(0, -46)
-		_txt(f_mono, hdr, hp, 15, Color(0.85, 0.62, 0.32, 0.9 * a))
+		var hp := _item_pos(0) + Vector2(0, -46 - (LS - 28) * 0.9)
+		_txt(f_mono, hdr, hp, int(15 * ZK), Color(0.85, 0.62, 0.32, 0.9 * a))
 		ui.draw_line(hp + Vector2(0, 8), hp + Vector2(220, 8), Color(0.8, 0.55, 0.25, 0.5 * a), 1.0)
 	if mode == "cred":
 		var lines := ["Kingdom of Blood  —  The Twelve Wounds", "", "Design, story & direction", "     the Kingdom of Blood team", "Engine  ·  Godot 4", "Voices & music  ·  original game assets", "Trees & houses  ·  OpenGameArt: LPC (bluecarrot16, Sharm, HughSpectrum),", "   Stendhal (kiheru), Yar, AntumDeluge, pixeltroid, Sevarihk, Jetrel, Roots, C.Nilsson", "   Castle Stormhold  ·  LPC Castle Mega-Pack (bluecarrot16 et al.)", "   CC-BY / CC-BY-SA  ·  full list in CREDITS-OGA.txt", "Steps, hooves, rain & sea  ·  Freesound.org recordists (CC0)", "", "Thank you for playing."]
 		for i in lines.size():
-			_txt(f_reg, lines[i], _item_pos(0) + Vector2(0, i * 25), 17 if lines[i].begins_with("   ") else 19, Color(0.86, 0.8, 0.68, a))
-		var bp := _item_pos(0) + Vector2(0, lines.size() * 25 + 30)
-		ui.draw_colored_polygon(_diamond(bp + Vector2(-23, -9)), Color(0.85, 0.62, 0.3, a))
-		_txt(f_bold, "Back", bp, 28, Color(0.97, 0.92, 0.8, a))
-		ui.draw_line(bp + Vector2(0, 10), bp + Vector2(f_bold.get_string_size("Back", HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x, 10), Color(0.85, 0.62, 0.3, a), 2.0)
+			_txt(f_reg, lines[i], _item_pos(0) + Vector2(0, i * 25 * ZK), int((17 if lines[i].begins_with("   ") else 19) * ZK), Color(0.86, 0.8, 0.68, a))
+		var bp := _item_pos(0) + Vector2(0, (lines.size() * 25 + 30) * ZK)
+		ui.draw_colored_polygon(_diamond(bp + Vector2(-23 * ZK, -9 * ZK)), Color(0.85, 0.62, 0.3, a))
+		_txt(f_bold, "Back", bp, int(28 * ZK), Color(0.97, 0.92, 0.8, a))
+		ui.draw_line(bp + Vector2(0, 10), bp + Vector2(f_bold.get_string_size("Back", HORIZONTAL_ALIGNMENT_LEFT, -1, int(28 * ZK)).x, 10), Color(0.85, 0.62, 0.3, a), 2.0)
 	else:
 		for i in items.size():
 			var it: Array = items[i]
@@ -385,14 +388,14 @@ func _draw_ui() -> void:
 			if on:
 				var w := f.get_string_size(it[0], HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
 				var k := minf(1.0, fmod(t, 1000.0) * 3.0)
-				ui.draw_colored_polygon(_diamond(p + Vector2(-23, -9)), Color(0.85, 0.62, 0.3, a))
-				ui.draw_line(p + Vector2(slide, 10), p + Vector2(slide + w * k, 10), Color(0.85, 0.62, 0.3, a), 2.0)
+				ui.draw_colored_polygon(_diamond(p + Vector2(-23 * ZK, -LS * 0.32)), Color(0.85, 0.62, 0.3, a))
+				ui.draw_line(p + Vector2(slide, LS * 0.3), p + Vector2(slide + w * k, LS * 0.3), Color(0.85, 0.62, 0.3, a), 2.0)
 	if mode == "wan":
 		var wl := ["No quest. No king. The whole world is yours.", "Travel anywhere, sail, fight, summon what you will -", "and mind the knights of the crown.", "Your story is saved apart and stays as it is."]
 		for i in wl.size():
-			_txt(f_reg, wl[i], _item_pos(3) + Vector2(0, 20 + i * 27), 19, Color(0.86, 0.8, 0.68, 0.9 * a))
+			_txt(f_reg, wl[i], _item_pos(3) + Vector2(0, 20 + i * 27 * ZK), int(19 * ZK), Color(0.86, 0.8, 0.68, 0.9 * a))
 	if TouchUI.active:
-		_txt(f_mono, "v4.9  ·  THE TWELVE WOUNDS", Vector2(W - 290 - Game.SR * 4.0, H - 30), 13, Color(0.6, 0.55, 0.48, 0.6 * a), false)
+		_txt(f_mono, "v5.0  ·  THE TWELVE WOUNDS", Vector2(W - 290 - Game.SR * 4.0, H - 30), 13, Color(0.6, 0.55, 0.48, 0.6 * a), false)
 		_dim(a)
 		return
 	# controls
@@ -401,7 +404,7 @@ func _draw_ui() -> void:
 	_txt(f_mono, hint, hp2, 13, Color(0.85, 0.66, 0.35, 0.85 * a), false)
 	_txt(f_mono, "LMB attack  ·  Shift+LMB heavy  ·  RMB block / tap to parry  ·  Space roll", hp2 + Vector2(0, 22), 13, Color(0.6, 0.55, 0.48, 0.75 * a), false)
 	_txt(f_mono, "F lock-on  ·  Q estus  ·  E interact / rest  ·  Tab map  ·  Esc pause", hp2 + Vector2(0, 44), 13, Color(0.6, 0.55, 0.48, 0.75 * a), false)
-	_txt(f_mono, "v4.9  ·  THE TWELVE WOUNDS", Vector2(W - 280, H - 30), 12, Color(0.6, 0.55, 0.48, 0.55 * a), false)
+	_txt(f_mono, "v5.0  ·  THE TWELVE WOUNDS", Vector2(W - 280, H - 30), 12, Color(0.6, 0.55, 0.48, 0.55 * a), false)
 	_dim(a)
 
 func _dim(_a: float) -> void:

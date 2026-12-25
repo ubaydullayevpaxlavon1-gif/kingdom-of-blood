@@ -1212,7 +1212,7 @@ func _m1_begin() -> void:
 			companion.say("At your side, Sir Kael. The trackers marked the hole on your map.")
 			companion.bubble_t = 3.5
 		hud.toast("THE CROWN'S STABLES GIVE YOU SHADOWMANE - PRESS G TO WHISTLE")
-		hud.hint("horse", "SHADOWMANE", "G whistles for your warhorse; she gallops to you from wherever she is. H beside her to ride, H again to climb down - she stays and grazes where you leave her. Shift: gallop (burns stamina). Drawing your weapon or going indoors also puts you on foot."))
+		hud.hint("horse", "SHADOWMANE", "The horseshoe button on the left whistles for your warhorse. Tap it again beside her to ride, and again to climb down. The boot button makes her gallop (burns stamina). Drawing your weapon also puts you on foot." if TouchUI.active else "G whistles for your warhorse; she gallops to you from wherever she is. H beside her to ride, H again to climb down - she stays and grazes where you leave her. Shift: gallop (burns stamina). Drawing your weapon or going indoors also puts you on foot."))
 
 func _m1_companion() -> void:
 	if is_instance_valid(companion):

@@ -9,6 +9,7 @@ class_name TouchUI
 
 static var active := false
 static var me: CanvasLayer = null
+static var run := false          # the boot is down: Kael runs, the horse gallops
 
 const GOLD := Color("c8a060")
 const GOLD_D := Color("6a5030")
@@ -33,9 +34,9 @@ const BTN := [
 	["bag", Vector2(234, 11), 9.0, KEY_I, "tap"],
 	["journal", Vector2(258, 11), 9.0, KEY_O, "tap"],
 	["swap", Vector2(282, 11), 9.0, KEY_1, "tap"],
-	["mount", Vector2(306, 11), 9.0, KEY_H, "tap"],
-	["whistle", Vector2(330, 11), 9.0, KEY_G, "tap"]]
-const WBTN := [["book", Vector2(354, 11), 9.0, KEY_B, "tap"]]
+	["mount", Vector2(26, 152), 13.0, KEY_H, "tap"],
+	["run", Vector2(122, 236), 14.0, KEY_NONE, "tap"]]
+const WBTN := [["book", Vector2(306, 11), 9.0, KEY_B, "tap"]]
 const WMAP := [["travel", Vector2(456, 124), 13.0, KEY_T, "tap"]]
 const MENU_BTN := [
 	["ok", Vector2(440, 232), 17.0, KEY_E, "tap"],
@@ -295,10 +296,12 @@ func _touch(i: int, p: Vector2, down: bool) -> void:
 			look_v = Vector2.ZERO
 			look_moved = false
 			return
-		if mode == "game" and p.x < Game.VW * 0.45 and p.y > 70.0 and stick_id < 0:
+		if mode == "game" and stick_id < 0 and p.distance_to(_home()) < 64.0:
+			# the walking stick stays where it is: the thumb comes to it
 			stick_id = i
-			stick_c = p
+			stick_c = _home()
 			stick_v = Vector2.ZERO
+			_drag(i, p)
 			return
 		if mode == "menu":
 			var mm := _main()
@@ -357,8 +360,7 @@ func _drag(i: int, p: Vector2) -> void:
 	if i == stick_id:
 		var v := p - stick_c
 		if v.length() > STICK_R:
-			# the stick follows the thumb when it slides too far
-			stick_c += v - v.normalized() * STICK_R
+			if mode != "game": stick_c += v - v.normalized() * STICK_R
 			v = v.normalized() * STICK_R
 		stick_v = v / STICK_R
 		if v.length() > 6.0: stick_moved = true
@@ -380,6 +382,8 @@ func _drag(i: int, p: Vector2) -> void:
 			_set_aim(v2.normalized())
 	elif held.get(i, "") == "_mouse":
 		_motion(p, MOUSE_BUTTON_MASK_LEFT)
+
+func _home() -> Vector2: return stick_home + Vector2(Game.SL, Game.VH - 270.0)
 
 func _stick_apply() -> void:
 	var v := stick_v
@@ -407,6 +411,17 @@ func _stick_apply() -> void:
 
 func _press(b: Array) -> void:
 	var id: String = b[0]
+	if id == "run":
+		run = not run
+		Sfx.play("ui")
+		return
+	if id == "mount":
+		# one button for the horse: call her, ride her, climb down
+		var kp2 = get_tree().get_first_node_in_group("player")
+		var ho = kp2.horse() if kp2 else null
+		if kp2 and not kp2.riding and (kp2.crouch or ho == null or not ho.visible or ho.global_position.distance_to(kp2.global_position) >= kp2.REACH_R):
+			press_key(KEY_G)
+			return
 	if id == "swap":
 		# next weapon in the bag
 		var ws: Array = []
@@ -494,8 +509,8 @@ func _draw_ui() -> void:
 		_draw_btn(c, b)
 
 func _draw_stick(c: Node2D) -> void:
-	var cc := stick_c if stick_id >= 0 else stick_home + Vector2(Game.SL, Game.VH - 270.0)
-	var a := 0.85 if stick_id >= 0 else 0.4
+	var cc := stick_c if stick_id >= 0 else _home()
+	var a := 0.9 if stick_id >= 0 else 0.62
 	Puppet.disc(c, cc, STICK_R + 3.0, Color(0, 0, 0, 0.25 * a))
 	Puppet.disc(c, cc, STICK_R, Color(0.06, 0.04, 0.05, 0.45 * a))
 	c.draw_arc(cc, STICK_R, 0, TAU, 40, Color(GOLD.r, GOLD.g, GOLD.b, 0.7 * a), 1.0)
@@ -565,6 +580,7 @@ func _draw_btn(c: Node2D, b: Array) -> void:
 		r += 3.0 + sin(t * 8.0)
 		Puppet.disc(c, p, r + 4.0, Color(1.0, 0.2, 0.1, 0.25))
 	if id == "sneak" and pl and pl.crouch: rim = Color("8fd0a0")
+	if id == "run" and run: rim = Color("ffd060")
 	if id == "interact":
 		rim = Color(1.0, 0.85, 0.45)
 		r += sin(t * 5.0) * 1.0
@@ -669,6 +685,10 @@ func _icon(c: Node2D, id: String, p: Vector2, r: float, col: Color) -> void:
 			Puppet.disc(c, p + Vector2(-3, 0) * q5, 1.6 * q5, col)
 			for j in 2:
 				c.draw_arc(p + Vector2(-3, 0) * q5, (3.5 + j * 3.0) * q5, -0.8, 0.8, 6, col, 1.0)
+		"run":
+			# a boot at speed
+			Puppet.poly(c, PackedVector2Array([p + Vector2(-3, -8) * s, p + Vector2(3, -8) * s, p + Vector2(3, 1) * s, p + Vector2(9, 4) * s, p + Vector2(9, 7) * s, p + Vector2(-3, 7) * s]), Color("ffd060") if run else col)
+			for j in 3: c.draw_line(p + Vector2(-9, -5 + j * 5) * s, p + Vector2(-5, -5 + j * 5) * s, Color("ffd060") if run else col, 1.0)
 		"mount":
 			# a horseshoe
 			var q4 := 1.4 * s

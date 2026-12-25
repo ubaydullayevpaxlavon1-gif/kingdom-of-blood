@@ -311,9 +311,9 @@ func _physics_process(dt: float) -> void:
 			sp = SPEED * (0.5 if water == 1 else 0.42)
 		if Game.w("swift"): sp *= 1.9
 		# Shift while moving: run (burns stamina)
-		if crouch and Input.is_key_pressed(KEY_SHIFT) and inp.length() > 0.1: crouch = false      # up and running
+		if crouch and (Input.is_key_pressed(KEY_SHIFT) or TouchUI.run) and inp.length() > 0.1: crouch = false      # up and running
 		if crouch: sp *= 0.55
-		sprinting = Input.is_key_pressed(KEY_SHIFT) and not swimming and swing <= 0.0 and inp.length() > 0.1 and not locked and Game.st > 2.0 and drink <= 0.0
+		sprinting = (Input.is_key_pressed(KEY_SHIFT) or TouchUI.run) and not swimming and swing <= 0.0 and inp.length() > 0.1 and not locked and Game.st > 2.0 and drink <= 0.0
 		if sprinting:
 			sp *= 1.55
 			Game.st = maxf(0.0, Game.st - 12.0 * dt)
@@ -1624,7 +1624,7 @@ func whistle(hud: Node) -> void:
 			h.come()
 			Sfx.play("whinny"))
 	if hud:
-		hud.hint("horse", "SHADOWMANE", "G whistles for your warhorse; she gallops to you from wherever she is. H beside her to ride, H again to climb down - she stays and grazes where you leave her. Shift: gallop (burns stamina). Drawing your weapon or going indoors also puts you on foot.")
+		hud.hint("horse", "SHADOWMANE", "The horseshoe button on the left whistles for your warhorse. Tap it again beside her to ride, and again to climb down. The boot button makes her gallop (burns stamina). Drawing your weapon also puts you on foot." if TouchUI.active else "G whistles for your warhorse; she gallops to you from wherever she is. H beside her to ride, H again to climb down - she stays and grazes where you leave her. Shift: gallop (burns stamina). Drawing your weapon or going indoors also puts you on foot.")
 
 func try_mount(hud: Node) -> void:
 	if hop_t > 0.0:
@@ -1718,7 +1718,7 @@ func _ride(dt: float, inp: Vector2, hud: Node) -> void:
 	if not (hud and hud.blocking()) and (_atk_pressed() or Input.is_action_just_pressed("block") or Input.is_action_just_pressed("art")):
 		dismount()
 		return
-	var sprint: bool = (Input.is_key_pressed(KEY_SHIFT) or Input.is_action_pressed("dodge") or (TouchUI.active and inp.length() > 0.92)) and Game.st > 1.0 and inp.length() > 0.1
+	var sprint: bool = (Input.is_key_pressed(KEY_SHIFT) or Input.is_action_pressed("dodge") or TouchUI.run) and Game.st > 1.0 and inp.length() > 0.1
 	var sp := (250.0 if sprint else 150.0) * (1.6 if Game.w("swift") else 1.0)
 	if sprint:
 		Game.st = maxf(0.0, Game.st - 14.0 * dt)
