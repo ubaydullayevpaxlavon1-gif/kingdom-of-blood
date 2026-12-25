@@ -70,6 +70,7 @@ func open(m: Node, k: String, where: Dictionary) -> void:
 	for n in main.find_children("*", "CanvasLayer", true, false) + [main]:
 		if n.visible: n.visible = false; hidden.append(n)
 	var w := get_window()
+	add_to_group("own_touch")
 	w.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	w.content_scale_size = Vector2i(1920, 1080)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -509,6 +510,9 @@ func _input(e: InputEvent) -> void:
 	if closing: return
 	get_viewport().set_input_as_handled()
 	if fade < 0.35: return
+	if e is InputEventScreenTouch and TouchUI.me.on_x(e.position):
+		if e.pressed: _key(KEY_ESCAPE, false)
+		return
 	if e is InputEventScreenTouch:
 		ptr = (e.position - org) / sc; keys_used = false
 		_press() if e.pressed else _release()

@@ -87,12 +87,14 @@ func _place(q: Vector2) -> void:
 	Game.waypoint = Game.markers.size() - 1
 	Sfx.play("lock")
 
+var tap_at := Vector2.ZERO
+var kind_x := 999.0
 func _input(e: InputEvent) -> void:
 	if not visible or main == null:
 		return
 	if e is InputEventMouse: by_mouse = true
 	if e is InputEventMouseButton:
-		var q: Vector2 = get_global_mouse_position()
+		var q: Vector2 = TouchUI.at(self)
 		cursor = q
 		if e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_UP:
 			_zoom_at(q, 1.25)
@@ -101,12 +103,21 @@ func _input(e: InputEvent) -> void:
 		elif e.button_index == MOUSE_BUTTON_LEFT:
 			dragging = e.pressed
 			drag_from = q
+			if TouchUI.active:
+				# a finger that did not travel marks the place (or takes the mark away)
+				if e.pressed: tap_at = q
+				elif q.distance_to(tap_at) < 5.0 and open_t > 0.3:
+					if R.has_point(q):
+						if not main.wander: _place(q)
+					elif q.y > R.end.y and q.x > kind_x - 6.0 and q.x < kind_x + 90.0:
+						kind = (kind + 1) % KINDS.size()
+						Sfx.play("ui")
 		elif e.pressed and e.button_index == MOUSE_BUTTON_RIGHT and R.has_point(q):
 			_place(q)
 		get_viewport().set_input_as_handled()
 		return
 	if e is InputEventMouseMotion:
-		var q: Vector2 = get_global_mouse_position()
+		var q: Vector2 = TouchUI.at(self)
 		if dragging:
 			center -= (q - drag_from) * _scale()
 			drag_from = q
@@ -383,10 +394,12 @@ func _draw() -> void:
 		draw_rect(Rect2(lx, ly - 5, 4, 4), item[1])
 		_txt(item[0], Vector2(lx + 6, ly), Color(0.7, 0.62, 0.5))
 		lx += _w(item[0]) + 14
+	kind_x = lx + 4
 	_txt("NEW MARKER", Vector2(lx + 4, ly), Color(0.7, 0.62, 0.5))
 	marker_icon(self, Vector2(lx + _w("NEW MARKER") + 12, ly + 1), kind)
-	_txt("[Q]", Vector2(lx + _w("NEW MARKER") + 18, ly), Color(0.55, 0.47, 0.38))
+	if not TouchUI.active: _txt("[Q]", Vector2(lx + _w("NEW MARKER") + 18, ly), Color(0.55, 0.47, 0.38))
 	var help := "WHEEL zoom · DRAG pan · RMB/E mark · X remove · SPACE track · C me · F mission · M close"
+	if TouchUI.active: help = "Drag to move · tap to mark a place · tap a mark to remove it"
 	if main.wander:
 		help = "WHEEL zoom · DRAG pan · RMB/E mark · T TRAVEL THERE · C me · M close" if not TouchUI.active else "Drag to pan · tap a place, then tap the boot to travel there"
 		var tq := cursor if by_mouse and R.has_point(cursor) else cc

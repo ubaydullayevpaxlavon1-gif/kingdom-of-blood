@@ -30,8 +30,12 @@ var VW := 480.0
 var VH := 270.0
 var PX := 0.0
 var PY := 0.0
+var SL := 0.0          # what the camera hole and the round corners of a phone take from the left and the right
+var SR := 0.0
 func update_view(vp: Viewport) -> bool:
+	# always in the 480x270 measure of the game, even while a finely drawn page (1920x1080) is open
 	var sz := vp.get_visible_rect().size
+	sz /= maxf(0.01, minf(sz.x / 480.0, sz.y / 270.0))
 	if is_equal_approx(sz.x, VW) and is_equal_approx(sz.y, VH):
 		return false
 	VW = sz.x
@@ -283,9 +287,18 @@ func apply_cfg(save := true) -> void:
 			AudioServer.set_bus_name(bi, pair[0])
 			AudioServer.set_bus_send(bi, "Master")
 		AudioServer.set_bus_volume_db(bi, linear_to_db(maxf(0.0001, float(pair[1]))))
+	# a phone always plays on the whole screen ("windowed" there brings the clock and the buttons of the system back)
+	if TouchUI.active or TouchUI.is_phone():
+		if not OS.has_feature("web") and DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_FULLSCREEN:
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+		_save_cfg(save)
+		return
 	var want := DisplayServer.WINDOW_MODE_FULLSCREEN if cfg.full else DisplayServer.WINDOW_MODE_WINDOWED
 	if DisplayServer.window_get_mode() != want and DisplayServer.get_name() != "headless":
 		DisplayServer.window_set_mode(want)
+	_save_cfg(save)
+
+func _save_cfg(save: bool) -> void:
 	if save:
 		var f := FileAccess.open(CFG, FileAccess.WRITE)
 		f.store_string(JSON.stringify(cfg))

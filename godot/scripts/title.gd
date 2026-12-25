@@ -5,8 +5,26 @@ extends Node2D
 ## returns to the 480x270 pixel viewport when it starts.
 
 const SRC := Vector2(1903, 922)
-const SC := 1.06
-const BASE := Vector2(-44.0 * SC, (1080.0 - 922.0 * SC) / 2.0)
+var SC := 1.06
+var BASE := Vector2(-44.0 * 1.06, (1080.0 - 922.0 * 1.06) / 2.0)
+var W := 1920.0          # the visible page: wider on a phone, higher on a tablet
+var H := 1080.0
+var fogs: Array = []
+var LH := 43.0           # one line of the menu
+var LS := 28             # its lettering
+
+## The painting always covers the whole glass; the menu goes with it.
+func _fit() -> void:
+	var v := get_viewport().get_visible_rect().size
+	W = v.x
+	H = v.y
+	SC = maxf((W + 100.0) / SRC.x, (H + 24.0) / SRC.y) if v != Vector2(1920, 1080) else 1.06
+	BASE = Vector2(-44.0 * SC + Game.SL * 4.0 * 0.5, (H - 922.0 * SC) * 0.5)
+	if BASE.x + SRC.x * SC < W + 8.0: BASE.x = W + 8.0 - SRC.x * SC
+	for r in fogs: r.size = v
+	if TouchUI.active:
+		LH = 58.0
+		LS = 40
 
 var items: Array = []
 var sel := 0
@@ -39,8 +57,6 @@ func _ready() -> void:
 	bg.texture = load("res://assets/art/menu_bg.png")
 	bg.centered = false
 	bg.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	bg.scale = Vector2(SC, SC)
-	bg.position = BASE
 	bg_mat = ShaderMaterial.new()
 	bg_mat.shader = preload("res://shaders/menu.gdshader")
 	bg_mat.set_shader_parameter("mask", load("res://assets/art/menu_mask.png"))
@@ -50,6 +66,7 @@ func _ready() -> void:
 	for cfg in [[0.47, 0.06, 0.22, 0.010, Color(0.78, 0.7, 0.95)], [0.64, 0.05, 0.18, -0.006, Color(0.85, 0.72, 0.85)], [0.86, 0.08, 0.28, 0.004, Color(0.45, 0.4, 0.6)]]:
 		var r := ColorRect.new()
 		r.size = Vector2(1920, 1080)
+		fogs.append(r)
 		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var m := ShaderMaterial.new()
 		m.shader = preload("res://shaders/mist.gdshader")
@@ -66,6 +83,7 @@ func _ready() -> void:
 	ui.z_index = 10
 	ui.draw.connect(_draw_ui)
 	add_child(ui)
+	_fit()
 	_main_items()
 	Music.play_theme("title")
 	if "--titleshot" in OS.get_cmdline_user_args():
@@ -110,7 +128,8 @@ func _particles() -> void:
 func _main_items() -> void:
 	mode = "main"
 	var has := Game.has_save()
-	items = [["New Game", "new"], ["Continue", "cont", not has], ["Wanderer", "wan"], ["Load Game", "load", not has], ["Settings", "opt"], ["Credits", "cred"], ["Quit", "quit"]]
+	items = [["New Game", "new"], ["Continue", "cont", not has], ["Wanderer", "wan"], ["Load Game", "load", not has], ["Settings", "opt"], ["Credits", "cred"]]
+	if not OS.has_feature("web"): items.append(["Quit", "quit"])          # a page is closed, not quit
 	if items[sel].size() >= 3 and items[sel][2]:
 		sel = 0
 
@@ -124,6 +143,7 @@ func _wan_items() -> void:
 func _opt_items() -> void:
 	mode = "opt"
 	items = [["Fullscreen", "full"], ["Music", "music"], ["Voices", "voice"], ["Effects", "sfx"], ["Quest Trail", "trail"], ["Back", "back"]]
+	if TouchUI.active: items.pop_front()          # a phone is always on the whole screen
 
 func _load_items() -> void:
 	mode = "load"
@@ -217,12 +237,12 @@ func _go() -> void:
 
 # ---------------------------------------------------------------- input
 func _item_pos(i: int) -> Vector2:
-	return BASE + Vector2(179, 388 + i * 43) * SC
+	return BASE + Vector2(179, (388.0 if LH < 50.0 else 372.0) + i * LH) * SC
 
 func _hit(p: Vector2) -> int:
 	for i in items.size():
 		var ip := _item_pos(i)
-		if Rect2(ip.x - 30, ip.y - 30, 560, 42).has_point(p):
+		if Rect2(ip.x - 40, ip.y - LH * SC * 0.70, 640, LH * SC * 0.98).has_point(p):
 			return i
 	return -1
 
@@ -241,20 +261,36 @@ func _unhandled_input(ev: InputEvent) -> void:
 					var back_to := {"opt": 4, "load": 3, "cred": 5, "wan": 2}.get(mode, 0) as int
 					_main_items(); sel = back_to; Sfx.play("ui")
 	elif ev is InputEventMouseMotion:
-		var p: Vector2 = get_global_mouse_position()
+		var p: Vector2 = make_input_local(ev).position
 		var i := _hit(p)
 		if i >= 0 and i != sel and _enabled(i):
 			sel = i
 			Sfx.play("ui")
 	elif ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
-		var i := _hit(get_global_mouse_position())
+		var p: Vector2 = make_input_local(ev).position
+		if mode == "cred":
+			_fire()
+			return
+		var i := _hit(p)
 		if i >= 0:
 			sel = i
+			if mode == "opt" and items[i][1] in ["music", "voice", "sfx"]:
+				# the bar is set where it is touched
+				var bx := _item_pos(i).x + _bar_x()
+				if p.x > bx - 40.0:
+					Game.cfg[items[i][1]] = clampf(ceilf((p.x - bx) / (_bar_w())) / 10.0, 0.0, 1.0)
+					Game.apply_cfg()
+					Sfx.play("ui")
+				return
 			_fire()
+
+func _bar_x() -> float: return 230.0 * LS / 28.0
+func _bar_w() -> float: return 16.0 * LS / 28.0
 
 # ---------------------------------------------------------------- frame
 func _process(dt: float) -> void:
 	t += dt
+	_fit()
 	if leaving != "":
 		# while the opening is still on its way the menu stays in sight, only dimmed: never a black screen
 		var here: bool = leaving == "quit" or Game.have(1)
@@ -266,8 +302,9 @@ func _process(dt: float) -> void:
 	else:
 		fade = maxf(0.0, fade - dt * 0.6)
 	# slow breathing camera + a touch of mouse parallax
-	var mp := get_global_mouse_position() - Vector2(960, 540)
+	var mp := (get_global_mouse_position() - Vector2(960, 540)) if not TouchUI.active else Vector2.ZERO
 	var drift := Vector2(sin(t * 0.07) * 6.0, sin(t * 0.05) * 3.0) - mp * 0.006
+	bg.scale = Vector2(SC, SC)
 	bg.position = BASE + drift
 	bg_mat.set_shader_parameter("t", t)
 	for m in mists:
@@ -283,7 +320,7 @@ func _process(dt: float) -> void:
 	for b in birds:
 		b.p.x += b.v * dt
 		b.p.y += sin(t * 0.8 + b.ph) * 4.0 * dt
-	birds = birds.filter(func(b): return b.p.x < 2000.0)
+	birds = birds.filter(func(b): return b.p.x < W + 80.0)
 	ui.queue_redraw()
 
 func _txt(f: Font, s: String, p: Vector2, sz: int, c: Color, shadow := true) -> void:
@@ -300,12 +337,12 @@ func _draw_ui() -> void:
 		ui.draw_line(p, p + Vector2(-6, -3 - w), c, 2.0)
 		ui.draw_line(p, p + Vector2(6, -3 - w), c, 2.0)
 	# darken the left edge a little so the menu reads over the forest
-	ui.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(760, 0), Vector2(760, 1080), Vector2(0, 1080)]),
+	ui.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(760, 0), Vector2(760, H), Vector2(0, H)]),
 		PackedColorArray([Color(0, 0, 0, 0.45), Color(0, 0, 0, 0), Color(0, 0, 0, 0), Color(0, 0, 0, 0.45)]))
 	# cinematic letterbox fades
-	ui.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(1920, 0), Vector2(1920, 70), Vector2(0, 70)]),
+	ui.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(W, 0), Vector2(W, 70), Vector2(0, 70)]),
 		PackedColorArray([Color(0, 0, 0, 1), Color(0, 0, 0, 1), Color(0, 0, 0, 0), Color(0, 0, 0, 0)]))
-	ui.draw_polygon(PackedVector2Array([Vector2(0, 1000), Vector2(1920, 1000), Vector2(1920, 1080), Vector2(0, 1080)]),
+	ui.draw_polygon(PackedVector2Array([Vector2(0, H - 80), Vector2(W, H - 80), Vector2(W, H), Vector2(0, H)]),
 		PackedColorArray([Color(0, 0, 0, 0), Color(0, 0, 0, 0), Color(0, 0, 0, 1), Color(0, 0, 0, 1)]))
 	var a := 1.0 - fade
 	# section header for sub-menus
@@ -329,7 +366,7 @@ func _draw_ui() -> void:
 			var on := i == sel
 			var dis := not _enabled(i)
 			var f := f_bold if on else f_reg
-			var sz := 28
+			var sz := LS
 			var col := Color(0.97, 0.92, 0.8) if on else Color(0.8, 0.73, 0.6)
 			if dis:
 				col = Color(0.45, 0.42, 0.4)
@@ -337,14 +374,14 @@ func _draw_ui() -> void:
 			var slide := 6.0 if on else 0.0
 			_txt(f, it[0], p + Vector2(slide, 0), sz, col)
 			if mode == "opt" and it[1] in ["music", "voice", "sfx", "full", "trail"]:
-				var vx := p.x + 230.0
+				var vx := p.x + _bar_x()
 				if it[1] in ["full", "trail"]:
-					_txt(f_reg, "On" if Game.cfg[it[1]] else "Off", Vector2(vx, p.y), 24, col)
+					_txt(f_reg, "On" if Game.cfg[it[1]] else "Off", Vector2(vx, p.y), LS - 4, col)
 				else:
 					var v: float = Game.cfg[it[1]]
 					for b in 10:
 						var on_b := b < int(roundf(v * 10.0))
-						ui.draw_rect(Rect2(vx + b * 16, p.y - 16, 11, 16), Color(0.85, 0.62, 0.3, a) if on_b else Color(0.3, 0.26, 0.22, 0.8 * a))
+						ui.draw_rect(Rect2(vx + b * _bar_w(), p.y - LS * 0.57, _bar_w() * 0.7, LS * 0.57), Color(0.85, 0.62, 0.3, a) if on_b else Color(0.3, 0.26, 0.22, 0.8 * a))
 			if on:
 				var w := f.get_string_size(it[0], HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
 				var k := minf(1.0, fmod(t, 1000.0) * 3.0)
@@ -354,27 +391,34 @@ func _draw_ui() -> void:
 		var wl := ["No quest. No king. The whole world is yours.", "Travel anywhere, sail, fight, summon what you will -", "and mind the knights of the crown.", "Your story is saved apart and stays as it is."]
 		for i in wl.size():
 			_txt(f_reg, wl[i], _item_pos(3) + Vector2(0, 20 + i * 27), 19, Color(0.86, 0.8, 0.68, 0.9 * a))
+	if TouchUI.active:
+		_txt(f_mono, "v4.9  ·  THE TWELVE WOUNDS", Vector2(W - 290 - Game.SR * 4.0, H - 30), 13, Color(0.6, 0.55, 0.48, 0.6 * a), false)
+		_dim(a)
+		return
 	# controls
 	var hp2 := BASE + Vector2(151, 791) * SC
 	var hint := "W/S  select  ·  Enter  confirm" + ("  ·  A/D  adjust" if mode == "opt" else "  ·  Esc  back" if mode != "main" else "")
 	_txt(f_mono, hint, hp2, 13, Color(0.85, 0.66, 0.35, 0.85 * a), false)
 	_txt(f_mono, "LMB attack  ·  Shift+LMB heavy  ·  RMB block / tap to parry  ·  Space roll", hp2 + Vector2(0, 22), 13, Color(0.6, 0.55, 0.48, 0.75 * a), false)
 	_txt(f_mono, "F lock-on  ·  Q estus  ·  E interact / rest  ·  Tab map  ·  Esc pause", hp2 + Vector2(0, 44), 13, Color(0.6, 0.55, 0.48, 0.75 * a), false)
-	_txt(f_mono, "v4.8  ·  THE TWELVE WOUNDS", Vector2(1640, 1050), 12, Color(0.6, 0.55, 0.48, 0.55 * a), false)
+	_txt(f_mono, "v4.9  ·  THE TWELVE WOUNDS", Vector2(W - 280, H - 30), 12, Color(0.6, 0.55, 0.48, 0.55 * a), false)
+	_dim(a)
+
+func _dim(_a: float) -> void:
 	if fade > 0.0:
-		ui.draw_rect(Rect2(0, 0, 1920, 1080), Color(0, 0, 0, fade))
+		ui.draw_rect(Rect2(0, 0, W, H), Color(0, 0, 0, fade))
 		if leaving != "" and not Game.have(1):
 			var pk: float = Game.packs.progress(1)
 			var fa := clampf(fade * 3.0, 0.0, 1.0)
-			ui.draw_rect(Rect2(0, 710, 1920, 200), Color(0.03, 0.02, 0.03, 0.78 * fa))
-			ui.draw_rect(Rect2(0, 710, 1920, 2), Color(0.85, 0.62, 0.3, 0.5 * fa))
-			ui.draw_rect(Rect2(0, 908, 1920, 2), Color(0.85, 0.62, 0.3, 0.5 * fa))
+			ui.draw_rect(Rect2(0, 710, W, 200), Color(0.03, 0.02, 0.03, 0.78 * fa))
+			ui.draw_rect(Rect2(0, 710, W, 2), Color(0.85, 0.62, 0.3, 0.5 * fa))
+			ui.draw_rect(Rect2(0, 908, W, 2), Color(0.85, 0.62, 0.3, 0.5 * fa))
 			var ms := "Preparing the story" + ".".repeat(int(t * 2.0) % 4)
 			var mw := f_bold.get_string_size("Preparing the story", HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x
-			_txt(f_bold, ms, Vector2(960 - mw / 2.0, 798), 40, Color(0.97, 0.92, 0.8, fa))
-			ui.draw_rect(Rect2(560, 836, 800, 12), Color(0.25, 0.2, 0.15, fa))
-			ui.draw_rect(Rect2(560, 836, 800.0 * pk, 12), Color(0.85, 0.62, 0.3, fa))
-			_txt(f_reg, "%d%%" % int(pk * 100.0), Vector2(934, 888), 26, Color(0.9, 0.82, 0.68, fa))
+			_txt(f_bold, ms, Vector2(W / 2.0 - mw / 2.0, 798), 40, Color(0.97, 0.92, 0.8, fa))
+			ui.draw_rect(Rect2(W / 2.0 - 400, 836, 800, 12), Color(0.25, 0.2, 0.15, fa))
+			ui.draw_rect(Rect2(W / 2.0 - 400, 836, 800.0 * pk, 12), Color(0.85, 0.62, 0.3, fa))
+			_txt(f_reg, "%d%%" % int(pk * 100.0), Vector2(W / 2.0 - 26, 888), 26, Color(0.9, 0.82, 0.68, fa))
 
 func _diamond(c: Vector2) -> PackedVector2Array:
 	return PackedVector2Array([c + Vector2(0, -5), c + Vector2(5, 0), c + Vector2(0, 5), c + Vector2(-5, 0)])

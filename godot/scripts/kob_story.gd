@@ -374,6 +374,24 @@ func _input(e: InputEvent) -> void:
 		open_journal()
 		get_viewport().set_input_as_handled()
 
+## A finger on the page: choose a line, turn a leaf, go on.
+func tap(p: Vector2) -> bool:
+	if end_t >= 0.0:
+		TouchUI.me.press_key(KEY_ENTER)
+		return true
+	if choosing and not main.hud.talking:
+		for i in _choices().size():
+			if Rect2(120, 113 + i * 16, 300, 16).has_point(p):
+				if ch_sel == i: TouchUI.me.press_key(KEY_E)
+				else:
+					ch_sel = i
+					Sfx.play("ui")
+		return true
+	if jr_open:
+		TouchUI.me.press_key(KEY_O if not Rect2(90, 40, 300, 190).has_point(p) else (KEY_A if p.x < 240.0 else KEY_D))
+		return true
+	return false
+
 func _ui_draw() -> void:
 	var f: Font = Game.font_m
 	var fs: Font = Game.font_s
@@ -399,7 +417,7 @@ func _ui_draw() -> void:
 			uic.draw_rect(Rect2(x + 2, y - 1, 44.0 * Game.exposure / 100.0, 2), Color(0.9, 0.2, 0.2) if low else col)
 		if lost > 0.35:
 			# the fog eats the minimap
-			var mm := Rect2(404, 8, 66, 66)
+			var mm := Rect2(Vector2(404, 8) + main.hud.mini_off(), Vector2(66, 66))
 			var rr := RandomNumberGenerator.new()
 			rr.seed = int(t * 12.0)
 			for i in int(160 * lost):
@@ -425,7 +443,7 @@ func _ui_draw() -> void:
 	if choosing and not main.hud.talking:
 		uic.draw_rect(Rect2(-Game.PX, -Game.PY, Game.VW, Game.VH), Color(0.05, 0.0, 0.0, 0.8))
 		uic.draw_string(Game.font_big, Vector2(120, 80), "THE FIRST HEART", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(0.85, 0.15, 0.18))
-		uic.draw_string(fs, Vector2(122, 96), "It beats in your hand. Choose.   W/S · E", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.8, 0.75, 0.7))
+		uic.draw_string(fs, Vector2(122, 96), "It beats in your hand. Choose." + ("" if TouchUI.active else "   W/S · E"), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.8, 0.75, 0.7))
 		var c := _choices()
 		for i in c.size():
 			var sel := i == ch_sel
@@ -443,7 +461,7 @@ func _ui_draw() -> void:
 				yy += 12
 			yy += 8
 		if end_t > 8.0:
-			uic.draw_string(fs, Vector2(60, 250), "THE END   ·   press Enter", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.6, 0.55, 0.5, 0.5 + 0.5 * sin(t * 3.0)))
+			uic.draw_string(fs, Vector2(60, 250), ("THE END   ·   press Enter" if not TouchUI.active else "THE END"), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.6, 0.55, 0.5, 0.5 + 0.5 * sin(t * 3.0)))
 
 
 # ================================================================ nodes

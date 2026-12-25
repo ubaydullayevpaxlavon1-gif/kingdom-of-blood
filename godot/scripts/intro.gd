@@ -52,6 +52,9 @@ var bolt := 0.0
 var bell_done := false
 var sub := ["", ""]
 var leaving := -1.0
+var W := 480.0           # the visible page
+var H := 270.0
+var O := Vector2.ZERO    # where the 480x270 of the lettering sits in it: in the middle, at the foot
 var pic_a: Sprite2D
 var pic_b: Sprite2D
 var mat_a: ShaderMaterial
@@ -77,6 +80,7 @@ func _ready() -> void:
 	top.draw.connect(_draw_top.bind(top))
 	add_child(top)
 	set_meta("top", top)
+	add_to_group("cine")
 	if overlay:
 		process_mode = Node.PROCESS_MODE_ALWAYS
 	Music.play_theme("hollow")
@@ -131,6 +135,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 			Sfx.play("ui")
 			_next()
 	elif ev is InputEventMouseButton and ev.pressed:
+		if st < 0.35: return               # a hasty second tap does not throw a page away
 		_next()
 
 func _place(spr: Sprite2D, id: String, k: float) -> void:
@@ -145,11 +150,11 @@ func _place(spr: Sprite2D, id: String, k: float) -> void:
 	var fyp: float = lerpf(f0[1], f1[1], e)
 	var tw := float(spr.texture.get_width())
 	var th := float(spr.texture.get_height())
-	var base := maxf(480.0 / tw, 270.0 / th) * sc
+	var base := maxf(W / tw, H / th) * sc
 	var w := tw * base
 	var h := th * base
-	var x := clampf(240.0 - fxp * w, 480.0 - w, 0.0)
-	var y := clampf(135.0 - fyp * h, 270.0 - h, 0.0)
+	var x := clampf(W * 0.5 - fxp * w, W - w, 0.0)
+	var y := clampf(H * 0.5 - fyp * h, H - h, 0.0)
 	spr.scale = Vector2(base, base)
 	spr.position = Vector2(x, y).round()
 	var m: ShaderMaterial = spr.material
@@ -164,6 +169,10 @@ func _place(spr: Sprite2D, id: String, k: float) -> void:
 var shot_t := 0.0
 func _process(dt: float) -> void:
 	t += dt
+	var vs := get_viewport().get_visible_rect().size
+	W = vs.x
+	H = vs.y
+	O = Vector2(roundf((W - 480.0) / 2.0), H - 270.0)
 	if "--introshot" in OS.get_cmdline_user_args():
 		shot_t += dt
 		if shot_t > 3.5:
@@ -225,7 +234,7 @@ func _process(dt: float) -> void:
 	for p in parts:
 		p.p += p.v * dt
 		p.l -= dt
-		if p.l <= 0.0 or p.p.y < -10 or p.p.y > 280 or p.p.x < -40 or p.p.x > 520:
+		if p.l <= 0.0 or p.p.y < -10 or p.p.y > H + 10 or p.p.x < -40 or p.p.x > W + 40:
 			var np := _spawn(false)
 			p.p = np.p; p.v = np.v; p.l = np.l; p.s = np.s
 	queue_redraw()
@@ -233,15 +242,15 @@ func _process(dt: float) -> void:
 
 func _spawn(any: bool) -> Dictionary:
 	match fx:
-		"dust": return {"p": Vector2(randf() * 480, randf() * 270), "v": Vector2(randf_range(-4, 6), randf_range(-5, 2)), "l": randf_range(3, 8), "s": 1.0}
-		"candle": return {"p": Vector2(randf() * 480, 270 if not any else randf() * 270), "v": Vector2(randf_range(-3, 3), randf_range(-14, -6)), "l": randf_range(4, 10), "s": 1.0}
-		"fog": return {"p": Vector2(randf_range(-40, 480) if any else -40.0, randf_range(120, 270)), "v": Vector2(randf_range(6, 12), 0), "l": 40.0, "s": randf_range(40, 80)}
-		"embers": return {"p": Vector2(randf() * 480, 275 if not any else randf() * 270), "v": Vector2(randf_range(-6, 10), randf_range(-30, -12)), "l": randf_range(3, 9), "s": 1.0}
-		"storm": return {"p": Vector2(randf() * 540 - 30, -5 if not any else randf() * 270), "v": Vector2(-60, 260), "l": 2.0, "s": 1.0}
+		"dust": return {"p": Vector2(randf() * W, randf() * H), "v": Vector2(randf_range(-4, 6), randf_range(-5, 2)), "l": randf_range(3, 8), "s": 1.0}
+		"candle": return {"p": Vector2(randf() * W, H if not any else randf() * H), "v": Vector2(randf_range(-3, 3), randf_range(-14, -6)), "l": randf_range(4, 10), "s": 1.0}
+		"fog": return {"p": Vector2(randf_range(-40, W) if any else -40.0, randf_range(H * 0.45, H)), "v": Vector2(randf_range(6, 12), 0), "l": 40.0, "s": randf_range(40, 80)}
+		"embers": return {"p": Vector2(randf() * W, H + 5 if not any else randf() * H), "v": Vector2(randf_range(-6, 10), randf_range(-30, -12)), "l": randf_range(3, 9), "s": 1.0}
+		"storm": return {"p": Vector2(randf() * (W + 60) - 30, -5 if not any else randf() * H), "v": Vector2(-60, 260), "l": 2.0, "s": 1.0}
 	return {"p": Vector2.ZERO, "v": Vector2.ZERO, "l": 1.0, "s": 1.0}
 
 func _draw() -> void:
-	draw_rect(Rect2(0, 0, 480, 270), Color.BLACK)
+	draw_rect(Rect2(0, 0, W, H), Color.BLACK)
 
 func _draw_top(c: Node2D) -> void:
 	var fade := 1.0 if leaving < 0.0 else maxf(0.0, 1.0 - leaving / 1.2)
@@ -255,16 +264,17 @@ func _draw_top(c: Node2D) -> void:
 	# vignette
 	for i in 6:
 		var a := 0.07 * (6 - i) / 6.0 * fade + 0.04
-		c.draw_rect(Rect2(0, 0, 480, 270), Color(0, 0, 0, 0), false)
-		c.draw_rect(Rect2(i * 6, i * 4, 480 - i * 12, 270 - i * 8), Color(0, 0, 0, a), false, 6.0)
+		c.draw_rect(Rect2(0, 0, W, H), Color(0, 0, 0, 0), false)
+		c.draw_rect(Rect2(i * 6, i * 4, W - i * 12, H - i * 8), Color(0, 0, 0, a), false, 6.0)
 	# letterbox (slides in when a scene opens over the game)
 	var lb := 22.0 * (clampf(t / 0.9, 0.0, 1.0) if overlay else 1.0)
-	c.draw_rect(Rect2(0, 0, 480, lb), Color.BLACK)
-	c.draw_rect(Rect2(0, 270 - lb, 480, lb), Color.BLACK)
+	c.draw_rect(Rect2(0, 0, W, lb), Color.BLACK)
+	c.draw_rect(Rect2(0, H - lb, W, lb), Color.BLACK)
 	var S: Array = steps[clampi(step, 0, steps.size() - 1)]
 	if S[2].has("sting"):
 		var k3 := maxf(0.0, 1.0 - st / 0.5)
-		c.draw_rect(Rect2(0, 0, 480, 270), Color(0.9, 0.1, 0.05, 0.18 * k3))
+		c.draw_rect(Rect2(0, 0, W, H), Color(0.9, 0.1, 0.05, 0.18 * k3))
+	c.draw_set_transform(O)
 	if S[2].has("por") and sub[1] != "":
 		_draw_dialog(c, S[2].por, fade)
 		return
@@ -272,10 +282,10 @@ func _draw_top(c: Node2D) -> void:
 		var k := clampf((st - 0.6) / 1.6, 0.0, 1.0) * fade
 		var ttl := "KINGDOM OF BLOOD"
 		var w := Game.font_big.get_string_size(ttl, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x * 2.0
-		c.draw_set_transform(Vector2(240 - w / 2.0, 128), 0.0, Vector2(2, 2))
+		c.draw_set_transform(O + Vector2(240 - w / 2.0, 128), 0.0, Vector2(2, 2))
 		c.draw_string(Game.font_big, Vector2(1, 1), ttl, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0, 0, 0, k))
 		c.draw_string(Game.font_big, Vector2.ZERO, ttl, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.78, 0.12, 0.1, k))
-		c.draw_set_transform(Vector2.ZERO)
+		c.draw_set_transform(O)
 		var s2 := "BOOK  I  ·  THE  KINGDOM  OF  MEN"
 		var k2 := clampf((st - 2.0) / 1.2, 0.0, 1.0) * fade
 		var w2 := Game.font_h.get_string_size(s2, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
@@ -284,7 +294,7 @@ func _draw_top(c: Node2D) -> void:
 	# subtitle (over a soft dark band so it reads on any painting)
 	if sub[1] != "":
 		for i in 16:
-			c.draw_rect(Rect2(0, 270 - lb - 48 + i * 3, 480, 3), Color(0, 0, 0, 0.04 * i * fade))
+			c.draw_rect(Rect2(-O.x, 270 - lb - 48 + i * 3, W, 3), Color(0, 0, 0, 0.04 * i * fade))
 		var a := clampf(st * 2.0, 0.0, 1.0) * fade
 		var who: String = sub[0]
 		var lines := _wrap(String(sub[1]), 400.0)
@@ -300,6 +310,7 @@ func _draw_top(c: Node2D) -> void:
 			used += ln.length() + 1
 			c.draw_string(Game.font_s, Vector2(x + 1, y + 7 + i * 10), vis, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0, 0, 0, a))
 			c.draw_string(Game.font_s, Vector2(x, y + 6 + i * 10), vis, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.94, 0.88, 0.74, a))
+	if TouchUI.active: return            # a finger has a button for it
 	var hint := "SPACE  next      ESC  skip"
 	c.draw_string(Game.font_s, Vector2(474 - _w(hint), 15), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.5, 0.45, 0.4, 0.6 * fade))
 

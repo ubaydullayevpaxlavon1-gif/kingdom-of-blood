@@ -65,7 +65,7 @@ func _input(e: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and side_menu and not blocking() and not talking and not died:
-		var mi := _menu_at(get_viewport().get_mouse_position())
+		var mi := _menu_at(TouchUI.at(bars))
 		if mi >= 0:
 			menu_click_f = Engine.get_process_frames()
 			get_viewport().set_input_as_handled()
@@ -232,7 +232,43 @@ func _layer(n: String, on: bool, key: Array) -> void:
 	L[1] = k
 	c.queue_redraw()
 
+## On a phone wider than 16:9 the panels keep to the edges of the glass, clear of the camera hole.
+var fit_k := Vector3.ZERO
+func _hug() -> void:
+	var k := Vector3(Game.PX, Game.PY, Game.SL * 1000.0 + Game.SR)
+	if k == fit_k: return
+	fit_k = k
+	var l := Vector2(-Game.PX + Game.SL, -Game.PY)
+	for n in ["status", "quest", "skull", "ops"]: layers[n][0].position = l
+	var r := Vector2(Game.PX - Game.SR, -Game.PY)
+	layers["frame"][0].position = r
+	mini.position = Vector2(MM.position) + r
+
+func mini_off() -> Vector2: return mini.position - Vector2(MM.position)
+
+## Lines of the open menu that a finger can choose: [where, which]. Filled while they are drawn.
+var taps: Array = []
+func tap(p: Vector2) -> bool:
+	if info != "" or talking or died: TouchUI.me.press_key(KEY_E); return true
+	if not (paused or fire != null or menu in ["inv", "shop"]): return false
+	for q in taps:
+		if q[0].has_point(p):
+			var i: int = q[1]
+			if paused: pause_sel = i
+			elif fire != null: fire_sel = i
+			else:
+				var same := menu_sel == i
+				menu_sel = i
+				# in a shop the first tap shows the thing, the second takes it
+				if not same and _menu_items()[i] != "leave":
+					Sfx.play("ui")
+					return true
+			TouchUI.me.press_key(KEY_E)
+			return true
+	return false
+
 func _layers() -> void:
+	if TouchUI.active: _hug()
 	var pl = get_tree().get_first_node_in_group("player")
 	mini.visible = not racing()
 	var on: bool = pl != null and not racing() and not talking and not died and not (card_t >= 0.0 and card_boss)
@@ -401,7 +437,7 @@ func _draw_hud() -> void:
 		for i in lines.size():
 			_txt(lines[i], Vector2(134, 218 + i * 10), Color("e9dcbd"))
 		if int(dlg_chars) >= full.length() and fmod(t, 1.0) < 0.6:
-			_txt("E ▸", Vector2(404, 259), Color("e6c14a"))
+			_txt("E ▸" if not TouchUI.active else "▸", Vector2(404, 259), Color("e6c14a"))
 	# ---- boss card
 	if speed_t > 0.0:
 		_draw_speedlines()
@@ -449,7 +485,7 @@ func _draw_hud() -> void:
 		_draw_menu()
 	if info != "":
 		_draw_info()
-	if show_fps:
+	if show_fps and not TouchUI.active:
 		var fp := Engine.get_frames_per_second()
 		_txt("FPS %d" % fp, Vector2(214, 10), Color("9ad08a") if fp >= 50 else (Color("e0c060") if fp >= 40 else Color("d06a5a")))
 	# ---- pause menu
@@ -459,7 +495,7 @@ func _draw_hud() -> void:
 		_txt("PAUSED", Vector2(240 - _w("PAUSED", Game.font_big, 18) / 2.0, 116), Color("f3e6c0"), Game.font_big, 18)
 		_txt("SOUL LEVEL %d   ·   VIG %d  END %d  STR %d   ·   DEATHS %d" % [Game.lv, Game.vig, Game.endu, Game.strn, Game.deaths], Vector2(240 - _w("SOUL LEVEL %d   ·   VIG %d  END %d  STR %d   ·   DEATHS %d" % [Game.lv, Game.vig, Game.endu, Game.strn, Game.deaths]) / 2.0, 128), Color("a89a80"))
 		var keys := "LMB attack · Shift+LMB heavy · RMB parry · Space roll · C weapon art · F lock-on · Q estus · Shift run · G horse · H ride"
-		_txt(keys, Vector2(240 - _w(keys) / 2.0, 226), Color("6a5a4a"))
+		if not TouchUI.active: _txt(keys, Vector2(240 - _w(keys) / 2.0, 226), Color("6a5a4a"))
 		var opts := ["RESUME", "SAVE GAME", "QUIT TO TITLE"]
 		for i in 3:
 			var on := i == pause_sel
@@ -468,6 +504,9 @@ func _draw_hud() -> void:
 			if on:
 				bars.draw_rect(Rect2(x - 10, 136 + i * 18, 4, 4), Color("c8402f"))
 			_txt(s, Vector2(x, 144 + i * 18), Color("f3e6c0") if on else Color("8a7a6a"), Game.font_h, 14)
+			if i == 0: taps.clear()
+			taps.append([Rect2(140, 131 + i * 18, 200, 18), i])
+		if TouchUI.active: return
 		_txt("W/S select · E confirm · ESC resume", Vector2(240 - _w("W/S select · E confirm · ESC resume") / 2.0, 214), Color("6a5a4a"))
 
 func _draw_portrait() -> void:
@@ -477,7 +516,9 @@ func _draw_portrait() -> void:
 	var k: String = L[2]
 	pdraw.draw_rect(Rect2(0, 0, 62, 62), Color(0.16, 0.06, 0.07))
 	Puppet.disc(pdraw, Vector2(31, 40), 30, Color(0.24, 0.08, 0.09))
-	if k == "hero":
+	if k == "hero" and kael_face:
+		pdraw.draw_texture_rect(kael_face, Rect2(1, 1, 60, 60), false)
+	elif k == "hero":
 		HeroArt.draw(pdraw, Vector2(31, 52), 4.0, {"face": Vector2(0.2, 1).normalized(), "t": t})
 		pdraw.draw_set_transform(Vector2.ZERO)
 	elif k == "npc_elder" and main and main.elder:
@@ -873,7 +914,7 @@ func _draw_big() -> void:
 		var sa := clampf((big_t - 1.0) * 1.5, 0.0, 1.0) * ba
 		_txt(big_sub, Vector2(240 - _w(big_sub) / 2.0, cy + (27.0 if dead else 15.0)), Color(0.78, 0.7, 0.58, sa))
 	if big_style == "died" and big_t > 3.2 and fmod(t, 1.2) < 0.8:
-		var h := "Press E to rise again"
+		var h := "Press E to rise again" if not TouchUI.active else "Tap to rise again"
 		_txt(h, Vector2(240 - _w(h) / 2.0, 230), Color(0.6, 0.52, 0.42))
 
 # ---------------------------------------------------------------- bonfire menu
@@ -980,9 +1021,11 @@ func _draw_fire() -> void:
 			_txt("^", Vector2(170, 104), Color(0.6, 0.5, 0.4))
 		if first + 9 < items.size():
 			_txt("v", Vector2(170, 212), Color(0.6, 0.5, 0.4))
+	taps.clear()
 	for i in range(first, items.size()):
 		var k: String = items[i]
 		var on := i == fire_sel
+		taps.append([Rect2(18, y - 10, 166, 15.0 if fire_mode != "travel" else 11.0), i])
 		var lab: String = labels.get(k, "")
 		if lab == "" and main.fires.has(k):
 			lab = main.fires[k].title + ("  (here)" if k == fire.id else "")
@@ -1072,7 +1115,7 @@ func _rc_input() -> void:
 	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		if not has_meta("ar_m"):
 			set_meta("ar_m", true)
-			var m := bars.get_local_mouse_position()
+			var m := TouchUI.at(bars)
 			for i in 3:
 				if RC_ROW[i].has_point(m): menu_sel = i
 			if RC_GO.grow(3).has_point(m): go = true
@@ -1167,7 +1210,7 @@ func _ar_input() -> void:
 	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		if not has_meta("ar_m"):
 			set_meta("ar_m", true)
-			var m := bars.get_local_mouse_position()
+			var m := TouchUI.at(bars)
 			var R := _ar_rects()
 			for i in 4:
 				if R.rows[i].has_point(m): menu_sel = i
@@ -1379,9 +1422,11 @@ func _draw_menu() -> void:
 		last = first + 9
 		if first > 0: _txt("^", Vector2(210, 72), Color(0.6, 0.5, 0.4))
 		if last < items.size(): _txt("v", Vector2(210, 218), Color(0.6, 0.5, 0.4))
+	taps.clear()
 	for i in range(first, last):
 		var k: String = items[i]
 		var on := i == menu_sel
+		taps.append([Rect2(64, y - 11, 170, 15), i])
 		var owned := menu == "inv" and k in Game.weapons
 		var lab: String
 		if k == "leave":
@@ -1445,6 +1490,7 @@ func _draw_menu() -> void:
 		_txt("Found in chests and sold", Vector2(242, 90), Color("6a5a4a"))
 		_txt("by merchants.", Vector2(242, 102), Color("6a5a4a"))
 	var help := "W/S select · E equip · 1-6 quick swap · I/ESC close" if menu == "inv" else "W/S select · E buy · ESC leave"
+	if TouchUI.active: help = "Tap to look, tap again to take it"
 	_txt(help, Vector2(240 - _w(help) / 2.0, 224), Color(0.5, 0.42, 0.34))
 
 ## The tracked map marker shown in the world: a pin over the spot, or an arrow at the screen edge.
@@ -1480,7 +1526,7 @@ func _draw_waypoint() -> void:
 func _draw_crosshair() -> void:
 	if blocking() or died or main == null or TouchUI.active:
 		return
-	var q := bars.get_global_mouse_position()
+	var q := TouchUI.at(bars)
 	var hot := false
 	var wm: Vector2 = Game.mouse_world(main.player)
 	for e in get_tree().get_nodes_in_group("enemy"):
@@ -1662,13 +1708,14 @@ func _draw_minimap_frame() -> void:
 	if main:
 		var zn: String = main.zone_title()
 		var pw := maxf(52.0, _w(zn) + 12.0)
-		var plate := Rect2(mc.x - pw / 2.0, MM.end.y + 9, pw, 11)
+		var px := minf(mc.x, 478.0 - pw / 2.0)
+		var plate := Rect2(px - pw / 2.0, MM.end.y + 9, pw, 11)
 		_orn(plate, 1.0)
-		_ctxt(zn, mc.x, plate.end.y - 3, CREAM)
+		_ctxt(zn, px, plate.end.y - 3, CREAM)
 		var ck := Game.clock() + "  ·  Day %d" % Game.day
 		if main.has_method("season_name"):
 			ck += "  ·  " + main.season_name()
-		_ctxt(ck, mc.x, plate.end.y + 8, Color(0.66, 0.6, 0.5))
+		_ctxt(ck, minf(mc.x, 477.0 - _w(ck) / 2.0), plate.end.y + 8, Color(0.66, 0.6, 0.5))
 
 func _slot_frame(r: Rect2, hot := false) -> void:
 	bars.draw_rect(r, Color(0.07, 0.04, 0.05, 0.95))
@@ -1808,7 +1855,7 @@ func _menu_at(p: Vector2) -> int:
 	return -1
 
 func mouse_on_menu() -> bool:
-	return side_menu and not blocking() and (_menu_at(get_viewport().get_mouse_position()) >= 0 or Engine.get_process_frames() - menu_click_f < 3)
+	return side_menu and not blocking() and (_menu_at(TouchUI.at(bars)) >= 0 or Engine.get_process_frames() - menu_click_f < 3)
 
 func _menu_icon(id: String, p: Vector2, col: Color) -> void:
 	var d := col.darkened(0.45)
@@ -1864,7 +1911,7 @@ func _menu_icon(id: String, p: Vector2, col: Color) -> void:
 func _draw_side_menu() -> void:
 	if not side_menu:
 		return
-	var hov := _menu_at(get_viewport().get_mouse_position()) if not blocking() else -1
+	var hov := _menu_at(TouchUI.at(bars)) if not blocking() else -1
 	for i in MENU_ITEMS.size():
 		var it: Array = MENU_ITEMS[i]
 		var r := _menu_rect(i)

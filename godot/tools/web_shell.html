@@ -39,6 +39,23 @@ h1 b{color:#c81e1e}
 <div id="status"><div id="box"><h1>KINGDOM <b>OF</b> BLOOD</h1><div id="bar"><div id="fill"></div></div><div id="txt">Loading…</div><div id="notice"></div></div></div>
 <div id="keep"></div>
 <script>
+// Phones: the game takes the whole glass at the first touch (a browser allows it only there), and lies on its side.
+(() => {
+  const coarse = matchMedia('(pointer:coarse)').matches || /Android|iPhone|iPad/.test(navigator.userAgent), d = document, e = d.documentElement;
+  if (!coarse) return;
+  const go = () => {
+    if (d.fullscreenElement || d.webkitFullscreenElement || matchMedia('(display-mode:fullscreen)').matches) return;
+    const f = e.requestFullscreen || e.webkitRequestFullscreen;
+    if (!f) return;
+    try { Promise.resolve(f.call(e, { navigationUI: 'hide' })).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {}); } catch (x) {}
+  };
+  for (const n of ['touchend', 'pointerup', 'click']) addEventListener(n, go, { capture: true, passive: true });
+  // the camera hole and the round corners, as parts of the width
+  const q = d.createElement('div');
+  q.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)';
+  addEventListener('DOMContentLoaded', () => d.body.append(q));
+  window.kobSafe = () => { const c = getComputedStyle(q), w = innerWidth || 1; return (parseFloat(c.paddingLeft) || 0) / w + ',' + (parseFloat(c.paddingRight) || 0) / w; };
+})();
 // The rest of the game, part after part, while the menu and the opening are on the screen.
 window.KOB = {
   parts: $PARTS, buf: [], got: [], ready: 0, on: false,

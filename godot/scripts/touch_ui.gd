@@ -31,7 +31,7 @@ const BTN := [
 	["pause", Vector2(186, 11), 9.0, KEY_ESCAPE, "tap"],
 	["map", Vector2(210, 11), 9.0, KEY_M, "tap"],
 	["bag", Vector2(234, 11), 9.0, KEY_I, "tap"],
-	["journal", Vector2(258, 11), 9.0, KEY_N, "tap"],
+	["journal", Vector2(258, 11), 9.0, KEY_O, "tap"],
 	["swap", Vector2(282, 11), 9.0, KEY_1, "tap"],
 	["mount", Vector2(306, 11), 9.0, KEY_H, "tap"],
 	["whistle", Vector2(330, 11), 9.0, KEY_G, "tap"]]
@@ -41,7 +41,12 @@ const MENU_BTN := [
 	["ok", Vector2(440, 232), 17.0, KEY_E, "tap"],
 	["back", Vector2(398, 248), 12.0, KEY_ESCAPE, "tap"]]
 
+const SKIP := [["skip", Vector2(456, 18), 12.0, KEY_ESCAPE, "tap"]]
+const CLOSE := [["close", Vector2(456, 18), 13.0, KEY_ESCAPE, "tap"]]
+const OURS := 77             # the mark of the mouse events made here out of touches
+
 var root: Node2D
+var unit := 1.0             # viewport units in one unit of the 480x270 page
 var mode := "off"           # off · game · menu
 var stick_id := -1
 var stick_c := Vector2(70, 205)
@@ -50,13 +55,13 @@ var stick_v := Vector2.ZERO
 var stick_dir := Vector2i.ZERO
 var held := {}              # touch index -> button id
 var flash := {}             # button id -> time it was pressed (for the press glow)
-var fs_asked := false
 var aim_id := -1            # the finger on the attack button: drag it to aim, hold it to keep swinging
 var aim_v := Vector2.ZERO
 var atk_rep := 0.0
 var aim_dragged := false    # this press turned the aim (as opposed to a plain tap)
 var last_atk_tap := -9.0
-var pushing := false
+var stick_moved := false
+var down_f := 0
 # the second stick (right thumb): where Kael looks - he keeps looking there after the thumb lifts
 var look_id := -1
 var look_c := Vector2.ZERO
@@ -73,14 +78,17 @@ func _init() -> void:
 	me = self
 
 func _ready() -> void:
-	active = OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios") or OS.has_feature("web_android") \
-		or OS.has_feature("web_ios") or OS.has_feature("mobile_edition") or "--touch" in OS.get_cmdline_user_args() or _url_says_mobile()
+	active = is_phone() or _url_says_mobile()
 	root = Node2D.new()
 	root.draw.connect(_draw_ui)
 	add_child(root)
 	get_tree().set_quit_on_go_back(false)
 	if active:
 		_go_touch()
+
+static func is_phone() -> bool:
+	return OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios") or OS.has_feature("web_android") \
+		or OS.has_feature("web_ios") or OS.has_feature("mobile_edition") or "--touch" in OS.get_cmdline_user_args()
 
 func _url_says_mobile() -> bool:
 	if not OS.has_feature("web"):
@@ -106,6 +114,29 @@ func _notification(what: int) -> void:
 		# Android back button: the same as Escape (pause menu, close a window)
 		_key(KEY_ESCAPE, true)
 		_key(KEY_ESCAPE, false)
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN and active and OS.has_feature("android"):
+		# back from another app: take the whole glass again
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+
+## What the camera hole and the round corners take, in the game's own measure.
+var safe_t := 0.0
+func _safe() -> void:
+	var ws := Vector2(DisplayServer.window_get_size())
+	if ws.x < 1.0: return
+	var l := 0.0
+	var r := 0.0
+	if OS.has_feature("android") or OS.has_feature("ios"):
+		var a := DisplayServer.get_display_safe_area()
+		if a.size.x > ws.x * 0.5:
+			l = float(a.position.x)
+			r = ws.x - float(a.end.x)
+	elif OS.has_feature("web"):
+		var v = JavaScriptBridge.eval("(window.kobSafe?window.kobSafe():'0,0')", true)
+		if typeof(v) == TYPE_STRING:
+			l = float(v.get_slice(",", 0)) * ws.x
+			r = float(v.get_slice(",", 1)) * ws.x
+	Game.SL = clampf(l / ws.x * Game.VW, 0.0, 44.0)
+	Game.SR = clampf(r / ws.x * Game.VW, 0.0, 44.0)
 
 ## --------------------------------------------------------------------------- state
 func _main() -> Node:
@@ -130,12 +161,18 @@ func _process(dt: float) -> void:
 		if root.visible:
 			root.visible = false
 		return
-	# phones: in the game world fill the whole screen; title / intro keep their framed 16:9
-	var want := Window.CONTENT_SCALE_ASPECT_EXPAND if _main() != null else Window.CONTENT_SCALE_ASPECT_KEEP
-	if get_tree().root.content_scale_aspect != want:
-		get_tree().root.content_scale_aspect = want
-	if _main() == null:
-		Game.update_view(get_viewport())
+	# phones: every page fills the whole screen
+	if get_tree().root.content_scale_aspect != Window.CONTENT_SCALE_ASPECT_EXPAND:
+		get_tree().root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+	Game.update_view(get_viewport())
+	# some pages are drawn finer (1920x1080): the buttons keep the size a thumb needs
+	unit = _unit()
+	root.scale = Vector2(unit, unit)
+	layer = 140 if get_tree().get_first_node_in_group("own_touch") else 120
+	safe_t -= dt
+	if safe_t <= 0.0:
+		safe_t = 1.0
+		_safe()
 	var nm := _ctx()
 	if nm != mode:
 		# leaving play: let go of everything held
@@ -161,7 +198,7 @@ func _release_all() -> void:
 	aim_id = -1
 	aim_v = Vector2.ZERO
 	for a in ["left", "right", "up", "down"]:
-		Input.action_release(a)
+		if InputMap.has_action(a): Input.action_release(a)
 	stick_id = -1
 	stick_v = Vector2.ZERO
 	stick_dir = Vector2i.ZERO
@@ -179,14 +216,28 @@ const MAP_BTN := [
 ## right edge and the top row stays centred.
 func _pos(b: Array) -> Vector2:
 	var p: Vector2 = b[1]
+	if p.x > 430.0 and p.y < 30.0:
+		return Vector2(Game.VW - 480.0 + p.x - Game.SR, p.y)
 	if p.y < 30.0:
 		return p + Vector2(Game.PX, 0)
 	if p.x > 300.0:
-		return p + Vector2(Game.VW - 480.0, Game.VH - 270.0)
-	return p + Vector2(0, Game.VH - 270.0)
+		return p + Vector2(Game.VW - 480.0 - Game.SR, Game.VH - 270.0)
+	return p + Vector2(Game.SL, Game.VH - 270.0)
+
+## The cross in the corner of a page that reads its own touches.
+func on_x(p: Vector2) -> bool:
+	return active and Game.VW > 525.0 and (p / _unit()).distance_to(_pos(CLOSE[0])) < 20.0
+
+func _unit() -> float:
+	var vs := get_viewport().get_visible_rect().size
+	return maxf(0.01, minf(vs.x / 480.0, vs.y / 270.0))
 
 func _buttons() -> Array:
 	var mr := _main()
+	if mode == "menu":
+		if get_tree().get_first_node_in_group("own_touch"): return CLOSE if Game.VW > 525.0 else []      # the bag and the card table read the rest themselves
+		if get_tree().get_first_node_in_group("cine"): return SKIP
+		if mr == null: return []                                          # title, loading: the page itself is touched
 	if mode == "game" and mr and mr.mine and mr.mine.has_method("drive"):
 		return BTN.filter(func(b): return b[0] in ["attack", "dodge", "pause"])
 	if mode == "game":
@@ -197,7 +248,7 @@ func _buttons() -> Array:
 	return MENU_BTN
 
 func _btn(id: String) -> Variant:
-	for b in BTN + MENU_BTN + MAP_BTN + WBTN + WMAP:
+	for b in BTN + SKIP + MENU_BTN + MAP_BTN + WBTN + WMAP:
 		if b[0] == id:
 			return b
 	return null
@@ -208,20 +259,18 @@ func _input(e: InputEvent) -> void:
 		_go_touch()
 	if not active:
 		return
-	if e is InputEventMouse and not pushing:
+	if e is InputEventMouse and e.device != OURS:
 		# a phone browser follows every touch with an imitation mouse click: swallow it
 		get_viewport().set_input_as_handled()
 		return
 	if e is InputEventScreenTouch:
 		if "--touchdbg" in OS.get_cmdline_user_args():
 			print("touch at ", e.position, " vp ", get_viewport().get_visible_rect().size)
-		if e.pressed and not fs_asked and OS.has_feature("web"):
-			fs_asked = true
-			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
-		_touch(e.index, e.position, e.pressed)
+		unit = _unit()
+		_touch(e.index, e.position / unit, e.pressed)
 		get_viewport().set_input_as_handled()
 	elif e is InputEventScreenDrag:
-		_drag(e.index, e.position)
+		_drag(e.index, e.position / unit)
 		get_viewport().set_input_as_handled()
 
 func _touch(i: int, p: Vector2, down: bool) -> void:
@@ -237,6 +286,9 @@ func _touch(i: int, p: Vector2, down: bool) -> void:
 					atk_rep = 0.45
 				_press(b)
 				return
+		if mode == "game" and p.distance_to(Vector2(Game.VW - 43.0 - Game.SR, 41)) < 36.0:
+			press_key(KEY_N)                # the round map: near, wider, widest
+			return
 		if mode == "game" and p.x >= Game.VW * 0.5 and p.y > 100.0 and look_id < 0:
 			look_id = i
 			look_c = p
@@ -249,10 +301,17 @@ func _touch(i: int, p: Vector2, down: bool) -> void:
 			stick_v = Vector2.ZERO
 			return
 		if mode == "menu":
+			var mm := _main()
+			if mm and not get_tree().get_first_node_in_group("cine"):
+				var q: Vector2 = p - Vector2(Game.PX, Game.PY)
+				var ks = mm.get("story")
+				if (ks and ks.has_method("tap") and ks.tap(q)) or (mm.hud and mm.hud.tap(q)): return
 			if p.x < Game.VW * 0.4 and p.y > 120.0 and stick_id < 0 and _main() != null:
 				# a stick in menus too: up / down through the lists
 				stick_id = i
 				stick_c = p
+				stick_v = Vector2.ZERO
+				stick_moved = false
 				return
 			_mouse(p, true)
 			held[i] = "_mouse"
@@ -261,6 +320,10 @@ func _touch(i: int, p: Vector2, down: bool) -> void:
 			stick_id = -1
 			stick_v = Vector2.ZERO
 			_stick_apply()
+			if mode == "menu" and not stick_moved:
+				# it was a tap after all: on a line of the page under the thumb
+				_mouse(p, true)
+				_mouse(p, false)
 			return
 		if i == look_id:
 			look_id = -1
@@ -298,6 +361,7 @@ func _drag(i: int, p: Vector2) -> void:
 			stick_c += v - v.normalized() * STICK_R
 			v = v.normalized() * STICK_R
 		stick_v = v / STICK_R
+		if v.length() > 6.0: stick_moved = true
 		_stick_apply()
 	elif i == look_id:
 		var v3 := p - look_c
@@ -315,13 +379,7 @@ func _drag(i: int, p: Vector2) -> void:
 			aim_dragged = true
 			_set_aim(v2.normalized())
 	elif held.get(i, "") == "_mouse":
-		var mm := InputEventMouseMotion.new()
-		mm.position = p
-		mm.global_position = p
-		mm.button_mask = MOUSE_BUTTON_MASK_LEFT
-		pushing = true
-		get_viewport().push_input(mm, true)
-		pushing = false
+		_motion(p, MOUSE_BUTTON_MASK_LEFT)
 
 func _stick_apply() -> void:
 	var v := stick_v
@@ -372,20 +430,45 @@ func _key(k: int, down: bool) -> void:
 	ev.pressed = down
 	Input.parse_input_event(ev)
 
-func _mouse(p: Vector2, down: bool) -> void:
+## A key pressed and let go, long enough for the game to see it.
+func press_key(k: int) -> void:
+	_key(k, true)
+	get_tree().create_timer(0.06, true).timeout.connect(func(): _key(k, false))
+
+## Where the pointer is, in the own measure of a page: the finger on a phone (the system's mouse never moves there).
+static var finger := Vector2.ZERO           # viewport units
+static func at(c: CanvasItem) -> Vector2:
+	return c.get_global_transform_with_canvas().affine_inverse() * finger if active else c.get_local_mouse_position()
+
+## The game's menus ask the mouse where it is, so the finger moves the real one (in window pixels).
+func _motion(p: Vector2, mask := 0) -> void:
+	finger = p * unit
+	var w: Vector2 = get_viewport().get_screen_transform() * (p * unit)
 	var mm := InputEventMouseMotion.new()
-	mm.position = p
-	mm.global_position = p
-	pushing = true
-	get_viewport().push_input(mm, true)
+	mm.device = OURS
+	mm.position = w
+	mm.global_position = w
+	mm.button_mask = mask
+	Input.parse_input_event(mm)
+
+func _mouse(p: Vector2, down: bool) -> void:
+	if not down and Engine.get_process_frames() - down_f < 3:
+		# a very quick tap: some menus look at the button only once a frame
+		get_tree().create_timer(0.05, true).timeout.connect(func():
+			down_f = -9
+			_mouse(p, false))
+		return
+	_motion(p, 0 if down else MOUSE_BUTTON_MASK_LEFT)
+	if down: down_f = Engine.get_process_frames()
+	var w: Vector2 = get_viewport().get_screen_transform() * (p * unit)
 	var mb := InputEventMouseButton.new()
+	mb.device = OURS
 	mb.button_index = MOUSE_BUTTON_LEFT
 	mb.pressed = down
-	mb.position = p
-	mb.global_position = p
+	mb.position = w
+	mb.global_position = w
 	mb.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
-	get_viewport().push_input(mb, true)
-	pushing = false
+	Input.parse_input_event(mb)
 
 ## --------------------------------------------------------------------------- drawing
 func _draw_ui() -> void:
@@ -398,6 +481,7 @@ func _draw_ui() -> void:
 		var s := "Telefonni yotqizing  /  Rotate your phone"
 		c.draw_string(f, Vector2(Game.VW / 2.0 - f.get_string_size(s, 0, -1, 8).x / 2.0, Game.VH / 2.0), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, GOLD)
 		return
+	if get_tree().get_first_node_in_group("title_card"): return        # the name of a chapter stands alone
 	if mode == "game" or (mode == "menu" and stick_id >= 0):
 		_draw_stick(c)
 	if mode == "game":
@@ -410,7 +494,7 @@ func _draw_ui() -> void:
 		_draw_btn(c, b)
 
 func _draw_stick(c: Node2D) -> void:
-	var cc := stick_c if stick_id >= 0 else stick_home + Vector2(0, Game.VH - 270.0)
+	var cc := stick_c if stick_id >= 0 else stick_home + Vector2(Game.SL, Game.VH - 270.0)
 	var a := 0.85 if stick_id >= 0 else 0.4
 	Puppet.disc(c, cc, STICK_R + 3.0, Color(0, 0, 0, 0.25 * a))
 	Puppet.disc(c, cc, STICK_R, Color(0.06, 0.04, 0.05, 0.45 * a))
@@ -429,7 +513,7 @@ func _draw_stick(c: Node2D) -> void:
 
 ## The look stick: a crimson ring with an eye; the arrow shows where Kael is looking.
 func _draw_look(c: Node2D) -> void:
-	var home := LOOK_HOME + Vector2(Game.VW - 480.0, Game.VH - 270.0)
+	var home := LOOK_HOME + Vector2(Game.VW - 480.0 - Game.SR, Game.VH - 270.0)
 	var cc := look_c if look_id >= 0 else home
 	var a := 0.9 if look_id >= 0 else 0.45
 	var R := STICK_R if look_id >= 0 else 20.0
@@ -538,7 +622,7 @@ func _icon(c: Node2D, id: String, p: Vector2, r: float, col: Color) -> void:
 			c.draw_line(p + b, p + b + Vector2(-2, 0) * s, Color.WHITE, 2.0)
 			c.draw_line(p + Vector2(-9, 3) * s, p + Vector2(-3, 9) * s, GOLD, 3.0)
 			c.draw_line(p + Vector2(-7, 7) * s, p + Vector2(-10, 10) * s, Color("6a3a20"), 3.0)
-		"dodge":
+		"dodge", "skip":
 			for j in 3:
 				var x := (-6.0 + j * 5.0) * s
 				c.draw_polyline(PackedVector2Array([p + Vector2(x, -5 * s), p + Vector2(x + 4 * s, 0), p + Vector2(x, 5 * s)]), col, 1.5)
@@ -623,6 +707,9 @@ func _icon(c: Node2D, id: String, p: Vector2, r: float, col: Color) -> void:
 			c.draw_set_transform(Vector2.ZERO)
 		"ok":
 			c.draw_polyline(PackedVector2Array([p + Vector2(-7, 0) * s, p + Vector2(-2, 6) * s, p + Vector2(8, -6) * s]), col, 2.5)
+		"close":
+			c.draw_line(p + Vector2(-5, -5) * s, p + Vector2(5, 5) * s, col, 2.5)
+			c.draw_line(p + Vector2(5, -5) * s, p + Vector2(-5, 5) * s, col, 2.5)
 		"zin", "zout":
 			c.draw_line(p + Vector2(-5, 0) * s * 1.3, p + Vector2(5, 0) * s * 1.3, col, 2.0)
 			if id == "zin":

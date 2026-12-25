@@ -52,6 +52,7 @@ var list: Array = []
 func open(m: Node) -> void:
 	main = m
 	layer = 130
+	add_to_group("own_touch")
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	get_tree().paused = true
 	main.hud.process_mode = Node.PROCESS_MODE_DISABLED
@@ -61,7 +62,7 @@ func open(m: Node) -> void:
 	w.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	w.content_scale_size = Vector2i(1920, 1080)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	touch = DisplayServer.is_touchscreen_available()
+	touch = TouchUI.active or DisplayServer.is_touchscreen_available()
 	f_reg = load("res://assets/fonts/libre-baskerville-latin-400-normal.woff"); f_bold = load("res://assets/fonts/libre-baskerville-latin-700-normal.woff")
 	for f in [f_reg, f_bold]: f.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
 	tx["plate"] = load(D + "plate.webp"); tx["held"] = load("res://assets/arms/held.png")
@@ -187,6 +188,9 @@ func _input(e: InputEvent) -> void:
 	if closing: return
 	get_viewport().set_input_as_handled()
 	if fade < 0.4: return
+	if e is InputEventScreenTouch and TouchUI.me.on_x(e.position):
+		if e.pressed: close()
+		return
 	if e is InputEventScreenTouch:
 		touch = true; ptr = (e.position - org) / sc
 		if e.pressed: drag_y = ptr.y; drag_n = 0
@@ -216,7 +220,7 @@ func _unhandled_input(_e: InputEvent) -> void: get_viewport().set_input_as_handl
 
 func _tap(finger: bool) -> void:
 	for b in btn:
-		if b[0].has_point(ptr):
+		if (b[0].grow(16) if finger else b[0]).has_point(ptr):
 			if not b[3]: Sfx.play("deny", -8.0); return
 			match b[1]:
 				"close": close()

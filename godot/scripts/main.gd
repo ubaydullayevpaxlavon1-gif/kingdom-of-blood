@@ -1349,7 +1349,6 @@ func _olland_scene() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 60
 	add_child(layer)
-	_fit_cine(layer)
 	var c = preload("res://scripts/intro.gd").new()
 	c.steps = c.OLLAND
 	c.overlay = true
@@ -3281,10 +3280,12 @@ func boss_killed(kind: String) -> void:
 
 ## Phones: the screen is wider than 480x270, so the world view widens to fill it and the
 ## HUD (drawn for 480x270) is centred inside.
+var fit_sz := Vector2(480, 270)
 func _fit_view() -> void:
-	if not Game.update_view(get_viewport()):
-		return
+	Game.update_view(get_viewport())
 	var sz := Vector2(Game.VW, Game.VH)
+	if sz == fit_sz: return
+	fit_sz = sz
 	post.size = sz
 	atmos_rect.size = sz
 	for m in [post.material, atmos, floor_mat]:

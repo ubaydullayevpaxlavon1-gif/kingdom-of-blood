@@ -568,7 +568,7 @@ func input(h: Node) -> void:
 		_shut()
 		Sfx.play("ui")
 		return
-	var m: Vector2 = h.bars.get_local_mouse_position()
+	var m: Vector2 = TouchUI.at(h.bars)
 	var click := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	if m.distance_to(mouse_at) > 1.0 or click and not mouse_was:
 		mouse_at = m

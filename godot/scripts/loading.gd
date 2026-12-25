@@ -4,8 +4,9 @@ extends Node2D
 ## a line of lore under the crest, and a quiet spinner in the corner. Renders at 1920x1080 for crisp paintings;
 ## the pixel-art viewport is restored right before the world takes over (veil.gd holds the last painting meanwhile).
 
-const W := 1920.0
-const H := 1080.0
+var W := 1920.0          # the visible page: 1080 high on a wide phone, 1920 wide on a tablet
+var H := 1080.0
+var veil_r: ColorRect
 const SHOT := 4.6
 const MIN_TIME := 5.0
 const GUT := 24.0
@@ -77,7 +78,8 @@ func _ready() -> void:
 	cl.layer = 10
 	add_child(cl)
 	var cr := ColorRect.new()
-	cr.size = Vector2(W, H)
+	veil_r = cr
+	_fit()
 	cr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	grade = ShaderMaterial.new()
 	grade.shader = preload("res://shaders/loading_grade.gdshader")
@@ -85,8 +87,15 @@ func _ready() -> void:
 	cl.add_child(cr)
 	Music.play_theme("title")
 
+func _fit() -> void:
+	var v := get_viewport().get_visible_rect().size
+	W = v.x
+	H = v.y
+	veil_r.size = v
+
 func _process(dt: float) -> void:
 	t += dt
+	_fit()
 	if Game.have(2): ready_f += 1
 	if loaded == null and not asked and ready_f > 3 and t > 0.9:
 		asked = true
@@ -263,22 +272,23 @@ func _draw() -> void:
 	# a shadow at the foot of the frame for the lettering
 	draw_polygon(PackedVector2Array([Vector2(0, H - 330), Vector2(W, H - 330), Vector2(W, H), Vector2(0, H)]),
 		PackedColorArray([Color(0, 0, 0, 0), Color(0, 0, 0, 0), Color(0, 0, 0, 0.85), Color(0, 0, 0, 0.85)]))
+	var L0 := Game.SL * 4.0
 	# crest, title and a line of lore
 	var crest: Texture2D = tex["crest"]
-	draw_texture_rect(crest, Rect2(66, H - 200, 96, 98), false)
+	draw_texture_rect(crest, Rect2(66 + L0, H - 200, 96, 98), false)
 	var fb: Font = Game.font_serif_b
 	var fsr: Font = Game.font_serif
-	draw_string(fb, Vector2(176, H - 136), "KINGDOM", HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color(0.93, 0.88, 0.8))
+	draw_string(fb, Vector2(176 + L0, H - 136), "KINGDOM", HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color(0.93, 0.88, 0.8))
 	var kw := fb.get_string_size("KINGDOM ", HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x
-	draw_string(fb, Vector2(176 + kw, H - 136), "OF", HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color(0.78, 0.1, 0.1))
+	draw_string(fb, Vector2(176 + L0 + kw, H - 136), "OF", HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color(0.78, 0.1, 0.1))
 	var ow := fb.get_string_size("OF ", HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x
-	draw_string(fb, Vector2(176 + kw + ow, H - 136), "BLOOD", HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color(0.93, 0.88, 0.8))
-	draw_rect(Rect2(178, H - 120, 500, 2), Color(0.75, 0.55, 0.3, 0.6))
+	draw_string(fb, Vector2(176 + L0 + kw + ow, H - 136), "BLOOD", HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color(0.93, 0.88, 0.8))
+	draw_rect(Rect2(178 + L0, H - 120, 500, 2), Color(0.75, 0.55, 0.3, 0.6))
 	var lore: String = SHOTS[cur][5] if SHOTS[cur][0] == "full" else SHOTS[cur][2]
 	var la := clampf(lt / 0.8, 0.0, 1.0) * clampf((SHOT - lt) / 0.5, 0.0, 1.0)
-	draw_string(fsr, Vector2(178, H - 86), lore, HORIZONTAL_ALIGNMENT_LEFT, -1, 27, Color(0.86, 0.8, 0.7, la))
+	draw_string(fsr, Vector2(178 + L0, H - 86), lore, HORIZONTAL_ALIGNMENT_LEFT, -1, 27, Color(0.86, 0.8, 0.7, la))
 	# the spinner: a ring of embers turning around a drop of blood
-	var sc := Vector2(W - 96, H - 96)
+	var sc := Vector2(W - 96 - Game.SR * 4.0, H - 96)
 	var ang := t * 3.4
 	draw_arc(sc, 28.0, 0, TAU, 48, Color(1, 1, 1, 0.12), 3.0)
 	draw_arc(sc, 28.0, ang, ang + 1.6, 24, Color(0.95, 0.85, 0.7, 0.9), 3.0)
@@ -301,10 +311,10 @@ func _draw() -> void:
 			what = "Ready" if world.built else ("Waking the graphics card - only the first time takes this long" if warm_i < 2 and web else "Raising the kingdom")
 	if leaving >= 0.0: what = "Entering the realm - one moment, the first time takes a little longer"
 	shown_k = maxf(shown_k, goal)
-	draw_rect(Rect2(178, H - 62, 500, 8), Color(1, 1, 1, 0.14))
-	draw_rect(Rect2(178, H - 62, 500.0 * shown_k, 8), Color(0.9, 0.68, 0.36, 0.95))
-	draw_string(fsr, Vector2(694, H - 51), "%d%%  ·  %s" % [int(shown_k * 100.0), what], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(0.9, 0.82, 0.68, 0.95))
+	draw_rect(Rect2(178 + L0, H - 62, 500, 8), Color(1, 1, 1, 0.14))
+	draw_rect(Rect2(178 + L0, H - 62, 500.0 * shown_k, 8), Color(0.9, 0.68, 0.36, 0.95))
+	draw_string(fsr, Vector2(694 + L0, H - 51), "%d%%  ·  %s" % [int(shown_k * 100.0), what], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(0.9, 0.82, 0.68, 0.95))
 	if world != null and world.built and warm_i >= WARM.size() and leaving < 0.0:
-		var hint := "Press any key"
+		var hint := "Press any key" if not TouchUI.active else "Tap to enter"
 		var ha := 0.45 + 0.35 * sin(t * 3.0)
-		draw_string(fsr, Vector2(W - 150 - fsr.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x, H - 88), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.9, 0.85, 0.75, ha))
+		draw_string(fsr, Vector2(W - 150 - Game.SR * 4.0 - fsr.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x, H - 88), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.9, 0.85, 0.75, ha))
