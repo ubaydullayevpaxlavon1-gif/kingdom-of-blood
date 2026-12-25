@@ -5475,3 +5475,9 @@ func water_at(p: Vector2) -> int:
 	if m < 17:
 		return 0
 	return 2 if m == 19 and zmap[ty * MW + tx] != ZN.find("sunken") else 1
+
+## A phone may close a game left in the background: keep what has been done so far.
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_APPLICATION_PAUSED or not get("built") or player == null or player.dead: return
+	if int(Game.flags.get("prologue", 3)) in [1, 2] or mine != null or inside != null or get("cine_on"): return
+	Game.save_game(world_pos())

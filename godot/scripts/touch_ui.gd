@@ -280,6 +280,15 @@ func _input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _touch(i: int, p: Vector2, down: bool) -> void:
+	# the title page takes the finger itself
+	var fg = get_tree().get_first_node_in_group("finger")
+	if fg:
+		if down and page_id < 0: page_id = i
+		if i == page_id:
+			fg.finger(p * unit, "down" if down else "up")
+			if not down: page_id = -1
+		return
+	page_id = -1
 	if down:
 		for b in _buttons():
 			if p.distance_to(_pos(b)) < float(b[2]) + 6.0:
@@ -361,7 +370,12 @@ func _touch(i: int, p: Vector2, down: bool) -> void:
 			if b and b[4] == "hold":
 				_key(b[3], false)
 
+var page_id := -1
 func _drag(i: int, p: Vector2) -> void:
+	var fg = get_tree().get_first_node_in_group("finger")
+	if fg:
+		if i == page_id: fg.finger(p * unit, "move")
+		return
 	if i == stick_id:
 		var v := p - stick_c
 		if v.length() > STICK_R:

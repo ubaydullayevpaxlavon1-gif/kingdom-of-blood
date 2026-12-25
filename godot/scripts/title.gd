@@ -86,6 +86,7 @@ func _ready() -> void:
 	ui.z_index = 10
 	ui.draw.connect(_draw_ui)
 	add_child(ui)
+	add_to_group("finger")
 	_fit()
 	_main_items()
 	Music.play_theme("title")
@@ -245,7 +246,7 @@ func _item_pos(i: int) -> Vector2:
 func _hit(p: Vector2) -> int:
 	for i in items.size():
 		var ip := _item_pos(i)
-		if Rect2(ip.x - 40, ip.y - LH * SC * 0.70, 760, LH * SC * 0.98).has_point(p):
+		if Rect2(ip.x - 40, ip.y - LH * SC * 0.70, 900, LH * SC * 0.98).has_point(p):
 			return i
 	return -1
 
@@ -271,21 +272,62 @@ func _unhandled_input(ev: InputEvent) -> void:
 			Sfx.play("ui")
 	elif ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 		var p: Vector2 = make_input_local(ev).position
-		if mode == "cred":
-			_fire()
-			return
 		var i := _hit(p)
-		if i >= 0:
-			sel = i
-			if mode == "opt" and items[i][1] in ["music", "voice", "sfx"]:
-				# the bar is set where it is touched
-				var bx := _item_pos(i).x + _bar_x()
-				if p.x > bx - 40.0:
-					Game.cfg[items[i][1]] = clampf(ceilf((p.x - bx) / (_bar_w())) / 10.0, 0.0, 1.0)
-					Game.apply_cfg()
-					Sfx.play("ui")
-				return
-			_fire()
+		if i >= 0 or mode == "cred": _click(i, p)
+
+## A line chosen by the mouse or the finger.
+var mode_t := -9.0
+var note := ""
+var note_t := -9.0
+func _click(i: int, p: Vector2) -> void:
+	# the second half of a hasty double tap must not fall on the page that has just opened
+	if t - mode_t < 0.35: return
+	var m0 := mode
+	if mode == "cred":
+		_fire()
+	else:
+		sel = i
+		if _set_bar(i, p): return
+		if not _enabled(i):
+			note = "No saved game on this device yet"
+			note_t = t
+			Sfx.play("deny")
+			return
+		_fire()
+	if mode != m0: mode_t = t
+
+## The bar is set where it is touched.
+func _set_bar(i: int, p: Vector2) -> bool:
+	if mode != "opt" or items[i][1] not in ["music", "voice", "sfx"]: return false
+	var bx := _item_pos(i).x + _bar_x()
+	if p.x > bx - 40.0:
+		var v := clampf(ceilf((p.x - bx) / _bar_w()) / 10.0, 0.0, 1.0)
+		if v != float(Game.cfg[items[i][1]]):
+			Game.cfg[items[i][1]] = v
+			Game.apply_cfg()
+			Sfx.play("ui")
+	return true
+
+## Fingers come here straight from the touch layer: pressed - the line lights up, lifted on it - it is chosen.
+var press_i := -1
+var bar_i := -1
+func finger(q: Vector2, what: String) -> void:
+	if leaving != "": return
+	var p: Vector2 = get_global_transform_with_canvas().affine_inverse() * q
+	var i := _hit(p)
+	match what:
+		"down":
+			press_i = i
+			bar_i = -1
+			if i >= 0 and mode != "cred":
+				sel = i
+				if _set_bar(i, p): bar_i = i
+		"move":
+			if bar_i >= 0: _set_bar(bar_i, p)
+		"up":
+			if bar_i < 0 and (mode == "cred" or i >= 0 and i == press_i): _click(i, p)
+			press_i = -1
+			bar_i = -1
 
 func _bar_x() -> float: return 230.0 * LS / 28.0
 func _bar_w() -> float: return 16.0 * LS / 28.0
@@ -395,7 +437,7 @@ func _draw_ui() -> void:
 		for i in wl.size():
 			_txt(f_reg, wl[i], _item_pos(3) + Vector2(0, 20 + i * 27 * ZK), int(19 * ZK), Color(0.86, 0.8, 0.68, 0.9 * a))
 	if TouchUI.active:
-		_txt(f_mono, "v5.1  ·  THE TWELVE WOUNDS", Vector2(W - 290 - Game.SR * 4.0, H - 30), 13, Color(0.6, 0.55, 0.48, 0.6 * a), false)
+		_txt(f_mono, "v5.2  ·  THE TWELVE WOUNDS", Vector2(W - 290 - Game.SR * 4.0, H - 30), 13, Color(0.6, 0.55, 0.48, 0.6 * a), false)
 		_dim(a)
 		return
 	# controls
@@ -404,10 +446,12 @@ func _draw_ui() -> void:
 	_txt(f_mono, hint, hp2, 13, Color(0.85, 0.66, 0.35, 0.85 * a), false)
 	_txt(f_mono, "LMB attack  ·  Shift+LMB heavy  ·  RMB block / tap to parry  ·  Space roll", hp2 + Vector2(0, 22), 13, Color(0.6, 0.55, 0.48, 0.75 * a), false)
 	_txt(f_mono, "F lock-on  ·  Q estus  ·  E interact / rest  ·  Tab map  ·  Esc pause", hp2 + Vector2(0, 44), 13, Color(0.6, 0.55, 0.48, 0.75 * a), false)
-	_txt(f_mono, "v5.1  ·  THE TWELVE WOUNDS", Vector2(W - 280, H - 30), 12, Color(0.6, 0.55, 0.48, 0.55 * a), false)
+	_txt(f_mono, "v5.2  ·  THE TWELVE WOUNDS", Vector2(W - 280, H - 30), 12, Color(0.6, 0.55, 0.48, 0.55 * a), false)
 	_dim(a)
 
 func _dim(_a: float) -> void:
+	if t - note_t < 2.6:
+		_txt(f_reg, note, Vector2(_item_pos(0).x + 460.0 * ZK, _item_pos(sel).y), int(24 * ZK), Color(0.95, 0.72, 0.4, clampf((2.6 - t + note_t) * 2.0, 0.0, 1.0)))
 	if fade > 0.0:
 		ui.draw_rect(Rect2(0, 0, W, H), Color(0, 0, 0, fade))
 		if leaving != "" and not Game.have(1):

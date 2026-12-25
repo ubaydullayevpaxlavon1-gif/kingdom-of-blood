@@ -268,6 +268,7 @@ func tap(p: Vector2) -> bool:
 	return false
 
 func _layers() -> void:
+	if not is_inside_tree(): return
 	if TouchUI.active: _hug()
 	var pl = get_tree().get_first_node_in_group("player")
 	mini.visible = not racing()
