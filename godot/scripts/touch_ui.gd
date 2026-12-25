@@ -101,6 +101,7 @@ func _url_says_mobile() -> bool:
 
 func _go_touch() -> void:
 	active = true
+	Engine.max_fps = 60          # a 120 Hz glass shows each picture twice: even motion, a cool phone
 	# a finger is not a mouse: this layer decides what each touch means
 	Input.emulate_mouse_from_touch = false
 	# the left mouse button no longer swings the sword (every tap on a menu would)
@@ -136,8 +137,12 @@ func _safe() -> void:
 		if typeof(v) == TYPE_STRING:
 			l = float(v.get_slice(",", 0)) * ws.x
 			r = float(v.get_slice(",", 1)) * ws.x
-	Game.SL = clampf(l / ws.x * Game.VW, 0.0, 44.0)
-	Game.SR = clampf(r / ws.x * Game.VW, 0.0, 44.0)
+	for q in OS.get_cmdline_user_args():
+		if q.begins_with("--safe="): l = float(q.substr(7)) * ws.x          # for the tests: a camera hole on the left
+	# long phones have round corners, whatever the system says: nothing sits right in them
+	var corner := 9.0 if Game.VW > 540.0 else 0.0
+	Game.SL = clampf(l / ws.x * Game.VW, corner, 44.0)
+	Game.SR = clampf(r / ws.x * Game.VW, corner, 44.0)
 
 ## --------------------------------------------------------------------------- state
 func _main() -> Node:
