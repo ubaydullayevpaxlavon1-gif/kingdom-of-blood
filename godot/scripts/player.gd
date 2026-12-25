@@ -4,6 +4,17 @@ extends CharacterBody2D
 
 signal died
 
+const Arms = preload("res://scripts/arms.gd")
+var key_n := -1
+## Another weapon into the hand.
+func take_arm(id: String) -> void:
+	if id == "" or id == Game.weapon or not id in Game.weapons: return
+	Game.weapon = id
+	switch_t = 0.36
+	Sfx.play("lock")
+	if hud_(): hud_().toast(Game.W().name.to_upper())
+func hud_() -> Node: return get_tree().get_first_node_in_group("hud")
+
 const SPEED := 80.0
 var rad := 5.0
 var face := Vector2.RIGHT
@@ -322,14 +333,10 @@ func _physics_process(dt: float) -> void:
 			if pv.length() > 22.0:
 				velocity = velocity * (1.0 - 0.7 * pull_k) + pv.normalized() * 230.0 * pull_k
 		if not (hud and hud.blocking()) and not swimming:
-			for wi in 6:
-				if Input.is_key_pressed(KEY_1 + wi) and swing <= 0.0:
-					var wk: String = Game.WORDER[wi]
-					if wk in Game.weapons and Game.weapon != wk:
-						Game.weapon = wk
-						switch_t = 0.36
-						Sfx.play("lock")
-						if hud: hud.toast(Game.W().name.to_upper())
+			var kn := -1
+			for wi in 6: if Input.is_key_pressed(KEY_1 + wi): kn = wi
+			if kn != key_n and kn >= 0 and swing <= 0.0: take_arm(Game.next_of(Game.KINDS[kn]))
+			key_n = kn
 			if Input.is_action_just_pressed("restart") and swing <= 0.0:
 				var q: String = Game.quick
 				if Game.count(q) <= 0:
@@ -383,15 +390,15 @@ func _physics_process(dt: float) -> void:
 				shot_done = false
 				combo = (combo + 1) % 3 if combo_t > 0.0 else 0
 				dash_atk = false
-				if dodge_atk_t > 0.0 and Game.weapon != "bow":
+				if dodge_atk_t > 0.0 and Game.wk() != "bow":
 					# out of a roll straight into a lunging stab
 					dash_atk = true
 					combo = 1
 					lunge_t = 0.12
 					dodge_atk_t = 0.0
-				if Game.weapon == "bow":
+				if Game.wk() == "bow":
 					combo = 0
-				swing_len = (0.3 if combo == 2 else 0.2) * Game.W().spd * (1.6 if Game.weapon == "bow" else 1.0)
+				swing_len = (0.3 if combo == 2 else 0.2) * Game.W().spd * (1.6 if Game.wk() == "bow" else 1.0)
 				swing = swing_len
 				Game.st -= (10.0 if combo < 2 else 18.0) * Game.W().st
 				st_regen_wait = 0.45
@@ -428,7 +435,7 @@ func _physics_process(dt: float) -> void:
 	move_and_slide()
 	if swing > 0.0:
 		swing -= dt
-		if swing <= 0.0 and combo == 2 and not heavy and not dash_atk and Game.weapon == "sword":
+		if swing <= 0.0 and combo == 2 and not heavy and not dash_atk and Game.wk() == "sword":
 			twirl_t = 0.45      # the finisher ends in a flourish of the blade
 		var pr := 1.0 - swing / swing_len
 		if pr > (0.62 if heavy else 0.35) and not hit_done:
@@ -605,12 +612,23 @@ func _draw_extra(anim: String, pr: float) -> void:
 func _act_pose(anim: String, pr: float) -> Dictionary:
 	if HeroArt.texbody == null or swimming or dead:
 		return {}
-	var isw := Game.weapon == "sword"
+	var kd_ := Game.wk()
+	var isw := kd_ != "bow"                 # everything but a bow is carried and swung in Kael's own hand
 	var v := 0 if face.y > 0.45 else (2 if face.y < -0.45 else 1)
 	var sxv := -1.0 if (v == 1 and face.x < 0.0) else 1.0
 	var F: float = [90.0, 0.0, -90.0][v]                    # "forward" in sprite space for this view
 	var fwd: Vector2 = [Vector2(0, 2), Vector2(3, 0), Vector2(0, -2)][v]
 	var wind_at := 0.55 if heavy else 0.22
+	if art_t > 0.0 and isw and kd_ != "sword":
+		var ak := 1.0 - art_t / art_len
+		match kd_:
+			"greatsword":
+				var g := 1.0 - pow(1.0 - clampf((ak - 0.35) / 0.25, 0.0, 1.0), 3.0)
+				return {"fi": 8 if g <= 0.0 else 9, "swa": lerpf([-115.0, -130.0, -65.0][v], [95.0, 55.0, -100.0][v], g), "hoff": Vector2(0, -3.0 * (1.0 - g)) + fwd * g, "behind": false}
+			"axe":
+				var q := fmod(ak * 3.0, 1.0); var dr := 1.0 if int(ak * 3.0) % 2 == 0 else -1.0
+				return {"fi": 9, "swa": F + (-75.0 + 150.0 * q) * dr, "hoff": fwd}
+			_: return {"fi": 9, "swa": F, "hoff": fwd * (1.0 + 2.0 * sin(ak * PI))}
 	match anim:
 		"roll":
 			# DASH: no tumble - a low, committed lunge. Crouch-launch, a held forward-driving pose with the
@@ -635,7 +653,11 @@ func _act_pose(anim: String, pr: float) -> Dictionary:
 				# the rite: down on one knee, the blade drawn across the palm
 				var kk := pr / wind_at
 				return {"fi": 14, "view": 3, "sx": -1.0 if face.x < 0.0 else 1.0, "swa": lerpf(-10.0, 25.0, kk), "hoff": Vector2(-2, -3)}
-			if heavy:
+			if kd_ == "spear" and not (heavy and pr < wind_at * 0.5):
+				# the long thrust: drawn back past the hip, then driven out to the end of the arm
+				if anim == "wind": return {"fi": 8, "swa": F, "hoff": -fwd * (1.0 + clampf(pr / wind_at, 0.0, 1.0))}
+				return {"fi": 9, "swa": F + (4.0 if combo == 1 else -3.0), "hoff": fwd * (0.6 + 3.0 * sin(clampf((pr - wind_at) / (1.0 - wind_at) * 1.15, 0.0, 1.0) * PI))}
+			if heavy and kd_ == "sword":
 				if anim == "wind":
 					# coiled low, the blade swept back behind him, gathering
 					var kk2 := clampf(pr / wind_at, 0.0, 1.0)
@@ -653,7 +675,7 @@ func _act_pose(anim: String, pr: float) -> Dictionary:
 				# out of the roll: a straight lunging stab, arm fully extended
 				var e := sin(clampf(pr / 0.6, 0.0, 1.0) * PI * 0.5)
 				return {"fi": 9, "swa": F, "hoff": fwd * (1.0 + 1.5 * e), "L": 16}
-			if combo == 2:
+			if combo == 2 or heavy:
 				# finisher: a leaping overhead cleave that splits the ground
 				var up: float = [-115.0, -130.0, -65.0][v]
 				var dn: float = [95.0, 55.0, -100.0][v]
@@ -762,11 +784,11 @@ func _slash_fx() -> void:
 	## pixelfx swing over the code-drawn trail: side swings only (the sheets are drawn facing sideways)
 	if main == null or absf(face.x) < 0.45 or swimming:
 		return
-	var list: Array = SLASH_FX.get(Game.weapon, [])
+	var list: Array = SLASH_FX.get(Game.wk(), [])
 	if list.is_empty():
 		return
 	var id: String = list[combo % list.size()]
-	if heavy and Game.weapon == "sword":
+	if heavy and Game.wk() == "sword":
 		id = "melee/heavy-cleave"
 	# cold steel for the combo, a crimson edge on the finisher and heavy blows - no rainbow colours
 	var tint := Color(0.86, 0.84, 0.82) if combo < 2 and not heavy else Color(0.95, 0.22, 0.18)
@@ -1073,7 +1095,7 @@ func _strike() -> void:
 	if blood_strike:
 		_blood_burst()
 		return
-	if Game.weapon == "bow":
+	if Game.wk() == "bow":
 		_shoot()
 		return
 	var Wp: Dictionary = Game.W()
@@ -1088,7 +1110,7 @@ func _strike() -> void:
 		if e.dead:
 			continue
 		var d: Vector2 = e.global_position - global_position
-		if d.length() < reach + e.rad + (8.0 if e.riposte > 0.0 else 0.0) and ((heavy and Game.weapon == "sword") or absf(face.angle_to(d)) < (1.6 if heavy else 1.35) * float(Wp.arc) + (0.15 if Game.weapon == "spear" else 0.0)):
+		if d.length() < reach + e.rad + (8.0 if e.riposte > 0.0 else 0.0) and ((heavy and Game.wk() == "sword") or absf(face.angle_to(d)) < (1.6 if heavy else 1.35) * float(Wp.arc) + (0.15 if Game.wk() == "spear" else 0.0)):
 			var crit: bool = randf() < float(Wp.crit) + Game.crit_bonus()
 			var dmg := randf_range(12, 17) * (2.4 if heavy else (1.7 if combo == 2 else 1.0)) * (1.8 if crit else 1.0) * Game.dmg_mult() * float(Wp.dmg) * Game.chain_mult()
 			var poise: float = (3.0 if heavy else (1.6 if combo == 2 else 1.0)) * float(Wp.poise)
@@ -1107,7 +1129,7 @@ func _strike() -> void:
 					if main: main.popup(e.global_position + Vector2(0, -e.height() - 14), "BACKSTAB", true, Color(0.9, 0.7, 1.0))
 			if e.riposte > 0.0:
 				# critical strike on a parried / staggered foe
-				dmg = randf_range(14, 18) * Game.dmg_mult() * (5.0 if not e.is_boss else 3.4) * (1.5 if Game.weapon == "dagger" else float(Wp.dmg))
+				dmg = randf_range(14, 18) * Game.dmg_mult() * (5.0 if not e.is_boss else 3.4) * (1.5 if Game.wk() == "dagger" else float(Wp.dmg))
 				e.riposte = 0.0
 				rip = true
 				crit = true
@@ -1117,10 +1139,11 @@ func _strike() -> void:
 					main.blood(e.global_position + Vector2(0, -12), 22)
 			e.take_hit(dmg, d.normalized(), crit, poise)
 			any = true
+			_bite(e, dmg, crit)
 			if e.is_in_group("enemy") or e.get("dead") == true:
 				Game.add_chain(1)
 				Game.add_fury(15.0 if rip else (8.0 if heavy else 5.0))
-			if Game.weapon in ["axe", "dagger"] and crit and e.has_method("bleed"):
+			if Game.wk() in ["axe", "dagger"] and crit and e.has_method("bleed"):
 				e.bleed(2.5)
 			if main:
 				main.sparks(e.global_position + Vector2(0, -10) - d.normalized() * 4.0, 8 if crit else 5)
@@ -1139,13 +1162,25 @@ func _strike() -> void:
 		if heavy:
 			main.impact(0.6)
 
+## Weapons of the lords and the kingdoms carry something of their masters: fire, frost, venom, hunger.
+func _bite(e: Node, dmg: float, crit: bool) -> void:
+	var el: String = Game.W().get("el", "")
+	if el == "" or main == null: return
+	match el:
+		"blood": Game.hp = minf(Game.mhp, Game.hp + minf(dmg * 0.05, Game.mhp * 0.03))
+		"bleed", "poison", "fire": if (crit or randf() < 0.3) and e.has_method("bleed"): e.bleed(3.0 if el != "fire" else 2.0)
+		"frost": if e.get("cd") != null and not e.get("is_boss"): e.cd = maxf(float(e.cd), 0.55)
+		"shadow": Game.add_fury(2.0)
+		"holy": if randf() < 0.25: Game.st = minf(Game.mst, Game.st + 12.0)
+	for i in 5: main._part(e.global_position + Vector2(randf_range(-4, 4), randf_range(-18, -6)), Vector2(randf_range(-45, 45), randf_range(-60, -10)), randf_range(0.25, 0.5), Arms.EL_C[el], 1, -30.0 if el in ["fire", "shadow", "holy"] else 120.0, 2.0)
+
 # ---------------------------------------------------------------- weapon arts
 func _try_art(hud: Node) -> void:
 	if Game.fury < 50.0:
 		if hud: hud.toast("NOT ENOUGH FURY")
 		Sfx.play("ui")
 		return
-	var w: String = Game.weapon
+	var w: String = Game.wk()
 	art_target = null
 	if w == "dagger":
 		var best := 150.0
@@ -1857,24 +1892,25 @@ func _draw() -> void:
 		if anim == "wind" and heavy and fmod(t, 0.08) < 0.04:
 			po.x += 1.0                                # straining: a 1-px tremble while the heavy charges
 		var P := _act_pose(anim, pr)
-		var isw := Game.weapon == "sword"
-		var rev := combo == 1 and not heavy and not dash_atk and isw
+		var isw := Game.weapon == "sword"       # the longsword is baked into Kael's own sheet
+		var arm := "" if Game.wk() == "bow" else Game.weapon
+		var rev := combo == 1 and not heavy and not dash_atk and arm != ""
 		if smear_t > 0.0 and anim == "strike":
 			# smear frame: a dark afterimage dragged behind the strike for a couple of frames
 			HeroArt.draw(self, Vector2(0, -10) + po - face * (3.0 + smear_t * 40.0), 1.0, {"face": face, "zone": _zone(), "t": t,
 				"anim": anim, "pr": pr, "alpha": smear_t * 6.0, "tint": Color(0.35, 0.06, 0.08), "sq": pz_sq, "ln": pz_ln,
-				"pose": P, "rev": rev, "body": not isw, "blade": isw})
+				"pose": P, "rev": rev, "body": not isw, "blade": arm != "", "arm": arm})
 		if sprinting and moving and anim == "" and velocity.length() > 95.0:
 			# speed: two crimson-dark afterimages trailing the run
 			for gi in [2, 1]:
 				HeroArt.draw(self, Vector2(0, -10) + po - velocity.normalized() * (4.0 * gi), 1.0, {"face": face, "zone": _zone(), "t": t,
 					"walk": true, "ph": ph - 0.35 * gi, "speed": velocity.length(), "alpha": 0.16 / gi, "tint": Color(0.3, 0.05, 0.07),
-					"sq": pz_sq, "ln": pz_ln, "pose": P, "body": not isw, "blade": isw})
+					"sq": pz_sq, "ln": pz_ln, "pose": P, "body": not isw, "blade": arm != "", "arm": arm})
 		HeroArt.draw(self, Vector2(0, -10 - roundf(lift)) + po, 1.0, {"face": face, "flash": flash > 0.0, "zone": _zone(),
 			"walk": moving and anim == "" and not P.has("fi"), "ph": ph, "speed": velocity.length(), "t": t, "x": global_position.x,
 			"anim": anim, "k": 1.0 - dodge / 0.26, "pr": pr, "dk": dead_t if dead else 1.0 - knock_t / KNOCK_LEN, "dr": drink,
 			"gv": -velocity.normalized() * 5.0 if dodge > 0.0 else Vector2.ZERO,
-			"sq": 1.0 if dead else pz_sq, "ln": 0.0 if dead else pz_ln, "pose": P, "rev": rev, "body": not isw, "blade": isw})
+			"sq": 1.0 if dead else pz_sq, "ln": 0.0 if dead else pz_ln, "pose": P, "rev": rev, "body": not isw, "blade": arm != "", "arm": arm})
 		_draw_extra(anim, pr)
 	elif dodge > 0.0 or dead:
 		# rolling / fallen: draw through a rotated transform around the body centre
@@ -1946,7 +1982,7 @@ func _draw() -> void:
 		if pr > wind_at:
 			var from := minf(a0, wa)
 			var to := maxf(a0, wa)
-			if Game.hero8 and heavy and Game.weapon == "sword":
+			if Game.hero8 and heavy and Game.wk() == "sword":
 				# whirlwind: a full ring of steel trailing the spinning blade
 				var sp := clampf((pr - wind_at) / (1.0 - wind_at) * 1.25, 0.0, 1.0)
 				var th := a + spin_dir * sp * TAU
@@ -1955,6 +1991,7 @@ func _draw() -> void:
 					var rim2 := Color("a3221e") if not blood_strike else Color("c01818")
 					_crescent(hand, minf(tail, th), maxf(tail, th), 28.0, 9.0, rim2)
 					_crescent(hand, minf(tail, th), maxf(tail, th), 26.0, 5.0, Color("d9d4cb"))
+			elif Game.wk() == "bow": pass          # an arrow leaves no arc
 			elif Game.hero8:
 				# 8-bit slash: a solid, chunky crescent (no soft alpha) - bright core, coloured rim, gone in a blink
 				var life := 1.0 - (pr - wind_at) / (1.0 - wind_at)
@@ -1988,23 +2025,26 @@ func _draw() -> void:
 			"greatsword": wa = a - 1.9 + clampf((ak - 0.35) / 0.25, 0.0, 1.0) * 3.0
 			"axe": wa = a - 1.2 + fmod(ak * 3.0, 1.0) * 2.4 * (1.0 if int(ak * 3.0) % 2 == 0 else -1.0)
 			_: wa = a
-	if Game.weapon == "bow":
+	if Game.wk() == "bow":
 		wa = a
-	elif Game.weapon == "spear" and swing > 0.0:
+	elif Game.wk() == "spear" and swing > 0.0:
 		wa = a  # thrust straight ahead
 	var thrust := 0.0
-	if Game.weapon == "spear" and swing > 0.0:
+	if Game.wk() == "spear" and swing > 0.0:
 		thrust = sin(clampf((pr - wind_at) / (1.0 - wind_at), 0.0, 1.0) * PI) * 10.0
 	if art_t > 0.0:
 		_draw_art(hand, a)
 	draw_set_transform(hand + Vector2.from_angle(wa) * thrust, wa, Vector2.ONE)
-	# the PixelLab Kael carries his longsword in the sprite itself: only other weapons are drawn on top
-	if not (Game.hero8 and HeroArt.texpl != null and Game.weapon == "sword"):
-		WeaponArt.draw(self, Game.weapon, pr if swing > 0.0 else (0.7 if art_t > 0.0 else 0.0))
+	if Game.wk() == "bow":
+		draw_set_transform(Vector2.ZERO)
+		var pull := 0
+		if swing > 0.0 and pr < 0.62: pull = 2 if pr > 0.3 else (1 if pr > 0.1 else 0)
+		elif art_t > 0.0: pull = 1 + int(t * 12.0) % 2
+		Arms.hold(self, Game.weapon, hand + Vector2(1, 0).rotated(wa) * -1.0, wa, Color(1.8, 1.5, 1.5) if flash > 0.0 else Color.WHITE, pull)
 	draw_set_transform(Vector2.ZERO)
-	if dodge_atk_t > 0.0 and Game.weapon != "bow":
+	if dodge_atk_t > 0.0 and Game.wk() != "bow":
 		draw_arc(Vector2(0, -10), 12.0, 0, TAU, 16, Color(0.75, 0.2, 0.2, dodge_atk_t * 1.5), 1.0)
-	if (Input.is_action_pressed("block") or parry_anim > 0.0) and swing <= 0.0 and not (Game.hero8 and HeroArt.texbody != null and Game.weapon == "sword"):
+	if (Input.is_action_pressed("block") or parry_anim > 0.0) and swing <= 0.0 and not (Game.hero8 and HeroArt.texbody != null and Game.wk() != "bow"):
 		var push := 3.0 * (parry_anim / 0.3) if parry_anim > 0.0 else 0.0
 		draw_set_transform(Vector2(0, -10) + face * (8.0 + push), a + PI / 2.0, Vector2.ONE)
 		Puppet.poly(self, PackedVector2Array([Vector2(-5, -6), Vector2(5, -6), Vector2(6, 2), Vector2(0, 8), Vector2(-6, 2)]), Color("1b2025"))
@@ -2327,7 +2367,7 @@ func _draw_exec() -> void:
 	var tt: float = x.t
 	var h: float = EXEC[x.v].hit
 	var P := _exec_pose(x)
-	var isw := Game.weapon == "sword"
+	var isw := Game.wk() != "bow"
 	var fin: bool = x.m == "finish"
 	var lift := 0.0
 	if x.v == "pounce" and tt < h: lift = sin(clampf(tt / h, 0.0, 1.0) * PI) * 15.0
@@ -2341,12 +2381,11 @@ func _draw_exec() -> void:
 	if fin and tt < 0.5 or x.v == "sky" and lift > 0.0:
 		HeroArt.draw(self, at - face * 4.0 + Vector2(0, 5 if x.v == "sky" else 0), 1.0, {"face": face, "alpha": 0.3, "zone": _zone(), "tint": Color(0.6, 0.05, 0.06), "pose": P, "body": true, "blade": false})
 	var blade: bool = isw or not fin
-	HeroArt.draw(self, at, 1.0, {"face": face, "zone": _zone(), "t": t, "x": global_position.x, "anim": "", "sq": pz_sq, "ln": pz_ln, "pose": P, "body": true, "blade": blade})
+	HeroArt.draw(self, at, 1.0, {"face": face, "zone": _zone(), "t": t, "x": global_position.x, "anim": "", "sq": pz_sq, "ln": pz_ln, "pose": P, "body": true, "blade": blade, "arm": Game.weapon if isw else "dagger"})
 	if not blade:
 		var sx: float = P.get("sx", -1.0 if (absf(face.y) <= 0.45 and face.x < 0.0) else 1.0)
 		var wv := Vector2.from_angle(deg_to_rad(float(P.get("swa", 0.0)))) * Vector2(sx, 1)
-		draw_set_transform(at + Vector2(3.0 * sx, 1), wv.angle(), Vector2.ONE)
-		WeaponArt.draw(self, Game.weapon, 0.7)
+		Arms.hold(self, Game.weapon, at + Vector2(3.0 * sx, 1), wv.angle())
 		draw_set_transform(Vector2.ZERO)
 	# the stroke itself: a hard crescent, gone in a blink
 	var a := face.angle()

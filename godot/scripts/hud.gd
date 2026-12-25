@@ -84,7 +84,7 @@ func _input(e: InputEvent) -> void:
 			mini_zoom_by(1.4)
 	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_F3:
 		show_fps = not show_fps
-const SHOP := {"dagger": 400, "spear": 550, "axe": 700, "bow": 800, "greatsword": 1300}
+var SHOP: Dictionary = {}          # filled by open_shop(): the smith's common arms, and those of the land
 
 func _ready() -> void:
 	add_to_group("hud")
@@ -1017,6 +1017,12 @@ func open_inv() -> void:
 func open_shop() -> void:
 	menu = "shop"
 	shop_items = []
+	SHOP = {}
+	var folk := preload("res://scripts/cast.gd").people(main.zone_at(main.player.global_position) if main and main.player else "town")
+	for own in [true, false]:
+		for k in Game.WORDER:
+			var W: Dictionary = Game.WEAPONS[k]
+			if W.has("price") and W.has("zone") == own and (not own or W.zone == folk): SHOP[k] = int(W.price)
 	for k in SHOP:
 		if not k in Game.weapons:
 			shop_items.append(k)
@@ -1412,13 +1418,14 @@ func _draw_menu() -> void:
 	if sel in Game.WEAPONS and (menu == "shop" or sel in Game.weapons):
 		var W: Dictionary = Game.WEAPONS[sel]
 		_txt(W.name.to_upper(), Vector2(242, 84), Color("f3e6c0"), Game.font_m, 10)
-		_txt(W.desc, Vector2(242, 98), Color("a89a80"))
-		_stat_bar(242, 120, "DAMAGE", float(W.dmg) / 1.8, Color("d0603a"))
-		_stat_bar(242, 134, "SPEED", 0.5 / float(W.spd), Color("e0c060"))
-		_stat_bar(242, 148, "REACH", float(W.reach) / 1.5, Color("7ab0d0"))
-		_stat_bar(242, 162, "POISE", float(W.poise) / 2.2, Color("a08ad0"))
-		_stat_bar(242, 176, "CRIT", float(W.crit) / 0.32, Color("e07090"))
-		_stat_bar(242, 190, "STAMINA", float(W.st) / 1.6, Color("6ab070"))
+		var wd := _wrap(W.desc, 166)
+		for j in wd.size(): _txt(wd[j], Vector2(242, 96 + j * 9), Color("a89a80"))
+		_stat_bar(242, 136, "DAMAGE", float(W.dmg) / 2.2, Color("d0603a"))
+		_stat_bar(242, 150, "SPEED", 0.5 / float(W.spd), Color("e0c060"))
+		_stat_bar(242, 164, "REACH", float(W.reach) / 1.5, Color("7ab0d0"))
+		_stat_bar(242, 178, "POISE", float(W.poise) / 2.2, Color("a08ad0"))
+		_stat_bar(242, 192, "CRIT", float(W.crit) / 0.32, Color("e07090"))
+		_stat_bar(242, 206, "STAMINA", float(W.st) / 1.6, Color("6ab070"))
 	elif Game.ITEMS.has(sel):
 		var it: Dictionary = Game.ITEMS[sel]
 		_txt(it.name.to_upper(), Vector2(242, 84), Game.RAR_COL[it.rar], Game.font_m, 10)
@@ -1707,8 +1714,7 @@ func _draw_hotbar(pl: Node) -> void:
 		match i:
 			0:
 				bars.draw_texture(_hb("slot"), r.position)
-				var wn := "w_" + Game.weapon
-				bars.draw_texture(_hb(wn) if ResourceLoader.exists("res://assets/ui/hotbar/%s.png" % wn) else _hb("w_sword"), ip)
+				WeaponArt.icon(bars, Game.weapon, ip)
 			1:
 				var dk := 1.0 - clampf(pl.dodge_cd / 0.5, 0.0, 1.0)
 				bars.draw_texture(_hb("slot"), r.position)
@@ -1910,7 +1916,7 @@ func _draw_info() -> void:
 				Puppet.box(bars, Rect2(123, 73, 34, 36), GOLD_D)
 			rows = [["Kael of Valdoria", ""], ["Soul level", str(Game.lv)], ["Vigor", str(Game.vig)], ["Endurance", str(Game.endu)], ["Strength", str(Game.strn)],
 				["Health", "%d / %d" % [int(Game.hp), int(Game.mhp)]], ["Stamina", "%d / %d" % [int(Game.st), int(Game.mst)]], ["Souls", str(Game.gold)],
-				["Weapon", str(Game.weapon).capitalize()], ["Curse", "%d%%" % int(Game.curse)], ["Deaths", str(Game.deaths)]]
+				["Weapon", str(Game.W().name)], ["Curse", "%d%%" % int(Game.curse)], ["Deaths", str(Game.deaths)]]
 		"skills":
 			rows = [["Attack", "LMB"], ["Heavy attack", "Shift + LMB"], ["Parry / block", "RMB"], ["Dodge dash", "Space"], ["Whistle for horse", "G"], ["Ride / dismount", "H"], ["Run / gallop", "Shift"], ["Weapon art", "C  (half fury)"],
 				["Blood rite", "V  (costs blood)"], ["Lock-on", "F"], ["Sneak", "Z"], ["Silent kill", "F  from behind"], ["Execute", "F  when the skull is full"], ["Estus", "Q"], ["Quick item", "R"], ["Riposte", "strike a reeling foe"], ["Whirlwind", "heavy with the sword"]]

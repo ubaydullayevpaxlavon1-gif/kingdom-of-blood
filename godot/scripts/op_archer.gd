@@ -53,7 +53,7 @@ func _physics_process(dt: float) -> void:
 	fs = 1.0 if cos(look_a) >= 0.0 else -1.0
 	# chopping at the foot of the tower shakes him loose
 	var hit: bool = pl.swing > 0.0 and pl.hit_done
-	if hit and not saw and d.length() < 44.0 and Game.weapon != "bow":
+	if hit and not saw and d.length() < 44.0 and Game.wk() != "bow":
 		get_tree().get_first_node_in_group("main").dust(foot, 8)
 		Sfx.play("block")
 		take_hit(randf_range(12, 17) * Game.dmg_mult() * float(Game.W().dmg) * (2.0 if pl.heavy else 1.0), -d.normalized(), pl.heavy, 1.0)

@@ -1326,6 +1326,7 @@ func take_hit(d: float, dir: Vector2, crit := false, pz := 1.0, dot := false) ->
 			var ln2: String = BOSS_LINES[kind][1] if BOSS_LINES.has(kind) else Voice.say_at("b_%s_d" % kind, global_position)
 			if ln2 != "": get_tree().get_first_node_in_group("hud").subtitle(title, ln2)
 			main.boss_killed(kind)
+			main.take_arms(kind)
 			get_tree().get_first_node_in_group("hud").victory(title)
 			main.shake(9.0)
 

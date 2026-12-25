@@ -208,7 +208,7 @@ static func _draw_pl(ci: CanvasItem, origin: Vector2, scale: float, view: int, s
 		bl = {"h": hs.round(), "a": deg_to_rad(aa), "L": int(P.get("L", 15))}
 		bl["behind"] = P.get("behind", sin(bl.a) < -0.35)
 		if bl.behind:
-			_blade(ci, bl.h, bl.a, bl.L, fl, al, o.get("tint", null), bool(P.get("glint", false)))
+			_steel(ci, o, bl, fl, al, bool(P.get("glint", false)))
 	if absf(sq - 1.0) < 0.012 and absf(ln) < 0.35:
 		# origin is the body centre; the feet sit 10px below it
 		ci.draw_texture_rect_region(tx, Rect2(-PL_CX, 10 - PL_FEET, PL_C, PL_C), Rect2(fi * PL_C, view * PL_C, PL_C, PL_C), col)
@@ -233,8 +233,24 @@ static func _draw_pl(ci: CanvasItem, origin: Vector2, scale: float, view: int, s
 			ci.draw_texture_rect_region(tx, Rect2(-PL_CX + dx, y, PL_C, n), Rect2(fi * PL_C, view * PL_C + r, PL_C, n), col)
 			y += n
 	if not bl.is_empty() and not bl.behind:
-		_blade(ci, bl.h, bl.a, bl.L, fl, al, o.get("tint", null), bool(P.get("glint", false)))
+		_steel(ci, o, bl, fl, al, bool(P.get("glint", false)))
 	ci.draw_set_transform(Vector2.ZERO)
+
+## Whatever Kael fights with: his longsword pixel by pixel, anything else from the armoury's models.
+const Arms = preload("res://scripts/arms.gd")
+static func _steel(ci: CanvasItem, o: Dictionary, bl: Dictionary, fl: bool, al: float, glint: bool) -> void:
+	var id: String = o.get("arm", "sword")
+	if id == "sword" or id == "":
+		_blade(ci, bl.h, bl.a, bl.L, fl, al, o.get("tint", null), glint)
+		return
+	var c := Color(1, 1, 1, al)
+	if fl: c = Color(6, 6, 6, al)
+	elif o.has("tint") and o.tint != null: c = Color(o.tint.r, o.tint.g, o.tint.b, al)
+	Arms.hold(ci, id, bl.h, bl.a, c)
+	if glint and not fl:
+		var tp: Vector2 = (bl.h + Vector2.from_angle(bl.a) * 20.0).round()
+		ci.draw_rect(Rect2(tp + Vector2(-2, 0), Vector2(5, 1)), Color(1, 1, 0.95, al))
+		ci.draw_rect(Rect2(tp + Vector2(0, -2), Vector2(1, 5)), Color(1, 1, 0.95, al))
 
 ## Kael's longsword, rasterised pixel by pixel (no rotated, smeared quads): grip, crossguard, a two-tone
 ## blade with a dark rim, matching the steel PixelLab baked into the sheet.

@@ -77,20 +77,32 @@ var deaths := 0
 var hints := {}
 var mine_best := 0
 # ---- arms: every weapon handles differently
-const WEAPONS := {
-	"sword": {"name": "Longsword", "spd": 1.0, "dmg": 1.0, "reach": 1.0, "st": 1.0, "poise": 1.0, "arc": 1.0, "crit": 0.12, "desc": "Balanced. Three-strike combo."},
-	"greatsword": {"name": "Greatsword", "spd": 1.55, "dmg": 1.8, "reach": 1.28, "st": 1.6, "poise": 2.2, "arc": 1.25, "crit": 0.1, "desc": "Slow, wide, breaks stances."},
-	"axe": {"name": "Bearded Axe", "spd": 1.25, "dmg": 1.42, "reach": 0.95, "st": 1.3, "poise": 1.7, "arc": 1.05, "crit": 0.16, "desc": "Heavy chops, bites deep."},
-	"spear": {"name": "Pike", "spd": 1.08, "dmg": 1.05, "reach": 1.5, "st": 1.05, "poise": 0.8, "arc": 0.45, "crit": 0.14, "desc": "Long thrusts, keeps foes away."},
-	"dagger": {"name": "Rondel Dagger", "spd": 0.58, "dmg": 0.6, "reach": 0.72, "st": 0.55, "poise": 0.5, "arc": 0.8, "crit": 0.32, "desc": "Lightning fast, deadly ripostes."},
-	"bow": {"name": "Hunting Bow", "spd": 1.0, "dmg": 0.95, "reach": 1.0, "st": 1.1, "poise": 0.4, "arc": 1.0, "crit": 0.15, "desc": "Arrows. Heavy shot pierces."}}
-const WORDER := ["sword", "greatsword", "axe", "spear", "dagger", "bow"]
+const Arms = preload("res://scripts/arms.gd")
+var WEAPONS: Dictionary = Arms.all()           # the armoury: assets/arms/arms.json
+var WORDER: Array = WEAPONS.keys()
+const KINDS := ["sword", "greatsword", "axe", "spear", "dagger", "bow"]
 var weapons: Array = ["sword"]
 var weapon := "sword"
 var shards_bought := 0
 
 func W() -> Dictionary:
 	return WEAPONS[weapon]
+## how it is fought with: sword, greatsword, axe, spear, dagger or bow
+func wk() -> String:
+	return WEAPONS[weapon].kind
+## keys 1-6: the weapon of that kind Kael carries; again, the next of the same kind
+func next_of(kind: String) -> String:
+	var L: Array = []
+	for k in WORDER: if k in weapons and WEAPONS[k].kind == kind: L.append(k)
+	if L.is_empty(): return ""
+	return L[(L.find(weapon) + 1) % L.size()]
+## a lord falls: what he fought with is Kael's. Returns the weapon's id, or "" if there is nothing new.
+func spoils(boss: String) -> String:
+	for k in WORDER:
+		if WEAPONS[k].get("boss", "") == boss and not k in weapons:
+			weapons.append(k)
+			return k
+	return ""
 
 # ---- items, rings, upgrades: the inventory
 ## rar: 0 common, 1 uncommon, 2 rare, 3 legendary
@@ -468,6 +480,7 @@ func load_game(wn := false) -> bool:
 	estus_max = int(d.get("estus_max", 3)); bonfire = str(d.get("bonfire", "")); lit = d.get("lit", {}); stain = d.get("stain", {})
 	deaths = int(d.get("deaths", 0)); chests = d.get("chests", {}); home_furn = d.get("home", []); lore_seen = d.get("lore", {}); hints = d.get("hints", {})
 	weapons = d.get("weapons", ["sword"]); weapon = str(d.get("weapon", "sword")); shards_bought = int(d.get("shards", 0)); mine_best = int(d.get("mine", 0))
+	weapons = weapons.filter(func(k): return WEAPONS.has(k))
 	if not weapon in WEAPONS: weapon = "sword"
 	inv = {}
 	for k in d.get("inv", {"herb": 3, "bread": 2, "lantern": 1}):
@@ -477,6 +490,8 @@ func load_game(wn := false) -> bool:
 	wlv = {}
 	for k in d.get("wlv", {}):
 		wlv[k] = int(d.wlv[k])
+	if d.get("flags", {}).get("arena_w", {}).has("3"): spoils("champion")
+	for b in bosses: spoils(b)          # lords who fell before their arms could be taken up
 	discovered = d.get("disc", {}); shrines_used = d.get("shr", {})
 	markers = d.get("marks", []); waypoint = int(d.get("wp", -1)); dungeons_cleared = d.get("dung", {})
 	curse = float(d.get("curse", 0.0)); pages = d.get("pages", {}); flags = d.get("flags", {}); exposure = 100.0

@@ -1178,6 +1178,7 @@ func arena_pay(ar: Node) -> void:
 	if first:
 		Game.add_item(AR_FIRST[trn])
 		sub += "  ·  " + str(Game.ITEMS[AR_FIRST[trn]].name)
+	if trn == 3: take_arms("champion")
 	hud.big_text("CHAMPION OF THE SAND" if trn == 3 else "VICTORY", sub, Color("f0c060"), 4.2, "felled")
 	hud.toast("BOUTS LEFT TODAY  %d / %d" % [arena_left(), AR_BOUTS])
 	Sfx.play("buy")
@@ -3249,6 +3250,14 @@ func quest_target() -> Vector2:
 func boss_engaged(_b: Node) -> void:
 	pass
 
+## A fallen lord leaves the weapon he fought with.
+func take_arms(kind: String) -> void:
+	var id := Game.spoils(kind)
+	if id == "": return
+	get_tree().create_timer(3.4).timeout.connect(func():
+		Sfx.play("equip")
+		hud.big_text(String(Game.WEAPONS[id].name).to_upper(), "Taken from the fallen  ·  press I to equip", Color("f0a040"), 3.4, "lit"))
+
 func boss_killed(kind: String) -> void:
 	if player and player.has_method("victory"):
 		player.victory()
@@ -5199,7 +5208,7 @@ func _open_world_chest(c: Node) -> void:
 			var nm: String = Game.WEAPONS[c.reward].name
 			get_tree().create_timer(0.5).timeout.connect(func():
 				Sfx.play("equip")
-				hud.big_text(nm.to_upper(), "New weapon  ·  press I to equip, or %d" % (Game.WORDER.find(c.reward) + 1), Color("f0d890"), 3.0, "lit"))
+				hud.big_text(nm.to_upper(), "New weapon  ·  press I to equip, or %d" % (Game.KINDS.find(Game.WEAPONS[c.reward].kind) + 1), Color("f0d890"), 3.0, "lit"))
 
 ## After dark, wraiths and ghouls hunt anyone walking the wilds. They melt away at dawn.
 func _night_hunt(dt: float) -> void:

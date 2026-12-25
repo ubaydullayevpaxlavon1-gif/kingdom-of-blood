@@ -25,6 +25,9 @@ static func _ring(gem: Color, band: Color) -> void:
 
 static func draw(c: CanvasItem, id: String, pos: Vector2, size := 16.0) -> void:
 	ci = c; o = pos; k = size / 16.0
+	if is_equal_approx(size, 16.0):          # full size: the forged icon
+		preload("res://scripts/arms.gd").mini_(c, id, pos - Vector2(2, 2))
+		return
 	match id:
 		"herb":
 			_p([8, 14, 7, 9, 3, 6, 4, 4, 8, 8], Color("4a8a3a"))

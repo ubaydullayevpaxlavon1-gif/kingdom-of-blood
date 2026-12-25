@@ -356,9 +356,8 @@ func _press(b: Array) -> void:
 			if w in Game.weapons: ws.append(w)
 		if ws.size() > 1:
 			var nx: String = ws[(ws.find(Game.weapon) + 1) % ws.size()]
-			var k := KEY_1 + Game.WORDER.find(nx)
-			_key(k, true)
-			get_tree().create_timer(0.08, true).timeout.connect(func(): _key(k, false))
+			var kp = get_tree().get_first_node_in_group("player")
+			if kp: kp.take_arm(nx)
 		return
 	_key(b[3], true)
 	if b[4] == "tap":
@@ -619,7 +618,7 @@ func _icon(c: Node2D, id: String, p: Vector2, r: float, col: Color) -> void:
 			c.draw_line(p + Vector2(-2, -3) * q3, p + Vector2(3, -3) * q3, col, 1.0)
 			c.draw_line(p + Vector2(-2, 0) * q3, p + Vector2(3, 0) * q3, col, 1.0)
 		"swap":
-			c.draw_set_transform(p - Vector2(6, 6), 0.0, Vector2(0.6, 0.6))
+			c.draw_set_transform((p - Vector2(10, 10)).round(), 0.0, Vector2.ONE)
 			WeaponArt.icon(c, Game.weapon, Vector2.ZERO)
 			c.draw_set_transform(Vector2.ZERO)
 		"ok":
