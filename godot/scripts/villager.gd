@@ -96,6 +96,7 @@ var an_t := 0.0
 var an_f := 0
 var an_at := 0.0
 var hurt_t := 0.0
+var door_t := 0.0
 var cast_h := 0
 var cast_moved := false
 var body_key := ""
@@ -154,8 +155,8 @@ func _cast_pick() -> void:
 	_cast_state(mv, v.length())
 	if not cast_tab.has(an): an = "idle"
 	var A: Array = cast_tab[an]
-	if an == "walk" or an == "run":
-		var cyc := (22.0 if an == "run" else (8.0 if Pd.get("old", false) else 14.0)) * (0.7 if kid else 1.0)
+	if an == "walk" or an == "run" or an == "limp":
+		var cyc := (22.0 if an == "run" else (8.0 if Pd.get("old", false) or an == "limp" else 14.0)) * (0.7 if kid else 1.0)
 		an_f = int(wk / 0.45 / cyc * 8.0) % 8
 	else:
 		an_f = Cast.frame(A, an_t)
@@ -164,18 +165,42 @@ func _cast_state(mv: bool, sp: float) -> void:
 	if dead: _set_an("die")
 	elif startle_t > 0.0: _set_an("startle")
 	elif hurt_t > 0.0: _set_an("hurt")
-	elif mv: _set_an("run" if fear > 0.0 or sp > 34.0 or (kid and sp > 24.0) else "walk")
+	elif door_t > 0.0: _set_an("open")
+	elif mv: _set_an("run" if fear > 0.0 or sp > 34.0 or (kid and sp > 24.0) else ("limp" if hp < mhp * 0.5 else "walk"))
 	elif fear > 0.0: _set_an("cower")
-	elif greet_t > 0.0 or an in ["wave", "salute"] and an_t < 0.85: _set_an("salute" if cast_tab.has("salute") else "wave")
-	elif bubble_t > 0.0 and talk_t <= 0.0: _set_an("talk")
+	elif greet_t > 0.0 or an in ["wave", "salute", "bow"] and an_t < 0.95:
+		_set_an(("bow" if int(Game.flags.get("prologue", 0)) == 1 else "salute") if cast_tab.has("salute") else ("bow" if Pd.get("old", false) or cast_h % 3 == 1 else "wave"))
+	elif bubble_t > 0.0 and talk_t <= 0.0: _set_an(_speech())
 	else: _cast_leisure()
+
+## How it is said shows in the hands: an outcry, a joke, a finger at the tree line.
+func _speech() -> String:
+	if cast_tab.has("argue") and (bubble.contains("!") or bubble.contains("Robbery") or bubble.contains("rot")): return "argue"
+	if bubble.contains("tree line") or bubble.contains("over there") or bubble.contains("the sky") or bubble.contains("east") : return "point" if an != "point" or an_t < 1.4 else "talk"
+	if bubble.contains("Warmer than") or bubble.contains("bake my own") or bubble.contains("Probably"): return "laugh"
+	return "talk"
+
+## Hand on the latch first, then in.
+func _latch(dt: float) -> bool:
+	if cast_n == "" or stuck_t > 4.0: return true
+	if door_t <= 0.0:
+		door_t = 0.42
+		velocity = Vector2.ZERO
+		cast_view = 2
+		_maybe_redraw()
+		return false
+	door_t -= dt
+	_maybe_redraw()
+	return door_t <= 0.0
 
 ## Nothing presses: work, warm the hands at the evening fire, sit, look about, stretch, pray, play.
 func _cast_leisure() -> void:
 	var tt := t + seed_v
 	var spot := cast_h % 7
 	if npc_name == "" and Game.tod >= 0.66 and plaza != Vector2.INF and plaza != Vector2.ZERO and global_position.distance_to(plaza) < 90.0:
-		if fmod(tt, 40.0) < 6.0 and not Pd.get("old", false): _set_an("cheer" if spot == 0 else "play")      # a turn about the fire
+		if fmod(tt, 40.0) < 6.0 and not Pd.get("old", false): _set_an("clap" if spot in [1, 4] else ("cheer" if spot == 0 else "play"))      # a turn about the fire, the rest clap time
+		elif not kid and fmod(tt, 13.0) < 1.6: _set_an("drink")
+		elif spot == 5 and fmod(tt, 17.0) < 2.5: _set_an("laugh")
 		elif spot < 3 or Pd.get("old", false): _set_an("sit")
 		else: _set_an("warm")
 		if absf(plaza.x - global_position.x) > 20.0:
@@ -184,7 +209,7 @@ func _cast_leisure() -> void:
 		else: cast_view = 0 if plaza.y > global_position.y else 2
 		return
 	if talk_t > 0.0:
-		_set_an("idle")
+		_set_an("listen")
 		return
 	if cast_tab.has("rest"):              # men of the watch: at ease, leaning on the weapon, eyes on the road
 		var g := fmod(tt, 23.0)
@@ -194,11 +219,15 @@ func _cast_leisure() -> void:
 		_set_an("play")
 		return
 	if Pd.get("work", false) and fmod(tt, 14.0) < 9.0 and Pd.has("role"):
-		if an != "work": cast_view = 1 if spot < 5 else 0
-		_set_an("work")
+		if an not in ["work", "gather", "drink"]: cast_view = 1 if spot < 5 else 0
+		var wt := fmod(tt, 14.0)
+		# three strokes of work, then bend for what is lying there; now and then a draught of water
+		_set_an("drink" if wt > 7.4 and spot % 2 == 0 else ("gather" if wt > 4.6 and wt < 7.3 and String(Pd.get("role", "")) not in ["smith", "miner"] else "work"))
 		return
 	var lk := fmod(tt, 17.0)
 	if lk > 3.0 and lk < 5.5: _set_an("look")
+	elif lk > 7.0 and lk < 8.3 and String(Pd.get("role", "")) in ["forager", "child", "shepherd", "porter"]: _set_an("gather")
+	elif lk > 13.0 and lk < 14.6 and not kid and spot == 2: _set_an("drink")
 	elif lk > 10.0 and lk < 11.35 and not npc_name.contains("King"): _set_an("stretch")
 	elif String(Pd.get("role", "")) in ["monk", "mourner"] and lk > 11.5: _set_an("pray")
 	else: _set_an("idle")
@@ -456,6 +485,8 @@ func _physics_process(dt: float) -> void:
 		# evening is over: home to bed
 		var dh := door - global_position
 		if dh.length() < 6.0 or (dh.length() < 48.0 and stuck_t > 0.8) or stuck_t > 4.0:
+			if not _latch(dt): return
+			door_t = 0.0
 			abed = true
 			visible = false
 			hidden_t = 5.0
@@ -467,6 +498,8 @@ func _physics_process(dt: float) -> void:
 		fear -= dt
 		var d := door - global_position
 		if d.length() < 6.0 or (d.length() < 48.0 and stuck_t > 0.8) or stuck_t > 4.0:
+			if not _latch(dt): return
+			door_t = 0.0
 			visible = false
 			hidden_t = 6.0 + randf() * 4.0
 			return
@@ -613,6 +646,7 @@ func _die(_attacker: Node) -> void:
 	velocity = Vector2.ZERO
 	remove_from_group("npc_t")
 	remove_from_group("villager")
+	add_to_group("fallen")
 	for c in get_children():
 		if c is CollisionShape2D:
 			c.set_deferred("disabled", true)

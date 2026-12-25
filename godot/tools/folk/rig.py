@@ -12,12 +12,12 @@ def ry(a): c,s=math.cos(a),math.sin(a); return np.array([[c,0,s],[0,1,0],[-s,0,c
 def rz(a): c,s=math.cos(a),math.sin(a); return np.array([[c,-s,0],[s,c,0],[0,0,1]])
 BASE=dict(x=0,y=0,z=0,lean=0,side=0,twist=0,pyaw=0,hy=0,hp=0,hr=0,
   fl=(2.5,0,0.4),fr=(-2.5,0,0.2),flp=0,frp=0, hl=(6.5,-10.8,1.0),hr_=(-6.5,-10.8,1.0), wd=(0,.35,1),wf=(0,1,-.35), ld=(0,0,1),
-  tilt=0,roll=0,cz=0,cx=0,flap=0,br=0,smear=None,tool=1,shield=1,eyes=1,armr=0,fall=0)
+  tilt=0,roll=0,cz=0,cx=0,flap=0,br=0,smear=None,tool=1,shield=1,eyes=1,armr=0,fall=0,cup=0)
 def lerp(a,b,k):
     o={}
     for q in BASE:
         x,y=a.get(q,BASE[q]),b.get(q,BASE[q])
-        if q in('smear','tool','shield','eyes'): o[q]=x if k<.5 else y; continue
+        if q in('smear','cup','tool','shield','eyes'): o[q]=x if k<.5 else y; continue
         o[q]=tuple(p+(r-p)*k for p,r in zip(x,y)) if isinstance(x,tuple) else x+(y-x)*k
     return o
 def keys(ks,u):

@@ -295,6 +295,7 @@ def tool(R,d):
     if P['tool'] and t:
         h=R.hr+n(R.hr-R.er)*.35; w=R.wd; f=R.wf-w*np.dot(R.wf,w); f=n(f); s=np.cross(w,f); g=R.grp()
         T(R,t,h,w,f,s,g,d)
+    if P['cup']: h=R.hr+n(R.hr-R.er)*.4; T(R,'mug',h,R.wd,R.wf,R.wf,R.grp(),d)
     o=d.get('off')
     if P['shield'] and o: O(R,o,d)
 def T(R,t,h,w,f,s,g,d):

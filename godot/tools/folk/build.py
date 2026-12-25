@@ -16,7 +16,9 @@ def one(k):
             for p in A[a]:
                 o,pr=frame(d,p,vw,W,H,cx,ft,pr); r,c=divmod(i,cols); img[r*H:r*H+H,c*W:c*W+W]=o; i+=1
                 clip+=int((o[0]>0).sum()+(o[-1]>0).sum()+(o[:,0]>0).sum()+(o[:,-1]>0).sum())
-    z=zstandard.ZstdCompressor(level=19).compress(img.tobytes()); open(f'{OUT}/{k}.dat','wb').write(z)
+    # frame under frame, so held poses fold away to nothing (scripts/cast.gd lays them out in a grid again)
+    st=np.stack([img[i//cols*H:i//cols*H+H,i%cols*W:i%cols*W+W] for i in range(N)]); pr_=zstandard.ZstdCompressionParameters.from_level(22,window_log=23)
+    z=zstandard.ZstdCompressor(compression_params=pr_).compress(st.tobytes()); open(f'{OUT}/{k}.dat','wb').write(z)
     return k,t,img.shape,[(a,len(A[a])) for a in order],len(z),clip,{m:(c if isinstance(c,list) else [c]) for m,c in d['pal'].items()},[d.get(x,0) for x in('fem','kid','old')],d.get('tool',''),
 if __name__=='__main__':
     os.makedirs(OUT,exist_ok=True); names=sys.argv[1:] or list(cast.F)+list(cast.N); t0=time.time()

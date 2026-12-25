@@ -60,15 +60,19 @@ func _cast_dye() -> Dictionary:
 	return {2: "7a1414", 4: "7a1414", 13: "2a1a1c", 7: "5a5560", 11: "d02020"} if champion else {}
 
 # ---- the art of arms: every blow has its own wind-up, cut and recovery
-const BLOWS := {"cut1": [0.30, 0.95], "cut2": [0.30, 0.95], "stab": [0.30, 1.0], "bash": [0.28, 0.7], "over": [0.44, 1.35], "spin": [0.40, 1.15]}
+const BLOWS := {"cut1": [0.30, 0.95], "cut2": [0.30, 0.95], "stab": [0.30, 1.0], "bash": [0.28, 0.7], "kick": [0.28, 0.6], "over": [0.44, 1.35], "spin": [0.40, 1.15]}
 var blow := "cut1"
 var blow_t := 9.0           # runs on from the wind-up through the follow-through
 var blow_len := 0.3
 var blow_n := 0
 var par_t := 0.0
 var win_t := 0.0
+var win_an := "cheer"
 var show_t := 0.0
 var show_an := ""
+var rise_t := 0.0
+var dodge_t := 0.0
+var flask := 1
 
 func _wind_up() -> void:
 	# a falling cut, the backhand after it, then something heavier
@@ -76,7 +80,7 @@ func _wind_up() -> void:
 	match blow_n % 5:
 		1: blow = "cut1"
 		2: blow = "cut2"
-		3: blow = ["stab", "bash"][randi() % 2]
+		3: blow = ["stab", "bash", "kick"][randi() % 3]
 		4: blow = "cut1" if randf() < 0.4 else "stab"
 		0: blow = "over" if randf() < 0.6 else "spin"
 	blow_len = BLOWS[blow][0]
@@ -89,6 +93,8 @@ func _gesture(a: String, sec: float) -> void:
 
 func _cast_state(mv: bool, sp: float) -> void:
 	if dead: _set_an("die")
+	elif rise_t > 0.0: _set_an("rise")
+	elif dodge_t > 0.0: _set_an("dodge")
 	elif par_t > 0.0: _set_an("parry")
 	elif blow_t < blow_len + 0.34:
 		# frames 0-3 are the wind-up, the blade lands on the 4th
@@ -99,20 +105,24 @@ func _cast_state(mv: bool, sp: float) -> void:
 			cast_view = 1 if absf(d.x) > absf(d.y) * 0.8 else (0 if d.y > 0.0 else 2)
 	elif block_t > 0.0: _set_an("block")
 	elif hurt_t > 0.0: _set_an("hurt")
+	elif show_t > 0.0 and show_an == "shout": _set_an("shout")
 	elif state == "fight" and foe != null and is_instance_valid(foe):
 		var d: Vector2 = foe.global_position - global_position
 		cast_view = 1 if absf(d.x) > absf(d.y) * 0.8 else (0 if d.y > 0.0 else 2)
 		if mv: _set_an("run" if d.length() > 46.0 else "step")
 		else: _set_an("guard")
-	elif mv: _set_an("run" if sp > 38.0 else "walk")
-	elif win_t > 0.0: _set_an("cheer")
+	elif mv: _set_an("run" if sp > 38.0 else ("limp" if hp < mhp * 0.4 else "walk"))
+	elif win_t > 0.0: _set_an(win_an)
 	elif show_t > 0.0: _set_an(show_an)
-	elif greet_t > 0.0 or an == "salute" and an_t < 1.15: _set_an("salute")
-	elif bubble_t > 0.0 and talk_t <= 0.0: _set_an("talk")
+	elif greet_t > 0.0 or an in ["salute", "bow", "wave"] and an_t < 1.0:
+		_set_an("bow" if int(Game.flags.get("prologue", 0)) == 1 else ("wave" if is_in_group("companion") else "salute"))
+	elif bubble_t > 0.0 and talk_t <= 0.0: _set_an("laugh" if bubble.begins_with("Is that all") else "talk")
 	else:
 		var lk := fmod(t + seed_v, 23.0)
 		if lk > 4.0 and lk < 6.5: _set_an("look")
-		elif lk > 11.0 and lk < 20.0: _set_an("rest")
+		elif lk > 7.0 and lk < 8.35: _set_an("stretch")
+		elif lk > 20.0 and Game.night() > 0.4: _set_an("warm")
+		elif lk > 11.0 and lk < 20.0: _set_an("sit" if cast_h % 4 == 0 and Game.night() > 0.4 else "rest")
 		else: _set_an("idle")
 
 func _cast_pick() -> void:
@@ -163,7 +173,7 @@ func _physics_process(dt: float) -> void:
 	var pl = get_tree().get_first_node_in_group("player")
 	if pl and pl.global_position.distance_squared_to(global_position) > 520.0 * 520.0 and state == "patrol":
 		return
-	for k in ["bubble_t", "turn_t", "startle_t", "flash", "strike_t", "block_t", "atk_cd", "greet_t", "hurt_t", "par_t", "win_t", "show_t"]:
+	for k in ["bubble_t", "turn_t", "startle_t", "flash", "strike_t", "block_t", "atk_cd", "greet_t", "hurt_t", "par_t", "win_t", "show_t", "rise_t", "dodge_t"]:
 		set(k, maxf(0.0, get(k) - dt))
 	blow_t += dt
 	if torch:
@@ -171,6 +181,11 @@ func _physics_process(dt: float) -> void:
 	if fs != prev_fs:
 		turn_t = 0.12
 		prev_fs = fs
+	if state == "patrol" and hp < mhp * 0.6 and flask > 0 and win_t <= 0.0 and velocity.length() < 2.0 and not dead:
+		flask -= 1
+		wait = maxf(wait, 1.8)
+		_gesture("drink", 1.6)
+		hp = minf(mhp, hp + mhp * 0.35)
 	if state != "fight" and hp < mhp:
 		hp = minf(mhp, hp + dt * 2.0)
 	scan_t -= dt
@@ -184,7 +199,14 @@ func _physics_process(dt: float) -> void:
 		if foe == null or not is_instance_valid(foe) or foe.dead or foe == pl and not (main_ and main_.wander and main_.wander.after(self)):
 			if foe != null and is_instance_valid(foe) and foe.dead:
 				kills_n += 1
+				# a fallen friend close by: he goes down on one knee for him; otherwise the blade goes up
+				win_an = "cheer"
 				win_t = 1.6
+				for q in get_tree().get_nodes_in_group("fallen"):
+					if q != self and q.dead and q.global_position.distance_to(global_position) < 130.0:
+						win_an = "kneel"
+						win_t = 3.2
+						break
 				say(["One less.", "Back to the pit with you.", "Anyone hurt?", "The village stands!", "Is that all?"][randi() % 5])
 			foe = null
 			atk_wind = 0.0
@@ -245,6 +267,8 @@ func _physics_process(dt: float) -> void:
 				greet_t = 1.0
 				say(["Sir Kael.", "Well met, knight.", "Quiet watch so far.", "Eyes open, Kael. They come at dusk.", title_n + ", at your service."][randi() % 5])
 				bubble_t = 3.0
+	if rise_t > 0.0 or show_t > 0.0 and show_an == "shout": mv = Vector2.ZERO
+	if win_t > 0.0 and state != "fight": mv = Vector2.ZERO
 	# don't stack on the other knights
 	for o in get_tree().get_nodes_in_group("knight"):
 		if o == self or o.dead:
@@ -292,6 +316,7 @@ func _scan() -> void:
 		if state != "fight":
 			say(["Have at you!", "For the Kingdom!", "Monster! Face me!", "Steel, then!"][randi() % 4])
 			bubble_t = 1.6
+			if pick.global_position.distance_to(global_position) > 64.0 and randf() < 0.6: _gesture("shout", 0.85)
 		if foe != pick:
 			best_d = INF
 			stall_t = 0.0
@@ -320,6 +345,11 @@ func take_hit(d: float, from: Vector2, attacker: Node = null, unblockable := fal
 		return
 	var mn = get_tree().get_first_node_in_group("main")
 	var facing := signf(from.x - global_position.x) == fs
+	if not unblockable and atk_wind <= 0.0 and dodge_t <= 0.0 and rise_t <= 0.0 and randf() < (0.32 if cast_n in ["k_high", "k_japan", "k_hollow", "k_lava"] else 0.12):
+		dodge_t = 0.36
+		position += (global_position - from).normalized() * 7.0
+		Sfx.play("swing")
+		return
 	if not unblockable and facing and atk_wind <= 0.0 and randf() < 0.4:
 		d *= 0.15
 		block_t = 0.35
@@ -345,8 +375,12 @@ func take_hit(d: float, from: Vector2, attacker: Node = null, unblockable := fal
 func _revive() -> void:
 	# a new knight rides in to take the fallen one's post
 	dead = false
+	remove_from_group("fallen")
 	die_t = 0.0
 	hp = mhp
+	flask = 1
+	rise_t = 0.85
+	velocity = Vector2.ZERO
 	state = "patrol"
 	foe = null
 	global_position = post

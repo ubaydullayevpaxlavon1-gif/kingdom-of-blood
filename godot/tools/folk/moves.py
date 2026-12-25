@@ -71,6 +71,25 @@ def folk(d):
     else: 
         def dn(u): s=sn(u*T); return W(S,y=1.0*abs(sn(u*T*2)),roll=0,twist=.35*s,side=.10*s,hl=(6.6,-3.+4.5*max(0,s),2.0),hr_=(-6.6,-3.+4.5*max(0,-s),2.0),fl=(2.6,1.8*max(0,s),1.6*s),fr=(-2.6,1.8*max(0,-s),-1.6*s),hr=.12*s)
         A['play']=loop(dn,8)
+    A.update(more(d,B,S,sl))
+    return A
+def more(d,B,S,sl,man=False):
+    """the smaller things people do all day"""
+    kid=d.get('kid',0); q=.6 if kid else 1.; A={}
+    A['bow']=seq([(0,B),(.35,W(B,lean=sl+.62,hp=.30,z=-1.0,y=-.8,hl=(2.2,-7.6,4.2))),(.7,W(B,lean=sl+.66,hp=.34,z=-1.0,y=-.8,hl=(2.2,-7.6,4.2))),(1,B)],6)
+    A['clap']=[W(S,hl=(x,-3.4,6.2),hr_=(-x,-3.4,6.2),hp=-.10,y=-.2) for x in(4.2,1.6,.7,2.6)]
+    A['laugh']=loop(lambda u:W(S,lean=sl-.14+.05*sn(u*T*2),hp=-.36,y=.35*sn(u*T*2),br=.5*sn(u*T*2),hl=(3.4,-6.8,4.0),hr_=(-3.4,-6.6,4.0)),4)
+    A['listen']=loop(lambda u:W(B,hp=B.get('hp',0)+.13*max(0,sn(u*T)),hr=.10,side=.03,hl=(1.8,-5.4,4.4) if not d.get('off') else B.get('hl',BASE['hl'])),6)
+    A['point']=seq([(0,B),(.3,W(B,hl=(4.4,-1.6,8.8),twist=-.25,lean=sl+.06,shield=0)),(.8,W(B,hl=(4.4,-1.2,9.0),twist=-.25,lean=sl+.08,shield=0)),(1,B)],6)
+    arg=lambda u:W(S,hl=(5.6,-4.6+3.4*sn(u*T*2),5.0),hr_=(-5.6,-4.6-3.4*sn(u*T*2),5.0),lean=sl+.16,hp=-.06,hy=.14*sn(u*T),fl=(2.8,0,2.4),fr=(-2.8,0,-1.8),y=-.5)
+    A['argue']=loop(arg,8)
+    A['gather']=seq([(0,S),(.25,W(S,y=-6.4*q,lean=sl+.55,hp=.2,fl=(3.0,0,2.6),fr=(-3.0,0,-2.2),hl=(2.4,-9.6,6.4),hr_=(-2.4,-9.6,6.4))),(.45,W(S,y=-6.6*q,lean=sl+.60,hp=.2,fl=(3.0,0,2.6),fr=(-3.0,0,-2.2),hl=(3.6,-10.4,6.0),hr_=(-1.2,-9.0,6.8))),(.65,W(S,y=-6.4*q,lean=sl+.52,hp=.2,fl=(3.0,0,2.6),fr=(-3.0,0,-2.2),hl=(1.2,-9.0,6.8),hr_=(-3.6,-10.4,6.0))),(1,W(S,hl=(1.8,-6.2,4.8),hr_=(-1.8,-6.2,4.8),hp=.2))],8)
+    A['open']=seq([(0,S),(.4,W(S,hr_=(-2.6,-4.6,7.8),lean=sl+.06)),(1,W(S,hr_=(-5.6,-4.4,7.4),lean=sl+.14,z=1.2,twist=-.3,fl=(2.5,0,2.6)))],4)
+    dr=[0,.45,1,1,1,.85,.4,0]; M=dict(S); 
+    A['drink']=[W(M,hr_=(-3.6+1.8*k,-7.0+6.0*k,4.6),hp=-.34*k,lean=sl-.06*k,cup=1) for k in dr]
+    lg=gait(8,2.4 if not kid else 2.0,1.2,lean=.16+sl*.6,arm=1.2,bob=.5,base=dict(hl=(1.8,-7.4,3.6),shield=0,**({} if man else {'tool':0})),hp=.16)
+    for i,p in enumerate(lg): p['side']=.14*max(0,sn(i/8*T)); p['y']=p['y']-1.1*max(0,sn(i/8*T))
+    A['limp']=lg
     return A
 def die(F,**k):
     """struck, knees going, then over sideways like a felled tree - and one small bounce"""
@@ -171,7 +190,21 @@ def knight(d):
     A['wave']=[W(p,hr_=down['hr_'],wd=down['wd'],wf=down['wf'],shield=0) for p in A['wave']]
     for k in('work','play','rise','startle','cower','pray') : A.pop(k,None)
     A.pop('draw'); A.pop('sheath')
+    # smaller things, in armour
+    for k in('clap','listen','argue','gather','open'): A.pop(k,None)
+    SA=dict(tool=0,shield=0)
+    A.update({k:v_ for k,v_ in more(d,down,W(SA),0,True).items() if k in('bow','laugh','drink','limp')})
+    for p in A['limp']: p.update(hr_=down['hr_'],wd=down['wd'],wf=down['wf'])
+    # up from the ground: a hand, a knee, the weapon again
+    dd=die(dict(shield=0,tool=0)); kn=dict(y=-6.6,fl=(2.6,0,3.8),fr=(-2.8,.4,-4.6),frp=-.9,lean=.34,hp=.2,hl=(3.4,-6.4,5.2),hr_=(-3.0,-9.4,5.4),tool=0,shield=0)
+    A['rise']=[dd[7],dd[6],W(dd[4],eyes=1),W(kn,fall=-.55,y=-4.6),kn,W(lerp(kn,W(down,shield=0,tool=0),.5)),W(down,lean=.08),down]
+    # out of the way: a hop back, blade between them
+    A['dodge']=seq([(0,G),(.3,W(G,z=-3.0,y=.8,lean=-.20,fl=(3.0,2.2,2.0),fr=(-3.0,1.4,-4.6),flap=1.2)),(.6,W(G,z=-5.4,y=-2.6,lean=.12,fl=(3.4,0,-1.0),fr=(-3.4,0,-8.0))),(1,W(G,z=-3.0,fl=(2.8,0,1.2),fr=(-3.2,0,-6.0)))],6)
+    A['kick']=seq([(0,G),(.25,W(G,y=-.6,z=.6,lean=-.10,fl=(2.6,0,1.0),fr=(-1.6,5.0,3.6))),(.42,W(G,y=-.6,z=.8,lean=-.14,fl=(2.6,0,.8),fr=(-1.4,6.6,3.0))),(.52,W(G,y=-.4,z=2.2,lean=-.34,fl=(2.6,0,1.8),fr=(-1.0,8.4,13.0),frp=1.2,hp=.2)),(.72,W(G,y=-.4,z=2.2,lean=-.30,fl=(2.6,0,1.8),fr=(-1.0,8.0,12.6),frp=1.2,hp=.2)),(1,G)],8)
+    # a roar before the fight
+    rr=W(gfoot(1.1),lean=-.16,hp=-.34,hl=(7.6,-1.2,2.6),hr_=(-7.0,3.8,1.2),wd=(-.30,1,.05),wf=(0,-1,0),ld=(.8,0,.6))
+    A['shout']=[lerp(down,rr,.5),rr,W(rr,x=.4,br=.4),W(rr,x=-.4,br=.4),W(rr,x=.4,br=.4),W(rr,x=-.4,br=.4),lerp(rr,G,.6)]
     return A
 FPS=dict(idle=5,walk=10,run=14,talk=8,wave=9,look=3.2,stretch=6,work=9,startle=9,cower=12,hurt=10,die=11,sit=4,warm=5,cheer=9,pray=3,play=10,rest=4,guard=6,step=9,draw=12,sheath=11,
- cut1=17,cut2=17,over=16,stab=17,spin=18,bash=14,block=12,parry=10,salute=6,kneel=7,point=6)
-ONCE={'wave','look','stretch','startle','hurt','die','draw','sheath','cut1','cut2','over','stab','spin','bash','block','parry','salute','kneel','point'}
+ cut1=17,cut2=17,over=16,stab=17,spin=18,bash=14,block=12,parry=10,salute=6,kneel=7,point=6,bow=6,clap=8,laugh=8,listen=5,argue=10,gather=6,open=11,drink=5,limp=8,rise=9,dodge=16,kick=16,shout=8)
+ONCE={'wave','look','stretch','startle','hurt','die','draw','sheath','cut1','cut2','over','stab','spin','bash','block','parry','salute','kneel','point','bow','open','drink','rise','dodge','kick','shout'}

@@ -419,7 +419,7 @@ func _folk_return() -> void:
 		if f.get("die_t") == null or not f.dead or f.is_in_group("knight") or f.get("pl_tint") == null: continue
 		if f.die_t < 40.0 and f.global_position.distance_to(pl.global_position) < 500.0: continue
 		if f.global_position.distance_to(pl.global_position) < 360.0 or f.home.distance_to(pl.global_position) < 360.0: continue
-		f.dead = false; f.hp = f.mhp; f.die_t = 0.0; f.fear = 0.0; f.hidden_t = 0.0; f.abed = false
+		f.dead = false; f.remove_from_group("fallen"); f.hp = f.mhp; f.die_t = 0.0; f.fear = 0.0; f.hidden_t = 0.0; f.abed = false
 		f.global_position = f.home
 		f.target = f.home
 		f.add_to_group("villager")

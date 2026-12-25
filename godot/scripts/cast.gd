@@ -83,8 +83,13 @@ static func tex(n: String) -> ImageTexture:
 		var o = (w as WeakRef).get_ref()
 		if o != null: return o
 	var D: Dictionary = db.who[n]
-	var raw := _bytes(n).decompress(int(D.w) * int(D.h), FileAccess.COMPRESSION_ZSTD)
-	var t := ImageTexture.create_from_image(Image.create_from_data(int(D.w), int(D.h), false, Image.FORMAT_L8, raw))
+	var C: Array = db.cell[D.t]
+	var w1 := int(C[0]); var h1 := int(C[1]); var cnt := int(db.anim[D.t].n) * 3; var cols := int(D.w) / w1
+	var raw := _bytes(n).decompress(w1 * h1 * cnt, FileAccess.COMPRESSION_ZSTD)
+	var src := Image.create_from_data(w1, h1 * cnt, false, Image.FORMAT_L8, raw)      # frame under frame
+	var im := Image.create(int(D.w), int(D.h), false, Image.FORMAT_L8)
+	for i in cnt: im.blit_rect(src, Rect2i(0, i * h1, w1, h1), Vector2i((i % cols) * w1, (i / cols) * h1))
+	var t := ImageTexture.create_from_image(im)
 	live[n] = weakref(t)
 	return t
 
