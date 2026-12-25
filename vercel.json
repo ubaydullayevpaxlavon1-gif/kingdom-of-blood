@@ -27,19 +27,6 @@
       ]
     },
     {
-      "source": "/(.*)\\.apk",
-      "headers": [
-        {
-          "key": "Content-Type",
-          "value": "application/vnd.android.package-archive"
-        },
-        {
-          "key": "Content-Disposition",
-          "value": "attachment; filename=\"KingdomOfBlood.apk\""
-        }
-      ]
-    },
-    {
       "source": "/g/(.*)",
       "headers": [
         {
@@ -73,7 +60,27 @@
           "value": "br"
         }
       ]
+    },
+    {
+      "source": "/apk/(.*)\\.bin",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable, no-transform"
+        },
+        {
+          "key": "Content-Type",
+          "value": "application/octet-stream"
+        }
+      ]
     }
   ],
-  "cleanUrls": true
+  "cleanUrls": true,
+  "redirects": [
+    {
+      "source": "/KingdomOfBlood.apk",
+      "destination": "/mobile",
+      "permanent": false
+    }
+  ]
 }

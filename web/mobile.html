@@ -15,10 +15,12 @@
   img.logo { width:96px; height:96px; image-rendering:pixelated; border:1px solid var(--gold-d); }
   h1 { font-size:28px; letter-spacing:3px; margin:14px 0 2px; color:var(--gold); text-transform:uppercase; }
   .sub { color:#c89a8a; letter-spacing:2px; font-size:13px; text-transform:uppercase; margin-bottom:22px; }
-  a.btn { display:block; text-decoration:none; padding:16px 12px; margin:12px 0; border:1px solid var(--gold); color:var(--cream); font-size:18px;
+  .btn { display:block; width:100%; font-family:inherit; cursor:pointer; text-decoration:none; padding:16px 12px; margin:12px 0; border:1px solid var(--gold); color:var(--cream); font-size:18px;
           letter-spacing:1px; background:linear-gradient(#3a1014,#1a080a); }
-  a.btn.primary { background:linear-gradient(#8a1a20,#4a0c10); border-color:#e0b070; }
-  a.btn small { display:block; font-size:12px; color:#d8b890; margin-top:4px; letter-spacing:0; }
+  .btn.primary { background:linear-gradient(#8a1a20,#4a0c10); border-color:#e0b070; }
+  .btn small { display:block; font-size:12px; color:#d8b890; margin-top:4px; letter-spacing:0; }
+  .btn[hidden] { display:none; } .btn:disabled { cursor:default; opacity:.85; }
+  #bar { display:none; height:10px; border:1px solid var(--gold-d); background:#1a0c0c; margin:-4px 0 12px; } #bar i { display:block; height:100%; width:0; background:linear-gradient(90deg,#8a1a20,#e0a050); }
   ol { text-align:left; color:#d8c8a8; font-size:14px; line-height:1.55; padding-left:20px; }
   .note { font-size:12px; color:#9a8a78; margin-top:14px; }
   hr { border:0; border-top:1px solid #3a2418; margin:18px 0; }
@@ -30,8 +32,10 @@
   <h1>Kingdom of Blood</h1>
   <div class="sub">Mobile Edition · Android</div>
 
-  <a class="btn primary" href="KingdomOfBlood.apk" download>⬇ Android uchun yuklab olish (APK)
-    <small>~83 MB · Android 7 va undan yuqori</small></a>
+  <button class="btn primary" id="get">⬇ Android uchun yuklab olish (APK)
+    <small id="info">Android 7 va undan yuqori</small></button>
+  <div id="bar"><i></i></div>
+  <a class="btn primary" id="save" hidden>✔ Faylni saqlash <small>Yuklash o'zi boshlanmagan bo'lsa, shu yerni bosing</small></a>
   <a class="btn" href="/?mobile=1">▶ Brauzerda o'ynash (telefonda)
     <small>O'rnatmasdan — ekran sensorli boshqaruv bilan</small></a>
 
@@ -44,5 +48,35 @@
   </ol>
   <div class="note">Kompyuterda o'ynash uchun: <a href="/" style="color:var(--gold)">kingdom-of-blood.vercel.app</a></div>
 </div>
+<script>
+// The game comes in pieces and is put together here, on the phone: there is no limit to how large it may grow.
+const $ = i => document.getElementById(i), MB = n => Math.round(n / 1048576);
+const say = t => $('info').textContent = t;
+let M = null, busy = false;
+const list = () => fetch('/apk/apk.json', {cache: 'no-cache'}).then(r => { if (!r.ok) throw 0; return r.json(); });
+list().then(m => { M = m; if (!busy) say(`v${m.version} · ${MB(m.size)} MB · Android 7 va undan yuqori`); }).catch(() => {});
+async function piece(name, size, tick) {
+  for (let t = 0; ; t++) try {
+    const r = await fetch('/apk/' + name); if (!r.ok) throw new Error(r.status);
+    const rd = r.body.getReader(), out = []; let n = 0;
+    for (;;) { const {done, value} = await rd.read(); if (done) break; out.push(value); n += value.length; tick(n); }
+    if (n !== size) throw new Error('size');
+    return new Blob(out);
+  } catch (e) { if (t >= 4) throw e; tick(0); await new Promise(f => setTimeout(f, 1500 * (t + 1))); }
+}
+$('get').onclick = async () => {
+  if (busy) return; busy = true; $('get').disabled = true; $('save').hidden = true; $('bar').style.display = 'block';
+  try {
+    const m = M = await list(), got = []; let had = 0;
+    for (const [name, size] of m.parts) {
+      got.push(await piece(name, size, n => { const k = (had + n) / m.size; $('bar').firstChild.style.width = k * 100 + '%'; say(`Yuklanmoqda… ${MB(had + n)} / ${MB(m.size)} MB. Sahifani yopmang.`); }));
+      had += size;
+    }
+    const a = $('save'); a.href = URL.createObjectURL(new Blob(got, {type: 'application/vnd.android.package-archive'})); a.download = 'KingdomOfBlood.apk';
+    a.hidden = false; a.click(); say("Tayyor! Endi yuklangan faylni oching.");
+  } catch (e) { say("Uzilib qoldi. Internetni tekshirib, yana bosing. Telegram yoki Instagram ichida bo'lsangiz, sahifani Chrome'da oching."); }
+  busy = false; $('get').disabled = false;
+};
+</script>
 </body>
 </html>
