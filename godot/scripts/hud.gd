@@ -1711,7 +1711,7 @@ func _draw_minimap_frame() -> void:
 		var pw := maxf(52.0, _w(zn) + 12.0)
 		var px := minf(mc.x, 478.0 - pw / 2.0)
 		var plate := Rect2(px - pw / 2.0, MM.end.y + 9, pw, 11)
-		_orn(plate, 1.0)
+		if zn != "": _orn(plate, 1.0)
 		_ctxt(zn, px, plate.end.y - 3, CREAM)
 		var ck := Game.clock() + "  ·  Day %d" % Game.day
 		if main.has_method("season_name"):
