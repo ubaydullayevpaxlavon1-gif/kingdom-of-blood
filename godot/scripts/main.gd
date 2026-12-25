@@ -1482,12 +1482,22 @@ func _knights_setup() -> void:
 	for z in KNIGHT_ZONES:
 		if villages.has(z):
 			settles.append([villages[z].c + Vector2(0, 30), z, ZTITLE[z].capitalize(), []])
+	var rs := rng.state            # (the watch of the lesser realms must not shift the dice of the world)
+	var kz: Array = KNIGHT_ZONES
 	for tw in towns:
 		if tw[1] in KNIGHT_ZONES:
 			settles.append([Vector2(tw[0]) * T + Vector2(8, 38), tw[1], tw[2], []])
 	var KS = preload("res://scripts/knight.gd")
 	var ix := 0
-	for st in settles:
+	var own_n := settles.size()
+	# the smaller realms keep a watch of their own as well
+	for z in villages:
+		if z not in kz and ZLV.has(z) and villages[z] is Dictionary and villages[z].has("c"): settles.append([villages[z].c + Vector2(0, 30), z, ZTITLE[z].capitalize(), []])
+	for tw in towns:
+		if tw[1] not in kz and ZLV.has(tw[1]): settles.append([Vector2(tw[0]) * T + Vector2(8, 38), tw[1], tw[2], []])
+	for si in settles.size():
+		var st: Array = settles[si]
+		if si == own_n: rs = rng.state
 		var n := 3 if st[2] == ZTITLE[st[1]].capitalize() else 2
 		for i in n:
 			var spot := Vector2.ZERO
@@ -1506,6 +1516,7 @@ func _knights_setup() -> void:
 			_register_static(k)
 			st[3].append(k)
 			knights.append(k)
+	if settles.size() > own_n: rng.state = rs
 
 ## Kael's own house: one Greenvale house a short walk east of the square.
 var home_pos := Vector2.INF

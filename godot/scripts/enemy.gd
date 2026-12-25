@@ -1886,7 +1886,68 @@ var view8 := 1
 
 ## Human foes (cultists, bandits...): PixelLab townsfolk dyed in their colours, carrying their weapon.
 var pl8: Array = []
+## ...and with the cast (tools/folk): outlaws, wreckers and the drowned fight with real, drawn-out blows
+const Cast = preload("res://scripts/cast.gd")
+const CASTK := {"bandit": "bandit", "rogue": "rogue", "thug": "thug", "pirate": "k_coral", "drowned": "k_sunken"}
+var cst := ""
+var cst_tex: ImageTexture
+var cst_blow := "cut1"
+var cst_wind := false
+var cst_bt := 9.0
+var cst_t0 := 0.0
+var cst_an := ""
+var cst_at := 0.0
+func _draw_cast() -> void:
+	var v := velocity
+	var dtm := clampf(t - cst_t0, 0.0, 0.1)
+	cst_t0 = t
+	var mv: bool = v.length() > 5.0 and not dead
+	if mv: view8 = 1 if absf(v.x) > absf(v.y) * 0.9 else (0 if v.y > 0.0 else 2)
+	elif not aggro and not dead and sneaky():
+		view8 = 1 if absf(cos(look_a)) > 0.62 else (0 if sin(look_a) > 0.0 else 2)
+	if wind > 0.0 and not cst_wind:
+		cst_blow = ["cut1", "cut2", "stab", "over"][randi() % 4]
+	cst_wind = wind > 0.0
+	cst_bt = 0.0 if wind > 0.0 else cst_bt + dtm
+	var A := "idle"
+	if dead: A = "die"
+	elif wind > 0.0 or cst_bt < 0.32: A = cst_blow
+	elif stun > 0.0: A = "parry"
+	elif flash > 0.0 or cst_an == "hurt" and cst_at < 0.3: A = "hurt"
+	elif mv: A = ("run" if v.length() > 40.0 else ("step" if aggro else "walk"))
+	elif aggro: A = "guard"
+	if aggro and (wind > 0.0 or cst_bt < 0.32 or not mv):
+		var pl = get_tree().get_first_node_in_group("player")
+		if pl:
+			var d: Vector2 = pl.global_position - global_position
+			view8 = 1 if absf(d.x) > absf(d.y) * 0.8 else (0 if d.y > 0.0 else 2)
+	if A != cst_an:
+		cst_an = A
+		cst_at = 0.0
+	else: cst_at += dtm
+	var tab := Cast.table(cst)
+	var a: Array = tab[A]
+	var n := int(a[1])
+	var f := Cast.frame(a, cst_at)
+	if A == "walk" or A == "run": f = int(wk / 0.45 / (22.0 if A == "run" else 14.0) * 8.0) % 8 if wk > 0.0 else int(t * 10.0) % 8
+	elif A == cst_blow:
+		var h := n / 2
+		if wind > 0.0: f = mini(int(clampf(float(aa8.get("k", 0.0)), 0.0, 1.0) * h), h - 1)
+		else: f = mini(h + int(cst_bt / 0.32 * (n - h)), n - 1)
+	var gp := global_position
+	var sc: float = 1.0
+	var mod := Color(1, 1, 1, al8)
+	if flash > 0.0: mod = Color(4, 4, 4, al8)
+	Cast.draw(body8, cst_tex, cst, view8, a, f, Transform2D(0.0, Vector2((fs if view8 == 1 or dead else 1.0) * sc, sc), 0.0, Vector2(0, 2) + (gp.round() - gp)), mod)
+
 func _draw8() -> void:
+	if cst == "" and CASTK.has(kind) and Cast.has(CASTK[kind]):
+		cst = CASTK[kind]
+		cst_tex = Cast.tex(cst)
+		body8.material = Cast.mat(cst, "", absi(int(global_position.x) * 7 + int(global_position.y) * 13), {0: "7a948a", 1: "2f5a3a", 2: "3a4a48", 4: "2c4440", 7: "5a7068"} if kind == "drowned" else {})
+	if cst != "":
+		_draw_cast()
+		return
 	if pl8.is_empty():
 		pl8 = preload("res://scripts/villager.gd")._pl("man")
 	var v := velocity

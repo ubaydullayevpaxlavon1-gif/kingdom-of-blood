@@ -34,7 +34,7 @@ var detour := Vector2.ZERO
 func setup_knight(z: String, level: int, pos: Vector2, ix: int) -> void:
 	zone = z
 	lv = level
-	setup({"model": "guard", "wpn": "sword", "s": 1.0}, pos, pos)
+	setup({"model": "guard", "wpn": "sword", "s": 1.0, "zone": z}, pos, pos)
 	post = pos
 	title_n = NAMES[ix % NAMES.size()]
 	mhp = 90.0 + 26.0 * lv
@@ -52,18 +52,88 @@ func _ready() -> void:
 
 func _mk8() -> void:
 	super._mk8()
+	if cast_n != "": return
 	pl_tint = KTINT.get(zone, Color.WHITE) if not champion else Color(1.35, 0.62, 0.55)
 	if champion: body8.scale = Vector2(1.18, 1.18)
+
+func _cast_dye() -> Dictionary:
+	return {2: "7a1414", 4: "7a1414", 13: "2a1a1c", 7: "5a5560", 11: "d02020"} if champion else {}
+
+# ---- the art of arms: every blow has its own wind-up, cut and recovery
+const BLOWS := {"cut1": [0.30, 0.95], "cut2": [0.30, 0.95], "stab": [0.30, 1.0], "bash": [0.28, 0.7], "over": [0.44, 1.35], "spin": [0.40, 1.15]}
+var blow := "cut1"
+var blow_t := 9.0           # runs on from the wind-up through the follow-through
+var blow_len := 0.3
+var blow_n := 0
+var par_t := 0.0
+var win_t := 0.0
+var show_t := 0.0
+var show_an := ""
+
+func _wind_up() -> void:
+	# a falling cut, the backhand after it, then something heavier
+	blow_n += 1
+	match blow_n % 5:
+		1: blow = "cut1"
+		2: blow = "cut2"
+		3: blow = ["stab", "bash"][randi() % 2]
+		4: blow = "cut1" if randf() < 0.4 else "stab"
+		0: blow = "over" if randf() < 0.6 else "spin"
+	blow_len = BLOWS[blow][0]
+	atk_wind = blow_len
+	blow_t = 0.0
+
+func _gesture(a: String, sec: float) -> void:
+	show_an = a
+	show_t = sec
+
+func _cast_state(mv: bool, sp: float) -> void:
+	if dead: _set_an("die")
+	elif par_t > 0.0: _set_an("parry")
+	elif blow_t < blow_len + 0.34:
+		# frames 0-3 are the wind-up, the blade lands on the 4th
+		_set_an(blow)
+		an_t = 0.0
+		if foe != null and is_instance_valid(foe):
+			var d: Vector2 = foe.global_position - global_position
+			cast_view = 1 if absf(d.x) > absf(d.y) * 0.8 else (0 if d.y > 0.0 else 2)
+	elif block_t > 0.0: _set_an("block")
+	elif hurt_t > 0.0: _set_an("hurt")
+	elif state == "fight" and foe != null and is_instance_valid(foe):
+		var d: Vector2 = foe.global_position - global_position
+		cast_view = 1 if absf(d.x) > absf(d.y) * 0.8 else (0 if d.y > 0.0 else 2)
+		if mv: _set_an("run" if d.length() > 46.0 else "step")
+		else: _set_an("guard")
+	elif mv: _set_an("run" if sp > 38.0 else "walk")
+	elif win_t > 0.0: _set_an("cheer")
+	elif show_t > 0.0: _set_an(show_an)
+	elif greet_t > 0.0 or an == "salute" and an_t < 1.15: _set_an("salute")
+	elif bubble_t > 0.0 and talk_t <= 0.0: _set_an("talk")
+	else:
+		var lk := fmod(t + seed_v, 23.0)
+		if lk > 4.0 and lk < 6.5: _set_an("look")
+		elif lk > 11.0 and lk < 20.0: _set_an("rest")
+		else: _set_an("idle")
+
+func _cast_pick() -> void:
+	super._cast_pick()
+	if an == blow and blow_t < blow_len + 0.34:
+		var n := int(cast_tab[an][1])
+		var h := n / 2
+		an_f = mini(int(blow_t / blow_len * h), h - 1) if blow_t < blow_len else mini(h + int((blow_t - blow_len) / 0.34 * (n - h)), n - 1)
 
 ## Kael turned his blow aside, or rolled through it: he stands open for a moment.
 func parried() -> void:
 	atk_wind = 0.0
 	atk_cd = 1.9
 	startle_t = 0.3
+	par_t = 0.75
+	blow_t = 9.0
 	say("Ugh!")
 	bubble_t = 0.8
 func expose() -> void:
 	atk_wind = 0.0
+	blow_t = 9.0
 	atk_cd = 1.2
 
 ## Somebody shouted. Run if it is close enough to matter.
@@ -73,6 +143,7 @@ func answer(p: Vector2) -> bool:
 	state = "help"
 	help_pos = p
 	help_t = 14.0
+	_gesture("point", 0.9)
 	say(["I'm coming!", "Hold on!", "Stand back, I've got this!", "For the King!", "Get inside, now!"][randi() % 5])
 	bubble_t = 2.0
 	return true
@@ -85,14 +156,16 @@ func _physics_process(dt: float) -> void:
 			queue_free()
 		elif die_t > 45.0:
 			_revive()
-		elif die_t < 0.6 and body8:
+		elif die_t < 1.0 and body8:
+			if cast_n != "": _cast_pick()
 			body8.queue_redraw()
 		return
 	var pl = get_tree().get_first_node_in_group("player")
 	if pl and pl.global_position.distance_squared_to(global_position) > 520.0 * 520.0 and state == "patrol":
 		return
-	for k in ["bubble_t", "turn_t", "startle_t", "flash", "strike_t", "block_t", "atk_cd", "greet_t"]:
+	for k in ["bubble_t", "turn_t", "startle_t", "flash", "strike_t", "block_t", "atk_cd", "greet_t", "hurt_t", "par_t", "win_t", "show_t"]:
 		set(k, maxf(0.0, get(k) - dt))
+	blow_t += dt
 	if torch:
 		torch.energy = Game.night() * 0.75
 	if fs != prev_fs:
@@ -111,6 +184,7 @@ func _physics_process(dt: float) -> void:
 		if foe == null or not is_instance_valid(foe) or foe.dead or foe == pl and not (main_ and main_.wander and main_.wander.after(self)):
 			if foe != null and is_instance_valid(foe) and foe.dead:
 				kills_n += 1
+				win_t = 1.6
 				say(["One less.", "Back to the pit with you.", "Anyone hurt?", "The village stands!", "Is that all?"][randi() % 5])
 			foe = null
 			atk_wind = 0.0
@@ -141,7 +215,7 @@ func _physics_process(dt: float) -> void:
 						detour_t = 0.8
 						detour = (d.normalized().orthogonal() * (1.0 if randf() < 0.5 else -1.0) + d.normalized() * 0.3).normalized()
 			elif atk_cd <= 0.0:
-				atk_wind = 0.3
+				_wind_up()
 				force_work = 1
 			if strike_t > 0.0:
 				force_work = 2
@@ -227,15 +301,16 @@ func _scan() -> void:
 func _strike(d: Vector2) -> void:
 	strike_t = 0.22
 	atk_cd = 0.75 + randf() * 0.45
+	var hit := dmg * float(BLOWS[blow][1])
 	Sfx.play("swing")
 	if foe == null or not is_instance_valid(foe) or foe.dead:
 		return
 	if foe.is_in_group("player"):
-		if d.length() < 31.0: foe.take_hit(dmg * randf_range(0.85, 1.15), global_position, self)
+		if d.length() < 31.0: foe.take_hit(hit * randf_range(0.85, 1.15), global_position, self)
 		return
 	if d.length() < 26.0 + float(foe.rad):
 		foe.npc_kill = true
-		foe.take_hit(dmg * randf_range(0.85, 1.15), d.normalized(), randf() < 0.1, 1.0)
+		foe.take_hit(hit * randf_range(0.85, 1.15), d.normalized(), randf() < 0.1, 1.0)
 		if is_instance_valid(foe):
 			foe.npc_kill = false
 
@@ -247,12 +322,13 @@ func take_hit(d: float, from: Vector2, attacker: Node = null, unblockable := fal
 	var facing := signf(from.x - global_position.x) == fs
 	if not unblockable and facing and atk_wind <= 0.0 and randf() < 0.4:
 		d *= 0.15
-		block_t = 0.2
+		block_t = 0.35
 		Sfx.play("block")
 		if mn:
 			mn.sparks(global_position + Vector2(fs * 6.0, -14), 6)
 	hp -= d
 	flash = 0.1
+	if d >= 1.0 and block_t <= 0.0: hurt_t = 0.35
 	position += (global_position - from).normalized() * 3.0
 	if mn and d >= 1.0:
 		mn.blood(global_position + Vector2(0, -10), 3)

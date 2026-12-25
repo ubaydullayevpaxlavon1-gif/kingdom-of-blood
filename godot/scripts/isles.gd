@@ -292,6 +292,9 @@ func _hamlet(I: Isle, c: Vector2, n: int, r: RandomNumberGenerator) -> void:
 		else: _p("house", c + at[i], z, {"zone": z, "role": role})
 		var door: Vector2 = c + at[i] + Vector2(0, 14)
 		main.specs.append(["v", VillArt.look(r, role, {}, z), door + Vector2(r.randf_range(-26, 26), r.randf_range(22, 44)), door, ["Orrin", "Tamsin", "Wat", "Elsbeth", "Corin", "Maud", "Perrin", "Ysolt", "Hob"][(i + n * 2) % 9], 24.0, gid])
+	# two of the land's own warriors keep the gate
+	for q in [Vector2(-58, 150), Vector2(62, 152)]:
+		main.specs.append(["v", {"model": "guard", "zone": k, "s": 1.0}, c + q, c + q, "Warden", 9.0, gid])
 	_p("well", c + Vector2(0, -8), z)
 	for q in [Vector2(-96, -46), Vector2(100, -44), Vector2(-92, 74), Vector2(96, 78)]:
 		_p("lamp", c + q, z)

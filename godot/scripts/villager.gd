@@ -85,7 +85,137 @@ static func _pl(n: String) -> Array:
 		PLT[n] = a if a[0] != null else []
 	return PLT[n]
 
+# ---- the cast (scripts/cast.gd): a figure of his own people, animated frame by frame like Kael
+const Cast = preload("res://scripts/cast.gd")
+var cast_n := ""
+var cast_tex: ImageTexture
+var cast_tab: Dictionary = {}
+var cast_view := 0
+var an := "idle"
+var an_t := 0.0
+var an_f := 0
+var an_at := 0.0
+var hurt_t := 0.0
+var cast_h := 0
+var cast_moved := false
+var body_key := ""
+
+func _cast_name(z: String) -> String:
+	match String(Pd.get("model", "")):
+		"": return Cast.pick(Pd, z, cast_h)
+		"guard": return Cast.guard(z, cast_h)
+	return String(Pd.model) if Cast.has(String(Pd.model)) else Cast.pick(Pd, z, cast_h)
+
+func _cast_zone() -> String:
+	var z := String(Pd.get("zone", "town"))
+	if is_inside_tree():
+		var mn = get_tree().get_first_node_in_group("main")
+		if mn and mn.get("inside") == null and mn.has_method("zone_at"):
+			var a: String = mn.zone_at(home)
+			if a != "sea" and (Cast.DYES.has(a) or Cast.PEOPLE.has(a) or not Pd.has("zone") and not Pd.has("model") and Cast.has(a + "_m1")): z = a
+	return z
+
+func _mk_cast() -> bool:
+	if not Cast.open(): return false
+	cast_h = absi(hash(Vector2i(home) + Vector2i(int(seed_v * 0.0), 0)) ^ hash(npc_name + String(Pd.get("role", ""))))
+	if String(Pd.get("model", "")) == "" and not is_in_group("knight"): cast_h = absi(cast_h ^ hash(str(Pd.get("skin", "")) + str(Pd.get("top", "")) + str(Pd.get("hair", ""))))
+	var z := _cast_zone()
+	if npc_name == "Elder Maren": Pd.fem = true
+	if npc_name.begins_with("Old "): Pd.old = true
+	cast_n = _cast_name(z)
+	if not Cast.has(cast_n): return false
+	cast_tex = Cast.tex(cast_n)
+	cast_tab = Cast.table(cast_n)
+	body8 = Node2D.new()
+	body8.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	body8.material = Cast.mat(cast_n, z, cast_h, {2: "5a4a6a", 4: "7a2a2a", 3: "4a3a5a"} if npc_name == "Elder Maren" else _cast_dye())
+	body8.draw.connect(_draw_cast)
+	add_child(body8)
+	_cast_pick()
+	return true
+
+func _cast_dye() -> Dictionary:
+	return {}
+
+func _set_an(a: String) -> void:
+	if a != an:
+		an = a
+		an_t = 0.0
+
+## Which animation, which frame, which side is seen. Walking is tied to the ground covered, so feet never slide.
+func _cast_pick() -> void:
+	var dtm := maxf(0.0, t - an_at)
+	an_at = t
+	an_t += minf(dtm, 0.2)
+	var v := velocity
+	var mv := v.length() > 2.0 and not dead
+	if mv:
+		cast_view = 1 if absf(v.x) > absf(v.y) * 0.9 else (0 if v.y > 0.0 else 2)
+	_cast_state(mv, v.length())
+	if not cast_tab.has(an): an = "idle"
+	var A: Array = cast_tab[an]
+	if an == "walk" or an == "run":
+		var cyc := (22.0 if an == "run" else (8.0 if Pd.get("old", false) else 14.0)) * (0.7 if kid else 1.0)
+		an_f = int(wk / 0.45 / cyc * 8.0) % 8
+	else:
+		an_f = Cast.frame(A, an_t)
+
+func _cast_state(mv: bool, sp: float) -> void:
+	if dead: _set_an("die")
+	elif startle_t > 0.0: _set_an("startle")
+	elif hurt_t > 0.0: _set_an("hurt")
+	elif mv: _set_an("run" if fear > 0.0 or sp > 34.0 or (kid and sp > 24.0) else "walk")
+	elif fear > 0.0: _set_an("cower")
+	elif greet_t > 0.0 or an in ["wave", "salute"] and an_t < 0.85: _set_an("salute" if cast_tab.has("salute") else "wave")
+	elif bubble_t > 0.0 and talk_t <= 0.0: _set_an("talk")
+	else: _cast_leisure()
+
+## Nothing presses: work, warm the hands at the evening fire, sit, look about, stretch, pray, play.
+func _cast_leisure() -> void:
+	var tt := t + seed_v
+	var spot := cast_h % 7
+	if npc_name == "" and Game.tod >= 0.66 and plaza != Vector2.INF and plaza != Vector2.ZERO and global_position.distance_to(plaza) < 90.0:
+		if fmod(tt, 40.0) < 6.0 and not Pd.get("old", false): _set_an("cheer" if spot == 0 else "play")      # a turn about the fire
+		elif spot < 3 or Pd.get("old", false): _set_an("sit")
+		else: _set_an("warm")
+		if absf(plaza.x - global_position.x) > 20.0:
+			cast_view = 1
+			fs = 1.0 if plaza.x > global_position.x else -1.0
+		else: cast_view = 0 if plaza.y > global_position.y else 2
+		return
+	if talk_t > 0.0:
+		_set_an("idle")
+		return
+	if cast_tab.has("rest"):              # men of the watch: at ease, leaning on the weapon, eyes on the road
+		var g := fmod(tt, 23.0)
+		_set_an("look" if g > 4.0 and g < 6.5 else ("rest" if g > 11.0 and g < 20.0 or npc_name.contains("King") else "idle"))
+		return
+	if kid and fmod(tt, 9.0) > 5.5:
+		_set_an("play")
+		return
+	if Pd.get("work", false) and fmod(tt, 14.0) < 9.0 and Pd.has("role"):
+		if an != "work": cast_view = 1 if spot < 5 else 0
+		_set_an("work")
+		return
+	var lk := fmod(tt, 17.0)
+	if lk > 3.0 and lk < 5.5: _set_an("look")
+	elif lk > 10.0 and lk < 11.35 and not npc_name.contains("King"): _set_an("stretch")
+	elif String(Pd.get("role", "")) in ["monk", "mourner"] and lk > 11.5: _set_an("pray")
+	else: _set_an("idle")
+
+func _cast_xf() -> Transform2D:
+	var gp := global_position
+	var rs := 1.18 if get("champion") == true else 1.0
+	return Transform2D(0.0, Vector2((fs if cast_view == 1 or dead else 1.0) * rs, rs), 0.0, Vector2(0, 2) + (gp.round() - gp))
+
+func _draw_cast() -> void:
+	var mod := pl_tint
+	if flash > 0.0: mod = Color(2.2, 1.5, 1.5)
+	if dead: mod.a = 1.0 - clampf((die_t - 16.0) / 3.0, 0.0, 1.0)
+	Cast.draw(body8, cast_tex, cast_n, cast_view, cast_tab[an], an_f, _cast_xf(), mod)
+
 func _mk8() -> void:
+	if _mk_cast(): return
 	# PixelLab townsfolk (slim, properly proportioned) when their art is present; the indexed 8-bit sheets otherwise
 	var own := String(Pd.get("model", ""))   # a named PixelLab character (king, general...): drawn untinted
 	var model := own if own != "" else ("woman" if Pd.get("fem", false) else "man")
@@ -244,14 +374,17 @@ func _physics_process(dt: float) -> void:
 		if die_t > 19.5:
 			group.erase(self)
 			queue_free()
-		elif int(die_t * 12.0) != int((die_t - dt) * 12.0) and die_t < 0.6:
+		elif int(die_t * 12.0) != int((die_t - dt) * 12.0) and die_t < 1.0:
 			queue_redraw()
-		if body8: body8.queue_redraw()
+		if body8:
+			if cast_n != "": _cast_pick()
+			body8.queue_redraw()
 		return
 	var pl = get_tree().get_first_node_in_group("player")
 	if pl and pl.global_position.distance_squared_to(global_position) > 450.0 * 450.0:
 		return
 	flash = maxf(0.0, flash - dt)
+	hurt_t = maxf(0.0, hurt_t - dt)
 	help_cd = maxf(0.0, help_cd - dt)
 	if hp < mhp and fear <= 0.0:
 		hp = minf(mhp, hp + dt * 0.5)
@@ -264,6 +397,7 @@ func _physics_process(dt: float) -> void:
 	if is_instance_valid(talk_face) and velocity.length() < 2.0 and bubble_t > 0.0:
 		fs = 1.0 if talk_face.global_position.x >= global_position.x else -1.0
 		view8 = 1
+		cast_view = 1
 	bubble_t = maxf(0.0, bubble_t - dt)
 	greet_t = maxf(0.0, greet_t - dt)
 	turn_t = maxf(0.0, turn_t - dt)
@@ -453,6 +587,7 @@ func take_hit(d: float, from: Vector2, attacker: Node = null, _unblockable := fa
 		return
 	hp -= d
 	flash = 0.12
+	hurt_t = 0.3
 	var mn = get_tree().get_first_node_in_group("main")
 	var dir := (global_position - from).normalized()
 	position += dir * 6.0
@@ -495,6 +630,18 @@ func _maybe_redraw() -> void:
 	# redraw only on screen and only when the pose actually changes (~12 fps animation)
 	var vr := get_viewport().get_canvas_transform().affine_inverse() * get_viewport_rect()
 	if not vr.grow(40).has_point(global_position):
+		return
+	if cast_n != "" and body8:
+		_cast_pick()
+		var bk := "%s%d|%d|%d|%d|%d" % [an, an_f, cast_view, int(fs), int(flash > 0.0), int(startle_t > 0.0)]
+		if bk != body_key or velocity.length_squared() > 0.25 or cast_moved:
+			body_key = bk
+			body8.queue_redraw()
+		cast_moved = velocity.length_squared() > 0.25
+		var ck := "%s|%d|%d" % [bubble, int(bubble_t * 8.0) if bubble_t < 0.6 else 99, int(hp)]
+		if ck != pose_key:
+			pose_key = ck
+			queue_redraw()
 		return
 	var fast := greet_t > 0.0 or turn_t > 0.0 or startle_t > 0.0 or (fear > 0.0 and velocity.length() < 2.0)
 	var k := "%d|%d|%d|%d|%d|%d|%d|%d" % [int((t + seed_v) * (24.0 if fast else 8.0)), int(wk * 4.0), int(fs), int(sl * 10), int(bubble_t > 0.0), int(fear > 0.0), force_work, int(flash > 0.0) + int(hp)]
@@ -558,7 +705,7 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 	if hp < mhp and not dead and hp > 0.0:
 		var bw := 14.0
-		var hy := -30.0 * float(Pd.get("s", 1.0))
+		var hy := -30.0 * float(Pd.get("s", 1.0)) if cast_n == "" else (-30.0 if kid else -40.0)
 		draw_rect(Rect2(-bw / 2.0 - 1.0, hy - 1.0, bw + 2.0, 3.0), Color(0.05, 0.03, 0.03, 0.8))
 		draw_rect(Rect2(-bw / 2.0, hy, bw * hp / mhp, 1.0), Color(0.85, 0.2, 0.18) if not is_in_group("knight") else Color(0.45, 0.7, 1.0))
 	if bubble_t > 0.0 and bubble != "":
@@ -578,7 +725,7 @@ func _draw() -> void:
 		var w := 0.0
 		for l in lines:
 			w = maxf(w, f.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x)
-		var y := -26.0 * float(Pd.get("s", 1.0)) - 4.0 - (lines.size() - 1) * 9.0
+		var y := (-26.0 * float(Pd.get("s", 1.0)) if cast_n == "" else (-26.0 if kid else -36.0)) - 4.0 - (lines.size() - 1) * 9.0
 		var a := minf(1.0, bubble_t * 2.0)
 		draw_rect(Rect2(-w / 2.0 - 3.0, y - 9.0, w + 6.0, 9.0 * lines.size() + 3.0), Color(0.06, 0.04, 0.05, 0.85 * a))
 		Puppet.poly(self, PackedVector2Array([Vector2(-2, y - 6 + 9.0 * lines.size()), Vector2(3, y - 6 + 9.0 * lines.size()), Vector2(0, y - 2 + 9.0 * lines.size())]), Color(0.06, 0.04, 0.05, 0.85 * a))

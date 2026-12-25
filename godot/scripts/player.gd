@@ -1803,6 +1803,7 @@ func _draw() -> void:
 	if swimming and not dead:
 		_draw_swim()
 		return
+	if king_b: king_b.visible = false
 	if int(Game.flags.get("prologue", 0)) == 1:
 		_draw_king()
 		return
@@ -2034,7 +2035,47 @@ func _zone() -> String:
 
 ## Book I prologue: the player rides as King Stefan XV (PixelLab sprite, 3 views + mirrored west).
 var king_tex := {}
+const Cast = preload("res://scripts/cast.gd")
+var king_b: Node2D
+var king_tx: ImageTexture
+var king_an := "idle"
+var king_t0 := 0.0
+var king_blow := 0
+var king_sw := false
+func _draw_king_cast() -> void:
+	var view := 1 if absf(face.x) > absf(face.y) * 0.8 else (0 if face.y >= 0.0 else 2)
+	var a := "idle"
+	if dead: a = "die"
+	elif swing > 0.0:
+		if not king_sw: king_blow += 1
+		a = ["cut1", "cut2", "over"][king_blow % 3]
+	elif flash > 0.0: a = "hurt"
+	elif moving: a = "run" if velocity.length() > 62.0 else "walk"
+	king_sw = swing > 0.0
+	if a != king_an:
+		king_an = a
+		king_t0 = t
+	var A: Array = Cast.table("king")[a]
+	var f := Cast.frame(A, t - king_t0)
+	if swing > 0.0: f = mini(int((0.3 + 0.7 * (1.0 - swing / swing_len)) * int(A[1])), int(A[1]) - 1)
+	var gp := global_position
+	Cast.draw(king_b, king_tx, "king", view, A, f, Transform2D(0.0, Vector2(-1.0 if view == 1 and face.x < 0.0 else 1.0, 1.0), 0.0, Vector2(0, 2) + gp.round() - gp), Color(1.6, 0.8, 0.8) if flash > 0.0 else Color.WHITE)
+
 func _draw_king() -> void:
+	if Cast.has("king"):
+		if king_b == null:
+			king_tx = Cast.tex("king")
+			king_b = Node2D.new()
+			king_b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			king_b.material = Cast.mat("king", "", 0)
+			king_b.draw.connect(_draw_king_cast)
+			add_child(king_b)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.35))
+		Puppet.disc(self, Vector2.ZERO, 8.0, Color(0, 0, 0, 0.35))
+		draw_set_transform(Vector2.ZERO)
+		king_b.visible = true
+		king_b.queue_redraw()
+		return
 	if king_tex.is_empty():
 		for d in ["s", "e", "n"]:
 			king_tex[d] = load("res://assets/folk/pl_king_%s.png" % d)

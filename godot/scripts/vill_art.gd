@@ -526,6 +526,7 @@ static func look(rng: RandomNumberGenerator, role: String, extra := {}, zone := 
 	Pd.old = old
 	Pd.kid = kid
 	Pd.role = role
+	Pd.zone = zone
 	Pd.hc = pk.call(["7a2a2a", "2a4a6a", "5a6a3a", "8a6a2a", "e8e0d0", "5a3a6a", "3a3a3a"])
 	if not female and not kid and rng.randf() < 0.45:
 		Pd.beard = "c8c8c0" if old else Pd.hair

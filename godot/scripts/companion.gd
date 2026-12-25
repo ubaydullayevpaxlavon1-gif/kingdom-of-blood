@@ -22,7 +22,8 @@ func _physics_process(dt: float) -> void:
 			_revive()
 			say("Not yet... I'm still with you.")
 			bubble_t = 2.5
-		elif die_t < 0.6 and body8:
+		elif die_t < 1.0 and body8:
+			if cast_n != "": _cast_pick()
 			body8.queue_redraw()
 		return
 	var pp: Vector2 = pl.global_position

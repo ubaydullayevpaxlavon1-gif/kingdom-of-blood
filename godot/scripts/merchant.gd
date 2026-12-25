@@ -18,12 +18,26 @@ func _ready() -> void:
 	trader_tex = pl[0] if not pl.is_empty() else null
 	trader = Node2D.new()
 	trader.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	trader.draw.connect(_draw_trader)
+	if Cast.has("merchant"):
+		cast_tex = Cast.tex("merchant")
+		trader.material = Cast.mat("merchant", "", absi(int(position.x)))
+		trader.draw.connect(_draw_cast)
+	else: trader.draw.connect(_draw_trader)
 	add_child(trader)
+
+const Cast = preload("res://scripts/cast.gd")
+var cast_tex: ImageTexture
+func _draw_cast() -> void:
+	if not is_open(): return
+	# he looks up and down the street, shows his wares, beckons
+	var lk := fmod(t, 16.0)
+	var a := "talk" if lk < 4.0 else ("look" if lk > 7.0 and lk < 9.5 else ("wave" if lk > 12.0 and lk < 12.9 else "idle"))
+	var A: Array = Cast.table("merchant")[a]
+	Cast.draw(trader, cast_tex, "merchant", 0, A, Cast.frame(A, fmod(lk, 4.0) if a == "talk" else lk - (7.0 if a == "look" else 12.0) if a != "idle" else t), Transform2D(0.0, Vector2(34, 4)))
 
 func _process(dt: float) -> void:
 	t += dt
-	if int(t * 2.0) != int((t - dt) * 2.0):
+	if int(t * 8.0) != int((t - dt) * 8.0):
 		trader.queue_redraw()
 
 func _draw_trader() -> void:
