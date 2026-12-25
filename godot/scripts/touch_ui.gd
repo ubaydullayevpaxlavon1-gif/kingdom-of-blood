@@ -62,6 +62,25 @@ var atk_rep := 0.0
 var aim_dragged := false    # this press turned the aim (as opposed to a plain tap)
 var last_atk_tap := -9.0
 var stick_moved := false
+var step_t := 0.0
+var glass := Vector2i.ZERO
+var glass_t := 0.0
+## The phone hides its bars a moment after the game has started, and the page on the screen then keeps the size it was
+## first drawn at. So the size of the glass is watched, and the page laid out again whenever the two disagree.
+func _glass(dt: float) -> void:
+	var r := get_tree().root
+	var s := DisplayServer.window_get_size()
+	if s.x < 1 or s.y < 1: return
+	glass_t += dt
+	var due := glass_t > 0.5 and t < 8.0
+	if s == glass and r.size == s and not due: return
+	glass_t = 0.0
+	glass = s
+	if r.size != s: r.size = s
+	r.content_scale_size = r.content_scale_size          # lays the page out anew
+	if OS.has_feature("android") and DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_FULLSCREEN:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+
 var down_f := 0
 # the second stick (right thumb): where Kael looks - he keeps looking there after the thumb lifts
 var look_id := -1
@@ -171,6 +190,13 @@ func _process(dt: float) -> void:
 	if get_tree().root.content_scale_aspect != Window.CONTENT_SCALE_ASPECT_EXPAND:
 		get_tree().root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	Game.update_view(get_viewport())
+	_glass(dt)
+	# a stick held over in a list keeps stepping
+	if mode == "menu" and stick_dir != Vector2i.ZERO and stick_id >= 0:
+		step_t -= dt
+		if step_t <= 0.0:
+			step_t = 0.17
+			press_key(KEY_RIGHT if stick_dir.x > 0 else (KEY_LEFT if stick_dir.x < 0 else (KEY_DOWN if stick_dir.y > 0 else KEY_UP)))
 	# some pages are drawn finer (1920x1080): the buttons keep the size a thumb needs
 	unit = _unit()
 	root.scale = Vector2(unit, unit)
@@ -243,6 +269,7 @@ func _buttons() -> Array:
 	if mode == "menu":
 		if get_tree().get_first_node_in_group("own_touch"): return CLOSE if Game.VW > 525.0 else []      # the bag and the card table read the rest themselves
 		if get_tree().get_first_node_in_group("cine"): return SKIP
+		if get_tree().get_first_node_in_group("finger"): return MENU_BTN
 		if mr == null: return []                                          # title, loading: the page itself is touched
 	if mode == "game" and mr and mr.mine and mr.mine.has_method("drive"):
 		return BTN.filter(func(b): return b[0] in ["attack", "dodge", "pause"])
@@ -280,15 +307,27 @@ func _input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _touch(i: int, p: Vector2, down: bool) -> void:
-	# the title page takes the finger itself
+	# the title page takes the finger itself, except on its stick and its two buttons
 	var fg = get_tree().get_first_node_in_group("finger")
-	if fg:
-		if down and page_id < 0: page_id = i
-		if i == page_id:
-			fg.finger(p * unit, "down" if down else "up")
-			if not down: page_id = -1
+	if fg == null: page_id = -1
+	elif down:
+		var on_b := false
+		for b in _buttons():
+			if p.distance_to(_pos(b)) < float(b[2]) + 8.0: on_b = true
+		if not on_b:
+			if stick_id < 0 and fg.has_stick() and p.distance_to(_home()) < 48.0:
+				stick_id = i
+				stick_c = _home()
+				stick_v = Vector2.ZERO
+				_drag(i, p)
+			elif page_id < 0:
+				page_id = i
+				fg.finger(p * unit, "down")
+			return
+	elif i == page_id:
+		page_id = -1
+		fg.finger(p * unit, "up")
 		return
-	page_id = -1
 	if down:
 		for b in _buttons():
 			if p.distance_to(_pos(b)) < float(b[2]) + 6.0:
@@ -337,7 +376,7 @@ func _touch(i: int, p: Vector2, down: bool) -> void:
 			stick_id = -1
 			stick_v = Vector2.ZERO
 			_stick_apply()
-			if mode == "menu" and not stick_moved:
+			if mode == "menu" and not stick_moved and fg == null:
 				# it was a tap after all: on a line of the page under the thumb
 				_mouse(p, true)
 				_mouse(p, false)
@@ -373,13 +412,13 @@ func _touch(i: int, p: Vector2, down: bool) -> void:
 var page_id := -1
 func _drag(i: int, p: Vector2) -> void:
 	var fg = get_tree().get_first_node_in_group("finger")
-	if fg:
-		if i == page_id: fg.finger(p * unit, "move")
+	if fg and i == page_id:
+		fg.finger(p * unit, "move")
 		return
 	if i == stick_id:
 		var v := p - stick_c
 		if v.length() > STICK_R:
-			if mode != "game": stick_c += v - v.normalized() * STICK_R
+			if mode != "game" and fg == null: stick_c += v - v.normalized() * STICK_R
 			v = v.normalized() * STICK_R
 		stick_v = v / STICK_R
 		if v.length() > 6.0: stick_moved = true
@@ -402,7 +441,10 @@ func _drag(i: int, p: Vector2) -> void:
 	elif held.get(i, "") == "_mouse":
 		_motion(p, MOUSE_BUTTON_MASK_LEFT)
 
-func _home() -> Vector2: return stick_home + Vector2(Game.SL, Game.VH - 270.0)
+func _home() -> Vector2:
+	# on the title the menu is on the left: the stick stands beside it
+	var h := stick_home if get_tree().get_first_node_in_group("finger") == null else Vector2(206, 216)
+	return h + Vector2(Game.SL, Game.VH - 270.0)
 
 func _stick_apply() -> void:
 	var v := stick_v
@@ -423,6 +465,7 @@ func _stick_apply() -> void:
 		else: nd.y = signi(int(signf(v.y)))
 	if nd != stick_dir:
 		stick_dir = nd
+		step_t = 0.45
 		if mode == "menu" and nd != Vector2i.ZERO:
 			var k2 := KEY_RIGHT if nd.x > 0 else (KEY_LEFT if nd.x < 0 else (KEY_DOWN if nd.y > 0 else KEY_UP))
 			_key(k2, true)
@@ -516,7 +559,8 @@ func _draw_ui() -> void:
 		c.draw_string(f, Vector2(Game.VW / 2.0 - f.get_string_size(s, 0, -1, 8).x / 2.0, Game.VH / 2.0), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, GOLD)
 		return
 	if get_tree().get_first_node_in_group("title_card"): return        # the name of a chapter stands alone
-	if mode == "game" or (mode == "menu" and stick_id >= 0):
+	var ti = get_tree().get_first_node_in_group("finger")
+	if mode == "game" or (mode == "menu" and stick_id >= 0) or (ti and ti.has_stick()):
 		_draw_stick(c)
 	if mode == "game":
 		_draw_look(c)
