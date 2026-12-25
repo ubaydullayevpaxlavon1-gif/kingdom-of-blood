@@ -68,13 +68,22 @@ static func guard(zone: String, h: int) -> String:
 	if not has(n): n = "k_town"
 	return n + "2" if h % 3 == 2 and has(n + "2") else n
 
+## The sheets lie side by side as <name>.dat, or bound together in one book (all.dat, with all.json as its index).
+static var book: Dictionary = {}
+static func _bytes(n: String) -> PackedByteArray:
+	if FileAccess.file_exists(DIR + n + ".dat"): return FileAccess.get_file_as_bytes(DIR + n + ".dat")
+	if book.is_empty(): book = JSON.parse_string(FileAccess.get_file_as_string(DIR + "all.json"))
+	var f := FileAccess.open(DIR + "all.dat", FileAccess.READ)
+	f.seek(int(book[n][0]))
+	return f.get_buffer(int(book[n][1]))
+
 static func tex(n: String) -> ImageTexture:
 	var w = live.get(n)
 	if w != null:
 		var o = (w as WeakRef).get_ref()
 		if o != null: return o
 	var D: Dictionary = db.who[n]
-	var raw := FileAccess.get_file_as_bytes(DIR + n + ".dat").decompress(int(D.w) * int(D.h), FileAccess.COMPRESSION_ZSTD)
+	var raw := _bytes(n).decompress(int(D.w) * int(D.h), FileAccess.COMPRESSION_ZSTD)
 	var t := ImageTexture.create_from_image(Image.create_from_data(int(D.w), int(D.h), false, Image.FORMAT_L8, raw))
 	live[n] = weakref(t)
 	return t
