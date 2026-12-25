@@ -1,33 +1,27 @@
-"""Kael's HUD portrait, 32x34 hard pixels: the hooded stranger of the prologue. Flat planes of cloth, the face lost in the dark, one ember."""
+"""Kael's HUD portrait: the hooded stranger of the prologue (assets/cine/o_hood.jpg), 32x34 hard pixels, face lost in the dark."""
 import os,numpy as np; from PIL import Image,ImageDraw
-R=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..'); W,H,S=32,34,16
-im=Image.new('RGB',(W*S,H*S)); D=ImageDraw.Draw(im); C={}
-def P(c,*p): D.polygon([(x*S,y*S) for x,y in p],fill=c)
-yy,xx=np.mgrid[0:H*S,0:W*S]; d=np.hypot(xx/S-18,(yy/S-12)*1.05)
-bg=np.zeros((H*S,W*S,3),np.uint8)
-for r,c in((99,'16080d'),(19,'1e0a10'),(15.5,'2a0d14'),(12.5,'38121a')): bg[d<r]=[int(c[i:i+2],16) for i in(0,2,4)]
-im.paste(Image.fromarray(bg))
-INK='#0a080d'; V='#060509'; C0='#17181f'; C1='#23252e'; C2='#33363f'; C3='#474b55'; C4='#626773'; EM='#7a3a2a'; RD0='#4a0d16'; RD1='#7a1620'; RD2='#a8222a'; LE='#4a3222'; LE2='#6e4c30'; GO='#b08a48'
-# cloak: the hood runs down into it in long folds
-P(INK,(0,28),(5.5,22.6),(7,13),(10.4,6.4),(14.6,2.2),(19,.4),(21.6,1.4),(21,3.0),(24.4,7.4),(26,14),(27,21),(32,25.4),(32,34),(0,34))
-P(C2,(0,29.4),(6.4,23.4),(8,13.4),(11.2,7.2),(15.2,3.2),(19,1.6),(20.2,2),(19.8,3.6),(23.4,8),(25,14.2),(25.8,21.6),(32,27),(32,34),(0,34))
-P(C3,(7.4,20),(8.6,13.2),(11.6,7.6),(15.4,3.8),(18.6,2.2),(18.2,5.2),(14,8),(11,12.6),(9.6,20)); P(C4,(9.2,13),(12,7.8),(15.4,4.4),(17,3.6),(16.4,5.4),(13,8.2),(10.6,12.4))
-P(C1,(19.4,4.6),(23.2,8.6),(24.8,14.4),(25.4,21.6),(30,26),(32,30),(32,34),(23,34),(22.6,22),(21.8,13)); P(C0,(21.8,9),(23.4,14.4),(23.8,22),(27,34),(24.4,34),(22,23),(22.4,14.6))
-P(EM,(21.4,4.6),(24.4,8),(26,14.2),(26.4,20.8),(25.2,20.6),(24.8,14.2),(23.4,8.6)); P(EM,(26.6,21.4),(32,26.2),(32,27.6),(26.2,22.8))
-P(C3,(1,29.4),(6.6,24),(8.4,20.4),(9.4,22),(7.6,25.6),(2.4,31)); P(C1,(5,34),(8.4,26),(10.4,23),(11.4,25),(9.4,34)); P(C0,(7,34),(9.4,27),(10.6,25.4),(10,34)); P(C1,(0,31.4),(3.4,30),(2.4,34),(0,34))
-# scarf and strap in the gap below the chin
-P(RD0,(10.6,34),(11.2,25.4),(14.6,27.6),(20,25),(22.4,34)); P(RD1,(10.8,29.6),(11.2,25.2),(14.8,27.4),(20.2,24.8),(21.2,28.6),(16,31)); P(RD2,(11,27.6),(11.4,25.4),(14.8,27.6),(20.2,25),(20.6,26.6),(15.2,29.4))
-P(LE,(10.6,34),(10.8,31.4),(15,32.6),(22,30.4),(22.4,34)); P(GO,(15.4,31.6),(17.6,31.6),(17.6,34),(15.4,34))
-# the opening: a torn, pointed mouth of cloth and nothing inside it
-P(C4,(8.8,20),(9.4,14.4),(11.4,10),(14.4,7.4),(16,7.2),(12,11.4),(10.4,20.6)); P(C1,(15,7.0),(18.6,9.6),(21,14),(21.2,20),(19,25),(14.6,27.4),(10.8,25),(9,20.6),(12,20),(15,12))
-P(V,(9.9,20),(10.4,14.6),(12.4,10.6),(15.2,8.2),(17.8,10.6),(19.6,14.4),(19.8,19.6),(18,23.6),(14.6,25.8),(11.6,23.6))
-P('#120f17',(11.2,21.6),(14,22.6),(18.6,20.6),(17.6,23),(14.6,25),(12.4,23.4))
-a=np.asarray(im).reshape(H,S,W,S,3).transpose(0,2,1,3,4).reshape(H,W,S*S,3); out=np.zeros((H,W,3),np.uint8)
-for y in range(H):
-    for x in range(W):
-        u,n=np.unique(a[y,x],axis=0,return_counts=True); out[y,x]=u[n.argmax()]
-def px(x,y,c): out[y,x]=[int(c[i:i+2],16) for i in(1,3,5)]
-px(17,15,'#e03a30'); px(16,15,'#5a1016'); px(18,15,'#6a141a'); px(17,16,'#3a0a10')           # the ember
-for x,y in((19,7),(20,8),(21,7),(20,6),(19,9),(21,9)): px(x,y,C0)                                      # the old stitched cut
-px(20,7,C4); px(20,10,C2)
-Image.fromarray(out).save(R+'/assets/portraits/kael_hud.png')
+R=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..'); k=1024/700
+im=Image.open(R+'/assets/cine/o_hood.jpg').convert('RGB')
+sil=[(283,108),(300,75),(330,42),(365,24),(400,20),(432,30),(462,55),(483,96),(472,95),(488,140),(498,185),(498,212),(540,235),(585,262),(610,290),(640,394),(200,394),(205,340),(240,300),(255,262),(290,238),(282,205),(292,165),(290,130)]
+hole=[(287,122),(300,104),(330,98),(352,112),(374,128),(372,148),(392,150),(408,190),(414,225),(392,240),(374,262),(345,250),(300,238),(286,212),(298,170)]
+m=Image.new('L',im.size,0); ImageDraw.Draw(m).polygon([(x*k,y*k) for x,y in sil],fill=255)
+h=Image.new('L',im.size,0); ImageDraw.Draw(h).polygon([(x*k,y*k) for x,y in hole],fill=255)
+x0,y0,w=222,6,352; box=tuple(int(v*k) for v in(x0,y0,x0+w,y0+w*34/32))
+S=(32,34)
+a=np.asarray(im.crop(box).resize(S,Image.BOX),float); mk=np.asarray(m.crop(box).resize(S,Image.BOX))>120; ho=np.asarray(h.crop(box).resize(S,Image.BOX))>150
+a=np.clip((a-14)*2.15+16,0,255); g=a.mean(2,keepdims=True); a=g+(a-g)*.80
+a=a*np.array([.92,.98,1.12])
+yy,xx=np.mgrid[0:34,0:32]
+d=np.hypot((xx-17)/20,(yy-13)/20)[...,None]; bg=np.array([74,20,26])*(1-np.clip(d,0,1))+np.array([22,8,13])*np.clip(d,0,1); out=np.round(bg/9)*9
+out[mk]=np.round(a[mk]/11)*11
+out[ho]=[7,6,10]
+# rim: moonlight on the left edge of the hood, embers on the right; dark line round the figure
+for y in range(34):
+    for x in range(32):
+        if mk[y,x] and not ho[y,x]:
+            if x and not mk[y,x-1] or y and not mk[y-1,x]: out[y,x]=out[y,x]*.45+np.array([96,104,122])*.55 if x<18 else out[y,x]*.45+np.array([150,62,44])*.55
+            elif x<31 and not mk[y,x+1]: out[y,x]=out[y,x]*.45+np.array([150,58,40])*.55
+        elif not mk[y,x] and any(0<=y+j<34 and 0<=x+i<32 and mk[y+j,x+i] for i,j in((1,0),(-1,0),(0,1),(0,-1))): out[y,x]=[9,6,10]
+ex,ey=int((373-x0)/w*32),int((149-y0)/w*32); out[ey,ex]=[226,40,34]
+for i,j in((-1,0),(1,0),(0,1),(0,-1)): out[ey+j,ex+i]=np.maximum(out[ey+j,ex+i]*.6,[74,12,16])
+Image.fromarray(np.clip(out,0,255).astype(np.uint8)).save(R+'/assets/portraits/kael_hud.png')
