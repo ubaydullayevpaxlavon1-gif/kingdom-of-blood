@@ -51,13 +51,16 @@ static func _cell(i: int, c: int) -> Rect2:
 static func icon(ci: CanvasItem, id: String, p: Vector2, k: float, mod := Color.WHITE) -> void:
 	if icons == null: _load()
 	var r := Rect2(p - Vector2(22, 22) * k, Vector2(44, 44) * k)
-	if idx.has(id): ci.draw_texture_rect_region(icons, r, _cell(idx[id], 44), mod)
+	if id == "sphere":
+		ci.draw_texture_rect(load("res://assets/m2/cine/sphere%s.png" % ("_on" if Game.flags.get("sphere_on", false) else "")), r.grow(-4.0 * k), false, mod)
+	elif idx.has(id): ci.draw_texture_rect_region(icons, r, _cell(idx[id], 44), mod)
 	elif idx_i.has(id): ci.draw_texture_rect_region(items, r, _cell(idx_i[id], 44), mod)
 
 ## The small one, 20x20, corner at p.
 static func mini_(ci: CanvasItem, id: String, p: Vector2, mod := Color.WHITE) -> void:
 	if icons == null: _load()
-	if idx.has(id): ci.draw_texture_rect_region(small, Rect2(p, Vector2(20, 20)), _cell(idx[id], 20), mod)
+	if id == "sphere": ci.draw_texture_rect(load("res://assets/m2/props/sphere.png"), Rect2(p, Vector2(20, 20)), false, mod)
+	elif idx.has(id): ci.draw_texture_rect_region(small, Rect2(p, Vector2(20, 20)), _cell(idx[id], 20), mod)
 	elif idx_i.has(id): ci.draw_texture_rect_region(items_s, Rect2(p, Vector2(20, 20)), _cell(idx_i[id], 20), mod)
 
 static func _book(o: Array) -> PackedByteArray:

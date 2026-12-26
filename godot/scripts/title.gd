@@ -438,7 +438,7 @@ func _draw_ui() -> void:
 		for i in wl.size():
 			_txt(f_reg, wl[i], (_item_pos(3) + Vector2(0, 20 + i * 27 * ZK)) if not TouchUI.active else _item_pos(0) + Vector2(620, i * 27 * ZK), int(19 * ZK), Color(0.86, 0.8, 0.68, 0.9 * a))
 	if TouchUI.active:
-		_txt(f_mono, "v5.4  ·  %d x %d" % [DisplayServer.window_get_size().x, DisplayServer.window_get_size().y], Vector2(W * 0.5, H - 26), 22, Color(0.75, 0.68, 0.58, 0.75 * a), false)
+		_txt(f_mono, "v5.5  ·  %d x %d" % [DisplayServer.window_get_size().x, DisplayServer.window_get_size().y], Vector2(W * 0.5, H - 26), 22, Color(0.75, 0.68, 0.58, 0.75 * a), false)
 		_dim(a)
 		return
 	# controls
@@ -447,7 +447,7 @@ func _draw_ui() -> void:
 	_txt(f_mono, hint, hp2, 13, Color(0.85, 0.66, 0.35, 0.85 * a), false)
 	_txt(f_mono, "LMB attack  ·  Shift+LMB heavy  ·  RMB block / tap to parry  ·  Space roll", hp2 + Vector2(0, 22), 13, Color(0.6, 0.55, 0.48, 0.75 * a), false)
 	_txt(f_mono, "F lock-on  ·  Q estus  ·  E interact / rest  ·  Tab map  ·  Esc pause", hp2 + Vector2(0, 44), 13, Color(0.6, 0.55, 0.48, 0.75 * a), false)
-	_txt(f_mono, "v5.4  ·  THE TWELVE WOUNDS", Vector2(W - 280, H - 30), 12, Color(0.6, 0.55, 0.48, 0.55 * a), false)
+	_txt(f_mono, "v5.5  ·  THE TWELVE WOUNDS", Vector2(W - 280, H - 30), 12, Color(0.6, 0.55, 0.48, 0.55 * a), false)
 	_dim(a)
 
 func _dim(_a: float) -> void:

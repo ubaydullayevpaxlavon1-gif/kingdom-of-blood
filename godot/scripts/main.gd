@@ -284,6 +284,7 @@ func _ready() -> void:
 		wander = preload("res://scripts/wander.gd").new()
 		wander.main = self
 		wander.early()
+	m2.ready_ship()
 	ocean.restore()
 	if wander:
 		add_child(wander)
@@ -958,6 +959,7 @@ func _prologue_start() -> void:
 var uw_gate: Node2D = null
 var uw_gate_pos := Vector2.INF
 var companion: Node = null
+var m2: Node = null             # Mission II, Forgotten Shores (scripts/m2.gd)
 const UW_AT := Vector2(-36000, -26000)
 
 ## Where the trackers found the hole: just south-west of the swamp village, on dry ground.
@@ -3237,6 +3239,8 @@ func quest_target() -> Vector2:
 		return villages.town.castle + Castle.THRONE + Vector2(0, 30)
 	if int(Game.flags.get("m1", 0)) in [1, 2, 3, 4] and uw_gate_pos != Vector2.INF:
 		return uw_gate_pos
+	if m2 and m2.on():
+		return m2.goal()
 	var q := Game.quest
 	if q == 0 or q == 2:
 		return elder.global_position
@@ -3617,7 +3621,10 @@ func _process(dt: float) -> void:
 	if not inside and not mine and not hud.talking and not player.dead:
 		ocean.prompt()
 		if not player.riding: ops.prompt()
+		m2.prompt()
 	if Input.is_action_just_pressed("interact") and not hud.paused and not hud.fire and hud.menu == "" and not player.dead and not hud.talking:
+		if not inside and not mine and m2.interact():
+			return
 		if not inside and not mine and not (player.riding and ocean._near_ship(player.global_position) == null) and ocean.interact():
 			return
 		if not inside and not mine and not player.riding and ops.interact():
@@ -4404,7 +4411,8 @@ func leave_mine() -> void:
 	if mine == null:
 		return
 	Sfx.play("door")
-	var uw_out := int(mine.get("stage") if mine.get("stage") != null else -1) if mine.has_method("objective") else -1
+	if mine.has_method("leaving"): mine.leaving()
+	var uw_out := int(mine.get("stage") if mine.get("stage") != null else -1) if mine.get("cages") != null else -1
 	var uw_won: bool = uw_out >= 0 and bool(mine.get("escaped"))
 	if uw_out >= 0 and not uw_won:
 		Game.flags["m1"] = 1
@@ -4702,6 +4710,10 @@ func _spawn_live() -> void:
 	_kob_scatter()
 	await _breath(0.44)
 	_uw_place()
+	m2 = preload("res://scripts/m2.gd").new()
+	m2.main = self
+	add_child(m2)
+	m2.place_land()
 	await _breath()
 	_ar_place()
 	_rc_place()
@@ -4715,6 +4727,7 @@ func _spawn_live() -> void:
 	ocean.main = self
 	add_child(ocean)
 	await ocean.place()
+	m2.place_isle()
 	await _breath(0.72)
 	_floor(floor_rgb)
 	await _breath(0.76)

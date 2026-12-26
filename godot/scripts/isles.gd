@@ -342,6 +342,7 @@ func grow(b: Vector2i) -> Array:
 				continue
 			if I.blk[i] != 0 or I.blk[i - 1] != 0 or I.blk[i + 1] != 0 or I.blk[i - I.w] != 0 or I.blk[i + I.w] != 0:
 				continue
+			if I.k == "hrim" and main.m2 and main.m2.keeps_clear(p): continue
 			var kind: String = main._pick(F[m][1], r)
 			if kind in BIG and (I.blk[i - 4] != 0 or I.blk[i + 4] != 0 or I.blk[i - 3 * I.w] != 0 or I.blk[i + 3 * I.w] != 0):
 				kind = "bush" if z != "lava" else "rock"

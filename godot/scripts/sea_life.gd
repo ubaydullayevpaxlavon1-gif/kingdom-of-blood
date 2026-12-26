@@ -701,6 +701,7 @@ func lost(s) -> void:
 	if not s.helm:
 		s.hp = 1.0
 		return
+	if main.m2 and main.m2.ship_lost(s): return
 	# Kael's own ship: he wakes on the stones of the nearest harbour
 	s.dead = true
 	Sfx.play("splinter"); Sfx.play("whale")

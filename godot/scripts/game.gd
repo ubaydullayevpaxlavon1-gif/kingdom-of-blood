@@ -133,6 +133,7 @@ const ITEMS := {
 	"lantern": {"name": "Kael's Lantern", "cat": "key", "rar": 1, "price": 0, "desc": "Your father's lantern. It lights itself at dusk and in the deep places."},
 	"bell": {"name": "Bell Rope Fibre", "cat": "key", "rar": 2, "price": 0, "desc": "Torn from the twelfth bell. It thrums when evil is near."},
 	"blood_crystal": {"name": "Blood Crystal", "cat": "item", "rar": 2, "use": "blood", "v": 30, "price": 0, "desc": "Only the Blood Moon's dead leave these behind. Crush it: Fury fills, 30 HP returns, and the curse deepens a little."},
+	"sphere": {"name": "The Eight-Sided Sphere", "cat": "key", "rar": 3, "price": 0, "desc": "Found in the ice under the old outpost on Hrimfell. Its signs answer to nothing. It will wake for one who has found 690 places of this world."},
 	"journal": {"name": "Kael's Journal", "cat": "key", "rar": 1, "price": 0, "desc": "Torn pages and wall-scratchings, copied in your own hand. [N] to read."}}
 const RAR_COL := [Color("b8b0a0"), Color("7ad06a"), Color("6aa8f0"), Color("f0a040")]
 const RAR_NAME := ["Common", "Uncommon", "Rare", "Legendary"]
@@ -434,6 +435,7 @@ func quest_text() -> Array:
 	match int(flags.get("m1", 0)):
 		1: return ["THE LOST SOLDIERS", "Find the goblin hole in the Mire of Whispers"]
 		2, 3, 4: return ["THE LOST SOLDIERS", str(flags.get("m1_obj", "Find the captured soldiers"))]
+	if int(flags.get("m2", 0)) in range(1, 13): return ["FORGOTTEN SHORES", str(flags.get("m2_obj", "The King holds an evening of music at Stormhold"))]
 	match quest:
 		0: return ["THE TWELFTH BELL", "Speak to Elder Maren in Greenvale"]
 		1: return ["THE BUTCHER", "Hunt the Butcher in the Blackwood"]

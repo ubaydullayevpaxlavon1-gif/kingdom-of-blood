@@ -40,6 +40,7 @@ func _process(_d: float) -> void:
 		f.global_position = pl.sailing.global_position + pins[f][0]
 		f.head = pins[f][1]; f.spd = 60.0; f.ai.wind = -1.0
 	for cl in layers(main.hud): cl.visible = false
+	if main.fx: main.fx.pops = main.fx.pops.filter(func(q): return str(q.t).is_valid_int())
 	if main.story and main.story.get("ui"): main.story.ui.visible = false
 func no_foes() -> void:
 	for e in get_tree().get_nodes_in_group("enemy"):
@@ -349,3 +350,146 @@ func horse() -> void:
 	await w(0.2); pl.dismount(); await w(1.3)
 	dir(Vector2(-1, 0.1)); await w(0.9); dir(Vector2.ZERO); await w(2.0)
 	end("j")
+
+## The arms: a boss, his weapon, and all the others.
+func foe(k: String, p: Vector2, lv := 1, hp := 0.0) -> Node:
+	var e = preload("res://scripts/enemy.gd").new()
+	e.setup(k, p, "town", lv); main.ents.add_child(e); e.global_position = p; e.aggro = true
+	if hp > 0.0: e.hp = hp; e.mhp = hp
+	return e
+func act(a: String, t := 0.07) -> void:
+	Input.action_press(a); var ev := InputEventAction.new(); ev.action = a; ev.pressed = true; Input.parse_input_event(ev); await w(t)
+	Input.action_release(a); ev = ev.duplicate(); ev.pressed = false; Input.parse_input_event(ev)
+const SP := {"meadow": Vector2(71139, 35028), "dusk": Vector2(71197, 33577), "sand": Vector2(49232, 17431), "sand2": Vector2(46978, 22375), "fire": Vector2(9975, 34926), "fire2": Vector2(6752, 32562), "snow": Vector2(49905, 10157), "snow2": Vector2(50227, 6089)}
+func go2(p: Vector2, tod: float) -> void:
+	await go(p, tod)
+	for g in ["villager", "knight", "npc_t", "critter", "animal"]:
+		for v in get_tree().get_nodes_in_group(g):
+			if v is Node2D and v != pl and v.global_position.distance_to(pl.global_position) < 1000.0: v.queue_free()
+	await w(0.1)
+func arms() -> void:
+	for k in Game.WORDER:
+		if not k in Game.weapons: Game.weapons.append(k)
+	var only := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--clip="): only = a.get_slice("=", 1)
+	Game.cfg["trail"] = false
+	var p: Vector2 = SP.meadow
+	print("ground ", p)
+	if only == "" or "a" in only:
+		# a - the butcher and his cleaver, and the end of him
+		await go2(p, 0.42)
+		Game.weapon = "sword"
+		var b = foe("butcher", p + Vector2(74, -8), 1, 900.0)
+		pl.face = Vector2.RIGHT
+		cut("a")
+		for i in 75:
+			if i == 40 or i == 58: act("attack")
+			await fr()
+		mark("low"); b.hp = 6.0
+		b.global_position = pl.global_position + Vector2(30, -2); pl.face = Vector2.RIGHT
+		for i in 100:
+			if not b.dead and i % 14 == 2: pl.face = (b.global_position - pl.global_position).normalized(); act("attack")
+			if b.dead and not has_meta("bd"): set_meta("bd", 1); mark("dead")
+			await fr()
+		end("a")
+		if is_instance_valid(b): b.queue_free()
+	if only == "" or "c" in only:
+		# c - one stroke of each
+		for q in [["c", ["axe", "k_japan", "k_desert2", "morningstar", "k_forest", "k_swamp", "k_snow", "k_high", "k_coral", "k_jungle", "k_hollow", "k_aval"]]]:
+			p = SP.sand
+			await go2(p, 0.44)
+			var e = foe("thug", p + Vector2(22, 0), 1, 90000.0)
+			cut("c")
+			for id in q[1]:
+				Game.weapon = id; pl.combo = 0; pl.swing = 0.0
+				if is_instance_valid(e): e.global_position = pl.global_position + Vector2(24, 0); e.cd = 9.0
+				pl.global_position = p; pl.face = Vector2.RIGHT
+				mark(id)
+				pl.heavy = false; pl.swing_len = 0.42; pl.swing = 0.42
+				for i in 14:
+					if i == 5: pl._strike()
+					await fr()
+			end("c")
+			if is_instance_valid(e): e.queue_free()
+	for q in [["d", "b_demon", "fire", 0.6], ["e", "b_halvard", "snow", 0.45], ["f", "b_regent", "dusk", 0.72]]:
+		if only != "" and not q[0] in only: continue
+		var g: Vector2 = SP[q[2]]
+		await go2(g, q[3])
+		Game.weapon = q[1]; pl.combo = 0
+		var E := []
+		for i in 4: E.append(foe(["bandit", "thug", "bandit", "rogue"][i], g + Vector2.from_angle(-0.7 + i * 0.5) * 48.0, 1, 260.0))
+		pl.face = Vector2.RIGHT
+		await w(0.3)
+		cut(q[0])
+		for i in 90:
+			var near = null
+			for e in E:
+				if is_instance_valid(e) and not e.dead and (near == null or e.global_position.distance_to(pl.global_position) < near.global_position.distance_to(pl.global_position)): near = e
+			if near: pl.face = (near.global_position - pl.global_position).normalized()
+			if i % 17 == 4: act("attack")
+			if i == 52: Game.fury = 100.0; pl._try_art(main.hud)
+			await fr()
+		end(q[0])
+		no_foes()
+	if only == "" or "g" in only:
+		# g - knights of three crowns against a warband
+		var g: Vector2 = SP.sand2
+		await go2(g, 0.44)
+		Game.weapon = "k_town"
+		for i in 5:
+			var q := g + [Vector2(-56, -70), Vector2(30, -96), Vector2(-40, 66), Vector2(52, 60), Vector2(62, -14)][i] as Vector2
+			var k = preload("res://scripts/knight.gd").new()
+			k.setup_knight(["town", "snow", "desert", "forest", "japan"][i], 3, q, i); main.ents.add_child(k); k.mhp = 900.0; k.hp = 900.0
+			var e = foe(["thug", "bandit", "rogue", "thug", "bandit"][i], q + Vector2(30, 4), 1, 500.0)
+			k.foe = e; k.state = "fight"
+		await w(1.0)
+		cut("g")
+		for i in 90:
+			if i % 20 == 6: act("attack")
+			await fr()
+		end("g")
+		no_foes()
+		for k in get_tree().get_nodes_in_group("knight"): k.queue_free()
+	if only == "" or "h" in only:
+		# h - the next one
+		for q in [["h", "colossus", "meadow", 0.88], ["i", "demon", "fire2", 0.6], ["j", "halvard", "snow2", 0.45]]:
+			var g: Vector2 = SP[q[2]]
+			await go2(g + Vector2(0, 40), q[3])
+			var b = foe(q[1], g + Vector2(6, -64), 1, 5000.0)
+			pl.face = Vector2.UP
+			await w(0.5)
+			cut(q[0])
+			for i in 75: await fr()
+			end(q[0])
+			if is_instance_valid(b): b.queue_free()
+	get_tree().quit()
+func spots() -> void:
+	var M: int = main.MW
+	for z in ["forest", "snow", "desert", "town", "capital", "lava"]:
+		var c: Vector2 = main.villages[z].c
+		var L := []
+		for i in 900:
+			var p := c + Vector2.from_angle(i * 2.39996) * (900.0 + i * 4.5)
+			var x0 := int(p.x / 16.0); var y0 := int(p.y / 16.0)
+			if x0 < 60 or y0 < 60 or x0 > M - 60 or y0 > main.MH - 60: continue
+			if main.zone_at(p) != z: continue
+			var sc := 0.0
+			var lv: int = main.elev[y0 * M + x0]
+			for dy in range(-14, 16):
+				for dx in range(-8, 9):
+					var k: int = (y0 + dy) * M + x0 + dx
+					var near := 4.0 if absi(dx) < 6 and absi(dy) < 7 else 1.0
+					if main.blocked[k] != 0: sc += near
+					if main.mat[k] >= 17: sc += near
+					if main.elev[k] != lv or main.face[k] != 0: sc += near
+			L.append([sc, p])
+		L.sort_custom(func(a, b): return a[0] < b[0])
+		var got := []
+		for q in L:
+			if got.size() >= 2: break
+			if got.all(func(g): return g.distance_to(q[1]) > 400.0): got.append(q[1])
+		for g in got:
+			await go2(g, 0.45); await w(0.6)
+			print("SPOT ", z, " ", g, " ", main.zone_at(g)); await shot("%s%d" % [z, got.find(g)])
+	get_tree().quit()

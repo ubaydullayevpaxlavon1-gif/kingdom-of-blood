@@ -12,6 +12,7 @@ const SPEC := {"carrack": [215.0, 380.0, 1.05, 75.0, 0.85, 120.0], "sloop": [190
 var id := ""
 var kind := "carrack"
 var title := "Ship"
+var skin := ""                    # "royal": the Crimson Crown (tools/ship_vox.py royal)
 var trader := false             # sails lanes on her own
 var main: Node
 var head := -PI / 2.0
@@ -70,14 +71,15 @@ func _ready() -> void:
 	wake.z_index = -6
 	wake.draw.connect(_draw_wake)
 	add_child(wake)
-	shade = _layer("%s_hull" % kind)
+	var kn := kind if skin == "" else skin
+	shade = _layer("%s_hull" % kn)
 	shade.modulate = Color(0.01, 0.03, 0.08, 0.42)
 	shade.z_index = -5
-	hull = _layer("%s_hull" % kind)
-	rig = _layer("%s_furl" % kind)
+	hull = _layer("%s_hull" % kn)
+	rig = _layer("%s_furl" % kn)
 	var hm: ShaderMaterial = rig.material
 	hm.set_shader_parameter("manned", true)
-	hm.set_shader_parameter("helm", tex(kind + "_helm"))
+	hm.set_shader_parameter("helm", tex(kn + "_helm"))
 	hm.set_shader_parameter("helm_size", Vector2(int(S[kind].helm.w), int(S[kind].helm.h)))
 	lamp = Game.light(Color(1.0, 0.76, 0.4), 0.0, 1.7 if kind == "carrack" else 0.9)
 	add_child(lamp)
@@ -115,6 +117,7 @@ func _pose() -> void:
 	hull.region_rect = r; rig.region_rect = r; shade.region_rect = r
 	hull.position = o; rig.position = o; shade.position = o + Vector2(7, 9)
 	var want := ("trader_set" if trader else (("pirate_set" if kind == "carrack" else "cutter_set") if pirate else kind + "_set")) if sails else kind + "_furl"
+	if skin != "": want = skin + ("_set" if sails else "_furl")
 	if rig.texture != tex(want):
 		rig.texture = tex(want)
 	for l: Sprite2D in [hull, rig, shade]:

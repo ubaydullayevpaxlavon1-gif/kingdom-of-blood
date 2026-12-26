@@ -42,7 +42,7 @@ def planks(base, step=3, run=22, along='x'):
         return base[None]*k[:, None]
     return f
 
-def build(L, B, big):
+def build(L, B, big, royal=False):
     hull = Vox(L, B, 60 if big else 26)
     X, Y, Z = hull.X, hull.Y, hull.Z
     u = X/(L/2.0)
@@ -58,7 +58,8 @@ def build(L, B, big):
     if big:
         top = np.where(u < -0.50, deck+15, top); top = np.where(u < -0.78, deck+23, top); top = np.where(u > 0.56, deck+7, top)
     inside = (np.abs(Y) <= hb) & (X >= -L/2.0) & (X <= L/2.0+8) & (hb > 0.8)
-    wood = (92, 58, 40) if big else (118, 78, 48)
+    wood = (74, 46, 36) if royal else (92, 58, 40) if big else (118, 78, 48)
+    GD = (232, 166, 52)
     hull.put(inside & (Z <= top), planks(wood, 3, 26, 'z'))
     # deck planking on every open top
     hull.put(inside & (Z > top-1.2) & (Z <= top) & (np.abs(Y) < hb-1.5), planks((168, 126, 82) if big else (182, 138, 90), 4, 24))
@@ -66,7 +67,7 @@ def build(L, B, big):
     rail = 6 if big else 3
     edge = inside & (np.abs(Y) > hb-2.2) | inside & (X < -L/2.0+2)
     hull.put(edge & (Z > top) & (Z <= top+rail), planks(np.array(wood)*1.12, 3, 26, 'z'))
-    hull.put(edge & (Z > top+rail-1) & (Z <= top+rail), (176, 128, 66))
+    hull.put(edge & (Z > top+rail-(2 if royal else 1)) & (Z <= top+rail), GD if royal else (176, 128, 66))
     # painted wales
     side = inside & (np.abs(Y) > hb-1.6)
     red = (122, 26, 30)
@@ -83,6 +84,17 @@ def build(L, B, big):
         hull.put(st & (Z > deck+4) & (Z <= deck+10) & (((Y+60) % 8) > 2.5) & (np.abs(Y) < hb-3), (255, 196, 96), True)
         for sgn in (-1, 1):
             m = side & (Y*sgn > 0) & (u < -0.56) & (Z > deck+4) & (Z <= deck+9) & (((X+500) % 9) > 4); hull.put(m, (255, 190, 90), True)
+        if royal:       # the King's own ship: gilded wales and stern posts, a taller gallery of lit arches, shields along the rail
+            hull.put(side & (Z > deck-3.2) & (Z <= deck-1.4), GD); hull.put(side & (Z > deck-1.4) & (Z <= deck+0.6), (140, 22, 28)); hull.put(side & (Z > 3) & (Z <= 4.4), (176, 112, 40))
+            hull.put(side & (u < -0.5) & (Z > deck+11) & (Z <= deck+13), GD)
+            hull.put(st & (((Y+60) % 8) <= 1.2) & (Z > deck+2) & (Z <= top+rail), GD); hull.put(st & (Z > deck+2) & (Z <= deck+3.4), GD); hull.put(st & (Z > deck+12.6) & (Z <= deck+14.4), GD)
+            for sx in range(-40, 50, 15):
+                q = np.where(np.abs(X-sx) <= 5, 1, 0) > 0
+                m = q & side & ((X-sx)**2+(Z-deck-3.6)**2 <= 12); hull.put(m, (166, 26, 32)); m = q & side & ((X-sx)**2+(Z-deck-3.6)**2 <= 2.4); hull.put(m, (255, 206, 96))
+            m = (np.abs(X-14) <= 26) & (np.abs(Y) <= 4) & (Z > deck-0.6) & (Z <= deck+0.9) & (np.abs(X-14) > 11); hull.put(m, (150, 24, 30)); hull.put(m & (np.abs(Y) > 3), GD)
+            for lx in (-46, 0, 46):
+                for sg in (-1, 1):
+                    ly = sg*(B/2-1); zt = int(D+12); hull.line((lx, ly, zt-3), (lx, ly, zt+1), (90, 60, 36), 0.6); m = (X-lx)**2+(Y-ly)**2+(Z-zt-3)**2 <= 5; hull.put(m, (255, 206, 110), True)
         # cabin fronts (forward faces of the castles) with a door
         for ux, h in ((-0.50, 15), (0.56, 7)):
             xf = int(ux*L/2)
@@ -103,6 +115,12 @@ def build(L, B, big):
         # figurehead and bowsprit
         hull.line((L/2-4, 0, 24), (L/2+14, 0, 34), (100, 64, 42), 1.5)
         m = (X-(L/2+7))**2/16+(Y)**2/6+(Z-20)**2/20 <= 1; hull.put(m, (206, 158, 74))
+        if royal:       # the golden eagle under the bowsprit: breast, neck, head and hooked beak, wings swept back along the bow
+            m = (X-(L/2+6))**2/30+(Y)**2/12+(Z-19)**2/46 <= 1; hull.put(m, (222, 150, 46)); hull.line((L/2+8, 0, 23), (L/2+13, 0, 29), GD, 2.4)
+            m = (X-(L/2+14))**2+(Y)**2+(Z-30)**2 <= 11; hull.put(m, (250, 190, 70)); hull.line((L/2+17, 0, 30), (L/2+20, 0, 28), (255, 224, 130), 1.0); hull.line((L/2+20, 0, 28), (L/2+20, 0, 26), (255, 224, 130), .6)
+            for sg in (-1, 1):
+                hull.line((L/2+15.5, sg*3, 31), (L/2+15.5, sg*3, 31), (40, 20, 16), .6)
+                for q in range(5): hull.line((L/2+4, sg*2.5, 23-q*2), (L/2-15+q*2, sg*(9+4-q*.6), 27-q*2.6), (236-q*14, 170-q*14, 58), .9)
     else:
         m = (np.abs(np.abs(X+6)-12) <= 2) & (np.abs(Y) < hb-1) & (Z > deck) & (Z <= deck+2); hull.put(m, (150, 104, 62))
         m = (X-L/2+14)**2+(Y)**2 <= 10; hull.put(m & (Z > deck) & (Z <= deck+4), (150, 128, 92))
@@ -125,7 +143,17 @@ def rig(L, B, big, set_, style):
         xx = xm+4+yy*br+bel
         k = 0.92+0.1*np.sin(tt*9+v*2)-0.10*(np.abs(((tt*3) % 1)-0.5) > 0.47)-0.10*(np.abs(v*3-np.round(v*3)) < 0.035)
         col = np.where((np.abs(np.abs(tt)-0.62) < 0.10)[..., None], st, sc)*k[..., None]
-        if emblem:   # the crowned blood drop
+        if style.get('royal'):   # a gold hem all round, ring medallions in the lower corners, and the King's ship on the main course
+            GD = np.array((240, 176, 54), float); hem = ((1-np.abs(tt))*w < 2.6) & ((1-np.abs(tt))*w > 1.0) | (v < 0.075) & (v > 0.02); col = np.where((np.abs(np.abs(tt)-0.62) < 0.10)[..., None], sc*k[..., None], col); col = np.where(hem[..., None], GD, col)
+            if emblem:
+                cr = np.hypot((np.abs(yy)-w+7.5), (zz-z0-7.5)); col = np.where(((cr < 4.4) & (cr > 2.6) | (cr < 1.3))[..., None], GD, col)
+                ex = yy*1.0; ez = zz-(z0+7.0)
+                hl = (ez > 5) & (ez < 11) & (np.abs(ex) < 8.0+(ez-5)*.95) | (ez >= 11) & (ez < 13) & (np.abs(ex) > 9) & (np.abs(ex) < 14.5)
+                sl = lambda cx, z_, h, ww: (ez > z_) & (ez < z_+h) & (np.abs(ex-cx-1.6*np.sin(np.pi*np.clip((ez-z_)/h, 0, 1))) < ww*(1-.32*(ez-z_)/h))
+                sails = sl(-8.5, 12.6, 9, 3.6) | sl(0, 12.6, 9, 4.4) | sl(0, 22.6, 6.5, 3.4) | sl(8.8, 12.6, 9, 3.4); mst = (np.abs(ex) < .8) & (ez > 5) & (ez < 33) | (np.abs(np.abs(ex)-8.4) < .7) & (ez > 5) & (ez < 24)
+                fl = (ex > 0) & (ex < 6) & (np.abs(ez-31.4-.8*np.sin(ex)) < 1.5); wv = (np.abs(ez-2.2-1.1*np.sin(ex*.8)) < .8) & (np.abs(ex) < 14)
+                col = np.where((hl | sails | mst | fl | wv)[..., None], GD, col)
+        elif emblem:   # the crowned blood drop
             ex, ez = yy/9.0, (v-0.5)*(z1-z0)/11.0
             drop = (ex**2+(ez+0.25)**2 < 0.34) | ((ez > -0.1) & (ez < 1.0) & (np.abs(ex) < 0.5*(1.0-ez)*0.9))
             ring = (ex**2+(ez-0.05)**2 < 1.25) & (ex**2+(ez-0.05)**2 > 0.98)
@@ -272,7 +300,7 @@ def helm(name, L, B, big, style, ND=32):
     """name_helm.png: rows = headings; columns = 4 cloak frames x (port, steady, starboard), then the helm with nobody at it.
        Cut by whatever of the ship stands nearer to the eye, so he is truly on board."""
     FW, FH, ox, oy = (292, 300, 146, 196) if big else (128, 136, 64, 92); w, h, fx, fy = 58, 66, 29, 50; x0, y0, z0 = (-73, 0, 32.6) if big else (-29, 0, 8.4)
-    Hs = surf(build(L, B, big)); R1 = surf(rig(L, B, big, True, style)); cols = []
+    Hs = surf(build(L, B, big, bool(style.get('royal')))); R1 = surf(rig(L, B, big, True, style)); cols = []
     def model(st, ph, man=True):
         v = Vox(44, 40, 40, 0)
         if big: wheel(v, 7, 11.5, st*.55+.2)
@@ -298,7 +326,7 @@ def helm(name, L, B, big, style, ND=32):
 def make(name, L, B, big, style, ND=32, only_rig=False):
     FW, FH, ox, oy = (292, 300, 146, 196) if big else (128, 136, 64, 92)
     cols = 8; rows = ND//cols
-    H = surf(build(L, B, big)); R1 = surf(rig(L, B, big, True, style)); R0 = surf(rig(L, B, big, False, style))
+    H = surf(build(L, B, big, bool(style.get('royal')))); R1 = surf(rig(L, B, big, True, style)); R0 = surf(rig(L, B, big, False, style))
     sheets = {k: Image.new('RGBA', (FW*cols, FH*rows)) for k in ('hull', 'set', 'furl')}
     for i in range(ND):
         th = 2*np.pi*i/ND
@@ -312,7 +340,10 @@ def make(name, L, B, big, style, ND=32, only_rig=False):
         im.save(OUT+'%s_%s.png' % (name, k))
     return {'fw': FW, 'fh': FH, 'ox': ox, 'oy': oy, 'cols': cols, 'n': ND, 'len': L, 'beam': B}
 
-if __name__ == '__main__':
+ROYAL = {'sail': (156, 20, 30), 'stripe': (156, 20, 30), 'emb': (240, 176, 54), 'flag': (206, 26, 36), 'royal': True}
+if __name__ == '__main__' and 'royal' in sys.argv:      # the Crimson Crown (the user's own painting): same lines as the carrack, so she sails and fights with the carrack's numbers
+    make('royal', 206, 62, True, ROYAL); helm('royal', 206, 62, True, ROYAL)
+elif __name__ == '__main__':
     J = {}
     J['carrack'] = make('carrack', 206, 62, True, {'sail': (150, 30, 34), 'stripe': (92, 16, 24), 'emb': (226, 178, 88), 'flag': (190, 36, 40)})
     J['sloop'] = make('sloop', 82, 28, False, {'sail': (222, 208, 176), 'stripe': (160, 60, 48), 'emb': (0, 0, 0), 'flag': (190, 36, 40)})

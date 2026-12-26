@@ -50,12 +50,12 @@ func goal() -> Vector2:
 			if ob.size() > 1 and ob[1] != null: return ob[1]
 		return Vector2.INF
 	if main.inside or Game.wander: return Vector2.INF
-	if Game.quest >= 7 and not int(Game.flags.get("prologue", 0)) in [1, 2] and not int(Game.flags.get("m1", 0)) in [1, 2, 3, 4]:
+	if Game.quest >= 7 and not int(Game.flags.get("prologue", 0)) in [1, 2] and not int(Game.flags.get("m1", 0)) in [1, 2, 3, 4] and not int(Game.flags.get("m2", 0)) in range(1, 13):
 		return Vector2.INF
 	return main.quest_target()
 
 func is_hunt() -> bool:
-	return not int(Game.flags.get("prologue", 0)) in [1, 2] and not int(Game.flags.get("m1", 0)) in [1, 2, 3, 4] and Game.quest < Game.CHAIN.size() and Game.CHAIN[maxi(0, Game.quest)] != ""
+	return not int(Game.flags.get("prologue", 0)) in [1, 2] and not int(Game.flags.get("m1", 0)) in [1, 2, 3, 4] and not int(Game.flags.get("m2", 0)) in range(1, 13) and Game.quest < Game.CHAIN.size() and Game.CHAIN[maxi(0, Game.quest)] != ""
 
 func _hand_marker() -> Vector2:
 	if Game.waypoint >= 0 and Game.waypoint < Game.markers.size():

@@ -22,3 +22,8 @@ Tests: isles, isles2, isleview.
 
 ## v3.5 — creatures of the isles
 24 foes (scripts/beast.gd), 12 gentle beasts and 10 birds (scripts/fauna.gd), art tools/beast_zoo.py + beast_rig.py + beast.c, voices tools/beast_sfx.py. Tests: beasts, beastwild.
+
+## v5.5 — Mission II, Forgotten Shores
+scripts/m2.gd (chapters), m2_hall.gd, m2_keep.gd, m2_room.gd, cine2.gd, crew.gd, captain.gd; art tools/m2_*.py, captain_cut.py, ship_vox.py royal; lines assets/m2/lines.json (voices: Kokoro). Test: m2t --part=a|b|c|d.
+The sphere wakes at 690 discovered places (flag sphere_on); the other dimension itself waits for its story.
+Still open: the traitor in Greenvale Harbour (letter signed R.; Red Rask is dead, the man in the harbour is not found).
